@@ -1,0 +1,240 @@
+// iWorks License Gate — portal styles.
+
+.iworks-license-gate-portal {
+	max-width: 720px;
+
+	// Login form (logged-out view) — styled to follow the active block
+	// theme via its global-styles custom properties, with fallbacks.
+	form[name="loginform"] {
+		max-width: 24rem;
+		padding: 1.5rem;
+		background: var(--wp--preset--color--base, #fff);
+		border: 1px solid var(--wp--preset--color--accent-6, #0a0a0a33);
+		border-radius: 10px;
+		box-shadow: var(
+			--wp--preset--shadow--soft,
+			0 2px 8px rgba(0, 0, 0, 0.08)
+		);
+
+		p {
+			margin: 0 0 1rem;
+		}
+
+		label {
+			display: block;
+			margin-bottom: 0.35rem;
+			font-size: var(--wp--preset--font-size--small, 0.875rem);
+			font-weight: 600;
+		}
+
+		.login-remember {
+			display: flex;
+			align-items: center;
+			gap: 0.5rem;
+
+			label {
+				margin: 0;
+				font-weight: 400;
+			}
+		}
+
+		input[type="text"],
+		input[type="password"] {
+			display: block;
+			width: 100%;
+			padding: 0.6rem 0.75rem;
+			font: inherit;
+			color: var(--wp--preset--color--contrast, #000000bf);
+			background: var(--wp--preset--color--base, #fff);
+			border: 1px solid var(--wp--preset--color--accent-6, #0a0a0a33);
+			border-radius: 5px;
+			box-sizing: border-box;
+
+			&:focus {
+				border-color: var(--wp--preset--color--accent-3, #000);
+				outline: 1px solid var(--wp--preset--color--accent-1, #3355ff);
+				outline-offset: 1px;
+			}
+		}
+
+		input[type="checkbox"] {
+			accent-color: var(--wp--preset--color--accent-1, #3355ff);
+		}
+
+		.login-submit {
+			margin: 1.25rem 0 0;
+
+			#wp-submit,
+			button[type="submit"] {
+				display: inline-block;
+				width: 100%;
+				padding: 0.75rem 1.5rem;
+				font-family: var(--wp--preset--font-family--manrope, inherit);
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				font-weight: 600;
+				line-height: 1.2;
+				color: var(--wp--preset--color--base, #fcfcfc);
+				cursor: pointer;
+				background: var(--wp--preset--color--contrast, #000000bf);
+				border: 1px solid transparent;
+				border-radius: 4px;
+				transition: background-color 0.15s ease-in-out;
+
+				&:hover {
+					color: var(--wp--preset--color--base, #fcfcfc);
+					background: var(--wp--preset--color--accent-3, #000);
+				}
+
+				&:focus {
+					color: var(--wp--preset--color--base, #fcfcfc);
+					background: color-mix(
+						in srgb,
+						var(--wp--preset--color--contrast, #000000bf) 85%,
+						transparent
+					);
+					outline: 1px dotted currentColor;
+					outline-offset: -4px;
+				}
+			}
+		}
+	}
+
+	.iworks-license-gate-notice,
+	.iworks-license-gate-error {
+		margin: 0 0 1.25rem;
+		padding: 12px;
+		font-weight: 500;
+	}
+
+	.iworks-license-gate-notice {
+		background: #e7f7e7;
+		border-left: 4px solid #46b450;
+	}
+
+	.iworks-license-gate-error {
+		padding: 12px;
+		background: #fbeaea;
+		border-left: 4px solid #dc3232;
+	}
+
+	// Registration toggle (logged-out view).
+	.iworks-license-gate-register {
+		margin-top: 1.25rem;
+
+		summary {
+			cursor: pointer;
+			font-size: var(--wp--preset--font-size--small, 0.875rem);
+			font-weight: 600;
+			color: var(--wp--preset--color--accent-1, #3355ff);
+
+			&:hover {
+				text-decoration: underline;
+			}
+		}
+
+		form {
+			margin-top: 1rem;
+			padding: 1.5rem;
+			background: var(--wp--preset--color--base, #fff);
+			border: 1px solid var(--wp--preset--color--accent-6, #0a0a0a33);
+			border-radius: 10px;
+			box-shadow: var(
+				--wp--preset--shadow--soft,
+				0 2px 8px rgba(0, 0, 0, 0.08)
+			);
+
+			p {
+				margin: 0 0 1rem;
+			}
+
+			label {
+				display: block;
+				margin-bottom: 0.35rem;
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				font-weight: 600;
+			}
+
+			input[type="email"] {
+				display: block;
+				width: 100%;
+				padding: 0.6rem 0.75rem;
+				font: inherit;
+				color: var(--wp--preset--color--contrast, #000000bf);
+				background: var(--wp--preset--color--base, #fff);
+				border: 1px solid var(--wp--preset--color--accent-6, #0a0a0a33);
+				border-radius: 5px;
+				box-sizing: border-box;
+
+				&:focus {
+					border-color: var(--wp--preset--color--accent-3, #000);
+					outline: 1px solid
+						var(--wp--preset--color--accent-1, #3355ff);
+					outline-offset: 1px;
+				}
+			}
+
+			button[type="submit"] {
+				display: inline-block;
+				padding: 0.75rem 1.5rem;
+				font-family: var(--wp--preset--font-family--manrope, inherit);
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				font-weight: 600;
+				line-height: 1.2;
+				color: var(--wp--preset--color--base, #fcfcfc);
+				cursor: pointer;
+				background: var(--wp--preset--color--contrast, #000000bf);
+				border: 1px solid transparent;
+				border-radius: 4px;
+				transition: background-color 0.15s ease-in-out;
+
+				&:hover {
+					color: var(--wp--preset--color--base, #fcfcfc);
+					background: var(--wp--preset--color--accent-3, #000);
+				}
+			}
+
+			.iworks-license-gate-register-note {
+				margin: 0;
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				opacity: 0.8;
+			}
+		}
+	}
+
+	.iworks-license-gate-license {
+		margin-bottom: 2em;
+		padding: 1em;
+		background: #fff;
+		border: 1px solid #dcdcde;
+		border-radius: 4px;
+
+		h3 {
+			margin-top: 0;
+		}
+
+		.iworks-license-gate-status {
+			display: inline-block;
+			padding: 2px 8px;
+			border-radius: 3px;
+			background: #f0f0f1;
+
+			&.iworks-license-gate-status-active {
+				background: #e7f7e7;
+			}
+
+			&.iworks-license-gate-status-expired,
+			&.iworks-license-gate-status-revoked {
+				background: #fbeaea;
+			}
+		}
+
+		.iworks-license-gate-sites {
+			width: 100%;
+			margin: 1em 0;
+		}
+
+		.iworks-license-gate-resend {
+			margin: 0;
+		}
+	}
+}

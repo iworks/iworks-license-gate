@@ -1,0 +1,40 @@
+# These are some examples of commonly ignored file patterns.
+# You should customize this list as applicable to your project.
+
+# Node artifact files
+node_modules/
+dist/
+
+# Compiled files
+.sass-cache
+package-lock.json
+
+# Compiled CSS files, needed to release not in repository
+assets/styles/
+assets/scripts/iworks-license-gate-*.js
+
+# release
+release/
+
+# i18n
+languages/*.mo
+
+# tests
+tests/php/.phpunit.result.cache
+
+# scratch files (OpenCode)
+.opencode/tmp/
+o
+.playwright-mcp/
+
+# bun / local tools
+bun.lock
+bun.lockb
+wp-cli.phar
+plugin-check.log
+*.log
+.env
+.env.*
+
+# tool caches
+.phpunit.result.cache

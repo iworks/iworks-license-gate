@@ -65,30 +65,6 @@ if ( ! class_exists( 'iworks_options' ) ) {
 }
 
 /**
- * Post Type Filters
- * These filters control which custom post types are loaded by the plugin
- * Each filter returns false by default - change to true to enable the post type
- */
-// FAQ post type
-add_filter( 'iworks-license-gate/load/post-type/faq', '__return_false' );
-// Hero post type
-add_filter( 'iworks-license-gate/load/post-type/hero', '__return_false' );
-// Opinion post type
-add_filter( 'iworks-license-gate/load/post-type/opinion', '__return_false' );
-// Custom page post type
-add_filter( 'iworks-license-gate/load/post-type/page', '__return_false' );
-// Person post type
-add_filter( 'iworks-license-gate/load/post-type/person', '__return_false' );
-// Custom post post type
-add_filter( 'iworks-license-gate/load/post-type/post', '__return_false' );
-// Project post type
-add_filter( 'iworks-license-gate/load/post-type/project', '__return_false' );
-// Promo post type
-add_filter( 'iworks-license-gate/load/post-type/promo', '__return_false' );
-// Publication post type
-add_filter( 'iworks-license-gate/load/post-type/publication', '__return_false' );
-
-/**
  * Initialize and get plugin options
  * This function creates and returns the options object
  *

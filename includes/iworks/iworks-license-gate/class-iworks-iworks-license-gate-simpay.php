@@ -1,0 +1,359 @@
+<?php
+/**
+ * iWorks License Gate - WP Simple Pay Integration Class
+ *
+ * Generates licenses when a WP Simple Pay (Stripe) payment completes and
+ * extends or expires them on subscription events.
+ *
+ * Product mapping: add a form custom field (or use the form metadata) named
+ * "license_product" holding the product ID, or map forms to products via the
+ * filter iworks-license-gate/simpay/form_product.
+ *
+ * @package Iworks_License_Gate
+ * @author  Marcin Pietrzak <marcin@iworks.pl>
+ * @license GPL-3.0-or-later
+ * @since   1.1.0
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+if ( class_exists( 'iworks_iworks_license_gate_simpay' ) ) {
+	return;
+}
+
+require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php';
+
+/**
+ * WP Simple Pay integration for iWorks License Gate.
+ *
+ * @since 1.1.0
+ */
+class iworks_iworks_license_gate_simpay extends iworks_iworks_license_gate_base {
+
+	/**
+	 * Licenses service.
+	 *
+	 * @since 1.1.0
+	 * @var iworks_iworks_license_gate_licenses
+	 */
+	private $licenses;
+
+	/**
+	 * Class constructor.
+	 *
+	 * @since 1.1.0
+	 */
+	public function __construct() {
+		parent::__construct();
+		/**
+		 * One-time payments.
+		 */
+		add_action( 'simpay_webhook_payment_intent_succeeded', array( $this, 'handle_one_time' ), 10, 2 );
+		/**
+		 * Subscription started.
+		 */
+		add_action( 'simpay_webhook_subscription_created', array( $this, 'handle_subscription_created' ), 10, 2 );
+		/**
+		 * Subscription renewal (invoice paid after the first one).
+		 */
+		add_action( 'simpay_webhook_invoice_payment_succeeded', array( $this, 'handle_subscription_renewal' ), 10, 3 );
+	}
+
+	/**
+	 * Load the licenses service on demand.
+	 *
+	 * @since 1.1.0
+	 * @return iworks_iworks_license_gate_licenses|null
+	 */
+	private function get_licenses() {
+		if ( $this->licenses instanceof iworks_iworks_license_gate_licenses ) {
+			return $this->licenses;
+		}
+		$filename = $this->includes_directory . '/class-iworks-iworks-license-gate-licenses.php';
+		if ( ! is_file( $filename ) ) {
+			return null;
+		}
+		include_once $filename;
+		$this->licenses = new iworks_iworks_license_gate_licenses();
+		return $this->licenses;
+	}
+
+	/**
+	 * Handle a successful one-time payment.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param object $event         Stripe event.
+	 * @param object $paymentintent Stripe PaymentIntent.
+	 * @return void
+	 */
+	public function handle_one_time( $event, $paymentintent ) {
+		$email = $this->get_email( $paymentintent );
+		if ( '' === $email ) {
+			return;
+		}
+		$product_id = $this->get_product_id( $paymentintent );
+		if ( $product_id < 1 ) {
+			return;
+		}
+		$this->create_license_for(
+			$product_id,
+			$email,
+			array(
+				'payment_reference' => 'pi_' . ( $paymentintent->id ?? '' ),
+			)
+		);
+	}
+
+	/**
+	 * Handle a subscription creation.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param object $event        Stripe event.
+	 * @param object $subscription Stripe subscription.
+	 * @return void
+	 */
+	public function handle_subscription_created( $event, $subscription ) {
+		$email = $this->get_email( $subscription );
+		if ( '' === $email ) {
+			return;
+		}
+		$product_id = $this->get_product_id( $subscription );
+		if ( $product_id < 1 ) {
+			return;
+		}
+		$this->create_license_for(
+			$product_id,
+			$email,
+			array(
+				'subscription_id'   => (string) ( $subscription->id ?? '' ),
+				'payment_reference' => (string) ( $subscription->latest_invoice ?? '' ),
+			)
+		);
+	}
+
+	/**
+	 * Handle a subscription renewal invoice.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param object $event        Stripe event.
+	 * @param object $invoice      Stripe invoice.
+	 * @param object $subscription Stripe subscription.
+	 * @return void
+	 */
+	public function handle_subscription_renewal( $event, $invoice, $subscription ) {
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return;
+		}
+		$subscription_id = (string) ( $subscription->id ?? '' );
+		if ( '' === $subscription_id ) {
+			return;
+		}
+		$licenses->extend_license( $subscription_id );
+	}
+
+	/**
+	 * Create a license (and its owner account) and email the key.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int    $product_id Product ID.
+	 * @param string $email      Owner email.
+	 * @param array  $extra      Extra license arguments.
+	 * @return array|WP_Error License row or error.
+	 */
+	private function create_license_for( int $product_id, string $email, array $extra = array() ) {
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return new WP_Error( 'iworks-license-gate/no-service', __( 'Licenses service unavailable.', 'iworks-license-gate' ) );
+		}
+		$user_id = $this->ensure_user( $email );
+		$license = $licenses->create_license(
+			array_merge(
+				array(
+					'product_id'  => $product_id,
+					'user_id'     => $user_id,
+					'owner_email' => $email,
+				),
+				$extra
+			)
+		);
+		if ( is_wp_error( $license ) ) {
+			$this->simple_history_logger_helper( 'License creation failed', array( 'email' => $email ), 'warning' );
+			return $license;
+		}
+		$this->send_key_email( $license );
+		return $license;
+	}
+
+	/**
+	 * Extract the customer email from a Stripe object.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param object $object Stripe PaymentIntent or Subscription.
+	 * @return string Email or empty string.
+	 */
+	private function get_email( $object ): string {
+		$candidates = array();
+		if ( isset( $object->customer ) ) {
+			if ( is_object( $object->customer ) ) {
+				$candidates[] = $object->customer->email ?? '';
+			}
+		}
+		if ( isset( $object->metadata ) && is_object( $object->metadata ) ) {
+			$candidates[] = $object->metadata->email ?? '';
+			$candidates[] = $object->metadata->customer_email ?? '';
+		}
+		if ( isset( $object->receipt_email ) ) {
+			$candidates[] = $object->receipt_email;
+		}
+		foreach ( $candidates as $candidate ) {
+			$email = sanitize_email( (string) $candidate );
+			if ( is_email( $email ) ) {
+				return $email;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Resolve the product ID for a payment object.
+	 *
+	 * Reads the "license_product" metadata value or maps the Stripe
+	 * checkout session/form through the filter.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param object $object Stripe PaymentIntent or Subscription.
+	 * @return int Product ID (0 when unmapped).
+	 */
+	private function get_product_id( $object ): int {
+		$product_id = 0;
+		if ( isset( $object->metadata ) && is_object( $object->metadata ) ) {
+			$product_id = intval( $object->metadata->license_product ?? 0 );
+		}
+		/**
+		 * Filter the product ID for a payment.
+		 *
+		 * Use this to map WP Simple Pay forms to products, e.g. by form ID:
+		 * return 3 when the form id is 42.
+		 *
+		 * @param int    $product_id Product ID.
+		 * @param object $object     Stripe PaymentIntent or Subscription.
+		 * @since 1.1.0
+		 */
+		return intval( apply_filters( 'iworks-license-gate/simpay/product_id', $product_id, $object ) );
+	}
+
+	/**
+	 * Ensure a WP account exists for the buyer.
+	 *
+	 * Creates a subscriber account when the email is unknown and sends the
+	 * standard WP user notification (set-password flow). Also schedules the
+	 * confirmation reminder via the accounts service.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $email Buyer email.
+	 * @return int User ID.
+	 */
+	private function ensure_user( string $email ): int {
+		$user = get_user_by( 'email', $email );
+		if ( $user ) {
+			/**
+			 * Existing account: promote default roles to Customer.
+			 */
+			iworks_iworks_license_gate_accounts::assign_role( intval( $user->ID ), iworks_iworks_license_gate_accounts::ROLE_CUSTOMER );
+			return intval( $user->ID );
+		}
+		$user_id = wp_insert_user(
+			array(
+				'user_email' => $email,
+				'user_login' => $email,
+				'nickname'   => $email,
+				'user_pass'  => wp_generate_password( 24, true, true ),
+				'role'       => apply_filters( 'iworks-license-gate/account/role', iworks_iworks_license_gate_accounts::ROLE_CUSTOMER, $email ),
+			)
+		);
+		if ( is_wp_error( $user_id ) ) {
+			return 0;
+		}
+		wp_new_user_notification( $user_id, null, 'both' );
+		/**
+		 * Notify the accounts service about the new unconfirmed account.
+		 */
+		do_action( 'iworks-license-gate/account/created', intval( $user_id ) );
+		return intval( $user_id );
+	}
+
+	/**
+	 * Send the license key email to the buyer.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $license License row.
+	 * @return bool
+	 */
+	private function send_key_email( array $license ): bool {
+		$to      = (string) $license['owner_email'];
+		$subject = (string) $this->get_option_value( 'key_delivery_subject' );
+		$body    = (string) $this->get_option_value( 'key_delivery_body' );
+		if ( '' === $subject || '' === $body ) {
+			return false;
+		}
+		$subject = $this->replace_placeholders(
+			$subject,
+			array(
+				'{key}'       => $license['license_key'],
+				'{email}'     => $to,
+				'{expiry}'    => $license['expiry_date'],
+				'{site_name}' => get_bloginfo( 'name' ),
+			)
+		);
+		$body    = $this->replace_placeholders(
+			$body,
+			array(
+				'{key}'        => $license['license_key'],
+				'{email}'      => $to,
+				'{expiry}'     => $license['expiry_date'],
+				'{site_name}'  => get_bloginfo( 'name' ),
+				'{portal_url}' => $this->get_portal_url(),
+			)
+		);
+		return wp_mail( $to, $subject, $body );
+	}
+
+	/**
+	 * Portal page URL (page containing the portal shortcode).
+	 *
+	 * @since 1.1.0
+	 * @return string
+	 */
+	private function get_portal_url(): string {
+		$page_id = intval( $this->get_option_value( 'portal_page_id' ) );
+		if ( $page_id > 0 ) {
+			$url = get_permalink( $page_id );
+			if ( $url ) {
+				return $url;
+			}
+		}
+		return home_url( '/' );
+	}
+
+	/**
+	 * Replace email template placeholders.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $text         Template.
+	 * @param array  $placeholders Placeholder => value.
+	 * @return string
+	 */
+	private function replace_placeholders( string $text, array $placeholders ): string {
+		return str_replace( array_keys( $placeholders ), array_values( $placeholders ), $text );
+	}
+}
