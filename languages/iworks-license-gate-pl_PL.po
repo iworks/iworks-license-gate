@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Polski <pl_PL@li.org>\n"
 "Last-Translator: \n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-14T20:25:45+00:00\n"
+"PO-Revision-Date: 2026-12-14T20:42:30+00:00\n"
 "POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
@@ -119,8 +119,8 @@ msgid "Absolute path outside the document root where plugin ZIP packages are sto
 msgstr "Bezwzględna ścieżka poza katalogiem głównym dokumentów, w której przechowujesz pakiety ZIP wtyczek. Pliki są udostępniane wyłącznie po sprawdzeniu licencji."
 
 #: etc/options.php:178
-msgid "Allow registration on the portal"
-msgstr "Zezwól na rejestrację w portalu"
+msgid "Allow to register"
+msgstr "Zezwól na rejestrację"
 
 #: etc/options.php:179
 msgid "Show a registration form next to the login form on the [license-gate-portal] shortcode. New accounts get a password-set link by email and must confirm their address."
@@ -155,8 +155,8 @@ msgid "Stripe (WP Simple Pay)"
 msgstr "Stripe (WP Simple Pay)"
 
 #: etc/options.php:233
-msgid "Emails"
-msgstr "Adresy email"
+msgid "Email Messages"
+msgstr "Wiadomości e-mail"
 
 #: etc/options.php:238
 msgid "Renewal reminders"
@@ -615,7 +615,15 @@ msgstr "Nie masz konta? Zarejestruj się"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1335
 msgid "Account creation is currently disabled. Licenses are delivered by email only — after your purchase you will receive your license key at the email address used for payment."
-msgstr "Tworzenie kont jest obecnie wyłączone. Licencje wysyłamy wyłącznie w wiadomości email — po zakupie otrzymasz klucz licencji na adres użyty do płatności."
+msgstr "Tworzenie kont jest obecnie wyłączone. Licencje dostarczamy wyłącznie e-mailem — po zakupie otrzymasz klucz licencyjny na adres e-mail podany przy płatności."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1344
+msgid "Registration on the portal is currently disabled. Please contact us if you need an account."
+msgstr "Rejestracja w portalu jest obecnie wyłączona. Skontaktuj się z nami, jeśli potrzebujesz konta."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1329
+msgid "Email"
+msgstr "E-mail"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1346
 msgid "Email address"

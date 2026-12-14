@@ -14,6 +14,7 @@
  */
 
 import { dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
 import { existsSync, watch, writeFileSync } from "node:fs";
 import { executionTime, log } from "./consoleHelpers.mjs";
 import { ProgressBar } from "./progressBar.mjs";
@@ -64,13 +65,16 @@ async function compileAssets({
 }
 
 /**
- * Production build — release ZIP with .mo.
+ * Production build — release ZIP with .mo. Unit tests run first: a red
+ * suite must block the release before anything is compiled or zipped.
  */
 async function build() {
   const start = Date.now();
   try {
-    const steps = 7;
+    const steps = 8;
     const bar = new ProgressBar(steps);
+    bar.tick("tests");
+    await runPhpUnit({ step: true });
     bar.tick("clean");
     await cleanCompiled();
     bar.tick("prettier");
@@ -296,15 +300,57 @@ async function check() {
 }
 
 /**
- * PHPUnit (grunt `test` parity, jshint dropped).
+ * Locate the phpunit binary: composer vendor first, then global.
+ *
+ * @return {string} Binary path or plain command name.
  */
-async function test() {
-  const phpunit = existsSync(join(root, "vendor/bin/phpunit"))
-    ? join(root, "vendor/bin/phpunit")
-    : "phpunit";
+function phpunitBinary() {
+  const local = join(root, "vendor/bin/phpunit");
+  if (existsSync(local)) {
+    return local;
+  }
+  return "phpunit";
+}
+
+/**
+ * Is a WordPress test environment available?
+ *
+ * Mirrors the fallback in tests/php/bootstrap.php: WP_TESTS_DIR or
+ * <tmp>/wordpress-tests-lib. Without it the suite cannot run, so the
+ * build step skips instead of failing machines without the env.
+ *
+ * @return {boolean}
+ */
+function wpTestEnvAvailable() {
+  const dir = Bun.env.WP_TESTS_DIR || join(tmpdir(), "wordpress-tests-lib");
+  return existsSync(join(dir, "includes", "functions.php"));
+}
+
+/**
+ * Run the PHPUnit suite. Shared by `bun run test` and the first step
+ * of `bun run build`.
+ *
+ * @param {object}  options
+ * @param {boolean} options.step When true (build step): skip gracefully
+ *   without a test environment, throw on failure.
+ * @return {Promise<void>}
+ */
+async function runPhpUnit({ step = false } = {}) {
+  const phpunit = phpunitBinary();
+  if (step && !wpTestEnvAvailable()) {
+    log("tests — skipped, no WordPress test environment (WP_TESTS_DIR)", "w");
+    return;
+  }
   const result = await spawnAsync(
     phpunit,
-    ["--configuration", "tests/php/phpunit.xml", "--colors=always"],
+    [
+      "--configuration",
+      "tests/php/phpunit.xml",
+      // Standalone `test` shows readable titles; the build step keeps
+      // compact dot progress.
+      ...(step ? [] : ["--testdox"]),
+      "--colors=always",
+    ],
     "PHPUnit",
     false,
   );
@@ -316,9 +362,19 @@ async function test() {
       "If phpunit is not installed, run composer install or set up a WordPress test environment (see README.md).",
       "w",
     );
+    if (step) {
+      throw new Error(`PHPUnit failed with code ${result.code}`);
+    }
     process.exit(result.code);
   }
   log("PHPUnit passed", "s");
+}
+
+/**
+ * PHPUnit (grunt `test` parity, jshint dropped).
+ */
+async function test() {
+  await runPhpUnit();
 }
 
 // ─── Mode dispatch ────────────────────────────────────────────────────────────

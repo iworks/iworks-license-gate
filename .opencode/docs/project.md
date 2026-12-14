@@ -152,12 +152,11 @@ version lives only in `package.json`.
   (prefix + default fallback) — never raw `get_option()` in feature classes.
 - Groups (1.3.0): General (mode — radio development/test/production, default
   development; validity days, storage path), Users (create account, portal
-  allow registration — both switch-button checkboxes; subheading Account
-  confirmation: reminders CSV, delete-after days, subject/body templates),
-  Pages (customer portal page — page selector), Stripe (WP Simple Pay —
-  info-only integration status, no stored options), Emails (subheadings:
-  Renewal reminders, Key delivery email; days CSVs + subject/body
-  templates). Template
+  allow registration — both switch-button checkboxes), Pages (customer
+  portal page — page selector), Stripe (WP Simple Pay — info-only
+  integration status, no stored options), Email Messages (subheadings:
+  Renewal reminders, Account confirmation, Key delivery email; days CSVs +
+  subject/body templates). Template
   placeholders: `{key}`, `{email}`, `{expiry}`, `{days}`, `{site_name}`,
   `{portal_url}`, `{confirm_url}`. The settings submenu is labelled
   "Settings" (`menu_title`). Page-selector options use `options` (not

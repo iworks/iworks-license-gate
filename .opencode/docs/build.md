@@ -42,11 +42,15 @@ script renames the plugin and the bundler follows automatically.
 | `bun run update-libs`     | `git pull` on the vendored iWorks libraries (`includes/iworks/options`, `includes/iworks/rate`)                                                                                                             |
 | `bun run install-libs`    | Add iWorks libraries as git submodules: `bun run install-libs <https\|git> <option\|rate\|all>` — both args required                                                                                        |
 | `bun run check`           | Coding standards: phpcs with `phpcs.xml.dist` (WPCS). Uses `phpcs` from PATH or `~/.config/composer/vendor/bin/phpcs`; full report → `plugin-check.log` (gitignored, never shipped)                         |
-| `bun run test`            | PHPUnit (`tests/php/phpunit.xml`); jshint was dropped with Grunt                                                                                                                                            |
+| `bun run test`            | PHPUnit (`tests/php/phpunit.xml`) with `--testdox` (test titles, not dots)                                                                                                                                  |
 | (env) `DEV_EXIT_AFTER_MS` | Dev mode exits itself after N ms — headless testing (put it in `.env`, see `.env.example`)                                                                                                                  |
 
-## Build pipeline (`bun run build`, 7 steps)
+## Build pipeline (`bun run build`, 8 steps)
 
+0. **tests** — PHPUnit suite runs first and blocks the build on failure
+   (compact dot output; titles only in `bun run test`); skipped with a
+   warning when no WordPress test environment is found
+   (`WP_TESTS_DIR` or `<tmp>/wordpress-tests-lib`);
 1. **clean** — remove built JS (`assets/scripts/*.js`), built CSS
    (`assets/styles/*.css`, `assets/styles/**/*.css`, `*.map`), `languages/*.mo`
    (grunt `clean:compiled` semantics; `assets/styles/` and built JS are gitignored);

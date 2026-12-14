@@ -1322,8 +1322,9 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		}
 		echo wp_login_form(
 			array(
-				'echo'      => false,
-				'id_prefix' => 'iworks-license-gate-',
+				'echo'           => false,
+				'id_prefix'      => 'iworks-license-gate-',
+				'label_username' => __( 'Email', 'iworks-license-gate' ),
 			)
 		);
 		if ( 1 === intval( $this->get_option_value( 'portal_allow_registration' ) ) ) {
@@ -1352,6 +1353,15 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			</details>
 				<?php
 			}
+		} else {
+			?>
+			<details class="iworks-license-gate-register">
+				<summary><?php esc_html_e( 'No account yet? Register', 'iworks-license-gate' ); ?></summary>
+				<p class="iworks-license-gate-register-note">
+					<?php esc_html_e( 'Registration on the portal is currently disabled. Please contact us if you need an account.', 'iworks-license-gate' ); ?>
+				</p>
+			</details>
+			<?php
 		}
 		return (string) ob_get_clean();
 	}

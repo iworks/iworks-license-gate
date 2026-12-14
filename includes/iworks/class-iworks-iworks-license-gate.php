@@ -124,7 +124,10 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 	 * @return string
 	 */
 	public static function sanitize_mode( $value ) {
-		$value = sanitize_key( (string) $value );
+		if ( ! is_string( $value ) ) {
+			return 'development';
+		}
+		$value = sanitize_key( $value );
 		if ( ! in_array( $value, array( 'development', 'test', 'production' ), true ) ) {
 			return 'development';
 		}
