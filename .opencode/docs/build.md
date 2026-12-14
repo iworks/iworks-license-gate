@@ -17,37 +17,35 @@
 
 ## Files (`bundler/`)
 
-| File                                    | Role                                                                                                |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `index.js`                              | Modes: `dev` (default) / `compile` / `build` / `build:wporg` / `build:github` / `make-pot` / `test` |
-| `config.mjs`                            | Paths, names (from `package.json`), placeholder patterns, release copy rules per flavor             |
-| `pipelines.mjs`                         | CSS (sass → concat → clean-css) and JS (concat → terser) pipelines, prettier pass, clean            |
-| `tools.mjs`                             | In-process APIs (prettier, sass, terser, clean-css), atomic writes, glob helpers                    |
-| `makeZip.mjs`                           | Staging copy → placeholder replacement → ZIP (archiver, level 9)                                    |
-| `makePot.mjs`                           | wp-cli i18n: `make-pot` → `update-po` (→ `make-mo` for github)                                      |
-| `spawnAsync.mjs`                        | `child_process.spawn` wrapper with captured output                                                  |
-| `consoleHelpers.mjs`, `progressBar.mjs` | Logging, timing, build progress bar                                                                 |
+| File                                    | Role                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `index.js`                              | Modes: `dev` (default) / `compile` / `build` / `make-pot` / `test`                       |
+| `config.mjs`                            | Paths, names (from `package.json`), placeholder patterns, release copy rules per flavor  |
+| `pipelines.mjs`                         | CSS (sass → concat → clean-css) and JS (concat → terser) pipelines, prettier pass, clean |
+| `tools.mjs`                             | In-process APIs (prettier, sass, terser, clean-css), atomic writes, glob helpers         |
+| `makeZip.mjs`                           | Staging copy → placeholder replacement → ZIP (archiver, level 9)                         |
+| `makePot.mjs`                           | wp-cli i18n: `make-pot` → `update-po` (→ `make-mo` for github)                           |
+| `spawnAsync.mjs`                        | `child_process.spawn` wrapper with captured output                                       |
+| `consoleHelpers.mjs`, `progressBar.mjs` | Logging, timing, build progress bar                                                      |
 
 Bundle names are derived from `package.json` `name` at runtime — the scaffolding
 script renames the plugin and the bundler follows automatically.
 
 ## Modes (`bun run ...`)
 
-| Command                   | Description                                                                                                                                                                         |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run dev`             | Watcher: `.scss` → CSS pipeline, `assets/scripts/src/**` → prettier + JS pipeline (200 ms debounce); no ZIP, no i18n, no auto browser reload                                        |
-| `bun run compile`         | One-shot asset compile with source maps (old `grunt` default task)                                                                                                                  |
-| `bun run build`           | Both flavors back-to-back: wporg + github                                                                                                                                           |
-| `bun run build:wporg`     | Production → `release/wporg/{name}.zip`                                                                                                                                             |
-| `bun run build:github`    | Production + `.mo` → `release/github/{name}.zip`. Both flavors: every ZIP directory gets an `index.php` guard (silence is golden) if missing                                        |
-| `bun run make-pot`        | Translations only (`.pot` + `.po` update)                                                                                                                                           |
-| `bun run update-libs`     | `git pull` on the vendored iWorks libraries (`includes/iworks/options`, `includes/iworks/rate`)                                                                                     |
-| `bun run install-libs`    | Add iWorks libraries as git submodules: `bun run install-libs <https\|git> <option\|rate\|all>` — both args required                                                                |
-| `bun run check`           | Coding standards: phpcs with `phpcs.xml.dist` (WPCS). Uses `phpcs` from PATH or `~/.config/composer/vendor/bin/phpcs`; full report → `plugin-check.log` (gitignored, never shipped) |
-| `bun run test`            | PHPUnit (`tests/php/phpunit.xml`); jshint was dropped with Grunt                                                                                                                    |
-| (env) `DEV_EXIT_AFTER_MS` | Dev mode exits itself after N ms — headless testing (put it in `.env`, see `.env.example`)                                                                                          |
+| Command                   | Description                                                                                                                                                                                                 |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run dev`             | Watcher: `.scss` → CSS pipeline, `assets/scripts/src/**` → prettier + JS pipeline (200 ms debounce); no ZIP, no i18n, no auto browser reload                                                                |
+| `bun run compile`         | One-shot asset compile with source maps (old `grunt` default task)                                                                                                                                          |
+| `bun run build`           | Production → `release/{name}.{version}.zip` (wp.org downloads naming, immutable per version). Fails on git/VCS artifacts in the staging tree; every ZIP directory (root included) gets an `index.php` guard |
+| `bun run make-pot`        | Translations only (`.pot` + `.po` update)                                                                                                                                                                   |
+| `bun run update-libs`     | `git pull` on the vendored iWorks libraries (`includes/iworks/options`, `includes/iworks/rate`)                                                                                                             |
+| `bun run install-libs`    | Add iWorks libraries as git submodules: `bun run install-libs <https\|git> <option\|rate\|all>` — both args required                                                                                        |
+| `bun run check`           | Coding standards: phpcs with `phpcs.xml.dist` (WPCS). Uses `phpcs` from PATH or `~/.config/composer/vendor/bin/phpcs`; full report → `plugin-check.log` (gitignored, never shipped)                         |
+| `bun run test`            | PHPUnit (`tests/php/phpunit.xml`); jshint was dropped with Grunt                                                                                                                                            |
+| (env) `DEV_EXIT_AFTER_MS` | Dev mode exits itself after N ms — headless testing (put it in `.env`, see `.env.example`)                                                                                                                  |
 
-## Build pipeline (`bun run build:wporg`, 7 steps)
+## Build pipeline (`bun run build`, 7 steps)
 
 1. **clean** — remove built JS (`assets/scripts/*.js`), built CSS
    (`assets/styles/*.css`, `assets/styles/**/*.css`, `*.map`), `languages/*.mo`
@@ -63,9 +61,11 @@ script renames the plugin and the bundler follows automatically.
    banner → `{name}-{variant}.js`; terser (mangle, `jQuery` reserved) +
    min banner → `.min.js`; missing frontend sources → banner-only bundle + warning;
 5. **i18n** — wp-cli `i18n make-pot` → `languages/{name}.pot`, then
-   `i18n update-po` per existing `.po`; `make-mo` only in `build:github`;
-6. **zip** — staging copy → placeholder replacement → `release/{flavor}/{version}/{name}/`
-   → `release/{flavor}/{name}.zip`;
+   `i18n update-po` per existing `.po`; `make-mo` when `.po` files exist;
+6. **zip** — staging copy → placeholder replacement → git-artifact verify
+   (fails the build on `.git`/`.github`/`*.orig`/`*.rej` leaks, including
+   submodule `.git` pointer files) → index.php guards →
+   `release/{version}/{name}/` → `release/{name}.{version}.zip`;
 7. done — progress bar + total time; any failure prints `BUILD FAILED` and exits 1.
 
 Banners (grunt parity): concat = `/*! {title} - {version}\n * {website}\n *
@@ -90,19 +90,19 @@ replaced at build (grunt parity) — the scaffolding script bakes it in once.
 
 ## Release ZIPs
 
-- **WordPress.org** (`bun run build:wporg`) → `release/wporg/{version}/{name}/`. Excludes:
-  repo meta (`.git*`, `.editorconfig`, `phpcs.xml.dist`, `.opencode/`, `AGENTS.md`, `bundler/`, lock files,
-  `wp-cli.phar`, `package.json`, `README.md`, `LICENSE`, `contributing.md`,
-  tests, `release/`, `.sass-cache`, `**/*.map`), asset sources
-  (`assets/sass`, `assets/scripts/src`, `assets/scss`, `assets/styles/frontend`,
-  legacy `**/img/src`, `**/js/src`, `**/css/{less,sass,src}`), the GitHub
-  self-updater class, `includes/pro`, `languages/*.po|*.mo`. There is no
-  `readme.txt` — the plugin is not published on WordPress.org (removed 1.1.0;
-  its content lives in `README.md`).
-- **GitHub** (`bun run build:github`) → `release/github/{version}/{name}/`.
-  Base excludes plus `includes/pro`; asset sources and `.po`
-  **are** included, `.mo` compiled by `make-mo` when `.po` files exist. Pairs
-  with the GitHub self-updater class.
+- **Release ZIP** (`bun run build`) → `release/{version}/{name}/`, zipped as
+  `release/{name}.{version}.zip` (wp.org downloads naming; one immutable
+  artifact per version — old zips are never overwritten).
+  Excludes repo meta (`.git` files/dirs incl. submodule pointers,
+  `.gitignore`, `.gitattributes`, `.gitmodules`, `.github/`, `.gitlab-ci.yml`,
+  `.gitea/`, `.bitbucket/`, `*.orig`, `*.rej`, `.DS_Store`, `.editorconfig`,
+  `phpcs.xml.dist`, `.opencode/`, `.playwright-mcp/`, `AGENTS.md`, `bundler/`,
+  lock files, `wp-cli.phar`, `package.json`, `README.md`, `LICENSE`,
+  `contributing.md`, tests, `release/`, `.sass-cache`, `**/*.map`), legacy
+  asset sources (`**/img/src`, `**/js/src`, `**/css/{less,sass,src}`),
+  `includes/pro`, and `readme.txt`. Asset sources (currently `assets/sass`,
+  `assets/scripts/src`) and `.po`/`.mo` **are** included — the ZIP pairs with
+  the GitHub self-updater class.
 - Copy rules are ordered and evaluated **first match wins** (grunt semantics) —
   the catch-all `**/*` include must stay last (`bundler/config.mjs`).
 - A missing main plugin file logs a warning; staging proceeds.

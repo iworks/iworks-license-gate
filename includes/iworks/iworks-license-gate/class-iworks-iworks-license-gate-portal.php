@@ -2,9 +2,10 @@
 /**
  * iWorks License Gate - Portal Class
  *
- * Frontend "My Licenses" portal via the [license-gate-portal] shortcode.
- * Requires a logged-in WordPress account; shows licenses, activations and
- * allows deactivating a site.
+ * Frontend "My Account" customer portal, rendered on the page selected in
+ * Settings → Pages. Requires a logged-in WordPress account; shows a menu
+ * (Subscriptions, Websites, Downloads, Orders, Billing Data, Settings,
+ * Payments) and section content.
  *
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
@@ -21,7 +22,7 @@ if ( class_exists( 'iworks_iworks_license_gate_portal' ) ) {
 require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php';
 
 /**
- * Frontend portal for iWorks License Gate.
+ * Frontend customer portal for iWorks License Gate.
  *
  * @since 1.1.0
  */
@@ -36,6 +37,30 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	private $licenses;
 
 	/**
+	 * Valid portal sections (menu slugs).
+	 *
+	 * @since 1.2.0
+	 * @var string[]
+	 */
+	const SECTIONS = array(
+		'subscriptions',
+		'websites',
+		'downloads',
+		'orders',
+		'payments',
+		'billing',
+		'settings',
+	);
+
+	/**
+	 * User meta key for billing data entries.
+	 *
+	 * @since 1.2.0
+	 * @var string
+	 */
+	const META_BILLING = '_iw_license_gate_billing';
+
+	/**
 	 * Class constructor.
 	 *
 	 * @since 1.1.0
@@ -44,16 +69,149 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		parent::__construct();
 		add_action( 'init', array( $this, 'register_shortcode' ) );
 		add_action( 'init', array( $this, 'handle_actions' ) );
+		add_filter( 'login_form_bottom', array( $this, 'login_form_marker' ), 10, 2 );
+		add_action( 'iworks-license-gate/cron/daily/run', array( $this, 'recheck_unverified_sites' ) );
+		add_action( 'wp_ajax_iwlg_fetch_vat', array( $this, 'ajax_fetch_vat' ) );
 	}
 
 	/**
-	 * Register the portal shortcode.
+	 * Add a marker + nonce to the portal login form only.
+	 *
+	 * The marker lets handle_login() recognize the portal login POST (also
+	 * when it is submitted to wp-login.php) and authenticate the user back
+	 * on the portal page instead of the wp-login screen.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $html Default bottom HTML.
+	 * @param array  $args wp_login_form() arguments.
+	 * @return string
+	 */
+	public function login_form_marker( string $html, array $args ): string {
+		if ( empty( $args['id_prefix'] ) || 'iworks-license-gate-' !== $args['id_prefix'] ) {
+			return $html;
+		}
+		return $html . wp_nonce_field( 'iworks-license-gate-login', 'iwlg_login_nonce', true, false );
+	}
+
+	/**
+	 * Handle the portal login form: sign on in place.
+	 *
+	 * Wrong credentials redirect back to the portal with an inline error
+	 * notice — the user never lands on wp-login.php. Runs on init (fires
+	 * before wp-login.php processes the POST on its own request).
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	private function handle_login() {
+		if ( is_user_logged_in() || ! isset( $_POST['iwlg_login_nonce'] ) ) {
+			return;
+		}
+		$nonce = sanitize_text_field( wp_unslash( $_POST['iwlg_login_nonce'] ) );
+		$back  = $this->get_portal_permalink();
+		if ( ! $back ) {
+			$back = wp_get_referer() ? wp_get_referer() : home_url( '/' );
+		}
+		$back = remove_query_arg( array( 'iwlg-login', 'iwlg-register', 'iwlg-section' ), $back );
+		if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-login' ) ) {
+			wp_safe_redirect( add_query_arg( 'iwlg-login', 'failed', $back ) . '#iwlg-portal' );
+			exit;
+		}
+		$creds = array(
+			// phpcs:disable WordPress.Security.ValidatedSanitizedInput -- credentials go to wp_signon(), which sanitizes the login and hashes the password; sanitizing here would break authentication.
+			'user_login'    => isset( $_POST['log'] ) ? wp_unslash( $_POST['log'] ) : '',
+			'user_password' => isset( $_POST['pwd'] ) ? wp_unslash( $_POST['pwd'] ) : '',
+			'remember'      => ! empty( $_POST['rememberme'] ),
+			// phpcs:enable
+		);
+		$user = wp_signon( $creds, is_ssl() );
+		if ( is_wp_error( $user ) ) {
+			$this->simple_history_logger_helper( 'Portal login failed', array( 'login' => $creds['user_login'] ), 'notice' );
+			wp_safe_redirect( add_query_arg( 'iwlg-login', 'failed', $back ) . '#iwlg-portal' );
+			exit;
+		}
+		wp_safe_redirect( $back . '#iwlg-portal' );
+		exit;
+	}
+
+	/**
+	 * Register the portal content filter.
+	 *
+	 * The portal is rendered directly on the page selected in Settings →
+	 * Pages (Customer portal) — there is no shortcode.
 	 *
 	 * @since 1.1.0
 	 * @return void
 	 */
 	public function register_shortcode() {
-		add_shortcode( 'license-gate-portal', array( $this, 'render_portal' ) );
+		add_filter( 'the_content', array( $this, 'maybe_render_portal' ), 10 );
+		add_action( 'admin_notices', array( $this, 'admin_notice_missing_page' ) );
+		add_action( 'template_redirect', array( $this, 'redirect_legacy_page' ) );
+	}
+
+	/**
+	 * Redirect the legacy "My Licenses" page to the account area.
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	public function redirect_legacy_page() {
+		if ( ! is_page( 'my-licenses' ) || ( is_user_logged_in() && is_admin() ) ) {
+			return;
+		}
+		$target = $this->get_portal_permalink();
+		if ( ! $target || get_queried_object_id() === intval( $this->get_option_value( 'portal_page_id' ) ) ) {
+			return;
+		}
+		wp_safe_redirect( add_query_arg( 'iwlg-section', 'subscriptions', $target ), 301 );
+		exit;
+	}
+
+	/**
+	 * Render the portal on the configured portal page.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $content Page content.
+	 * @return string
+	 */
+	public function maybe_render_portal( string $content ): string {
+		if ( ! is_singular( 'page' ) || ! is_main_query() || ! in_the_loop() || get_the_ID() !== intval( $this->get_option_value( 'portal_page_id' ) ) ) {
+			return $content;
+		}
+		/**
+		 * Drop any legacy shortcode leftovers from the page content.
+		 */
+		$content = str_replace( '[license-gate-portal]', '', $content );
+		return $this->render_portal() . $content;
+	}
+
+	/**
+	 * Warn the admin when no portal page is configured.
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	public function admin_notice_missing_page() {
+		if ( intval( $this->get_option_value( 'portal_page_id' ) ) > 0 ) {
+			return;
+		}
+		$screen = get_current_screen();
+		if ( $screen && str_contains( (string) $screen->id, 'iworks-license-gate' ) === true ) {
+			/**
+			 * The settings page has its own inline notice.
+			 */
+			return;
+		}
+		$url = admin_url( 'admin.php?page=iworks_iworks-license-gate_index' );
+		printf(
+			'<div class="notice notice-warning"><p><strong>%s</strong> %s <a href="%s">%s</a></p></div>',
+			esc_html__( 'iWorks License Gate:', 'iworks-license-gate' ),
+			esc_html__( 'no customer portal page is selected, so the "My Account" page will not display.', 'iworks-license-gate' ),
+			esc_url( $url ),
+			esc_html__( 'Select it in Settings → Pages.', 'iworks-license-gate' )
+		);
 	}
 
 	/**
@@ -76,7 +234,33 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	}
 
 	/**
-	 * Handle portal actions (deactivate a site, resend key, register).
+	 * Get all licenses of the current user.
+	 *
+	 * The email is the join key: a license may have user_id = 0 (created
+	 * before the account existed, or after privacy anonymization) but a
+	 * matching owner_email.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return array[]
+	 */
+	private function get_my_licenses(): array {
+		global $wpdb;
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return array();
+		}
+		$user  = wp_get_current_user();
+		$table = $licenses->get_db()->get_table( 'licenses' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return (array) $wpdb->get_results(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d OR ( user_id = 0 AND owner_email = %s ) ORDER BY created_at DESC", $user->ID, $user->user_email ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * Handle portal actions.
 	 *
 	 * Runs on init before any output.
 	 *
@@ -85,77 +269,762 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 */
 	public function handle_actions() {
 		/**
-		 * Registration works for logged-out visitors.
+		 * Portal login (wrong credentials stay on this page) and
+		 * registration both work for logged-out visitors.
 		 */
+		$this->handle_login();
 		$this->handle_registration();
+		$this->handle_download();
 		if ( ! is_user_logged_in() || ! isset( $_POST['iworks_license_gate_action'] ) ) {
 			return;
 		}
 		$action = sanitize_key( wp_unslash( $_POST['iworks_license_gate_action'] ) );
-		if ( ! in_array( $action, array( 'deactivate_site', 'resend_key' ), true ) ) {
+		$valid  = array(
+			'deactivate_site',
+			'resend_key',
+			'add_website',
+			'edit_website',
+			'save_billing',
+			'delete_billing',
+			'save_settings',
+		);
+		if ( ! in_array( $action, $valid, true ) ) {
 			return;
 		}
 		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
 		if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-portal' ) ) {
 			return;
 		}
-		$licenses = $this->get_licenses();
-		if ( ! $licenses ) {
-			return;
-		}
-		$user_id = get_current_user_id();
-		if ( 'deactivate_site' === $action ) {
-			$activation_id = isset( $_POST['activation_id'] ) ? absint( wp_unslash( $_POST['activation_id'] ) ) : 0;
-			$activation    = $this->get_activation_for_user( $licenses, $user_id, $activation_id );
-			if ( $activation ) {
-				$licenses->update_activation(
-					$activation_id,
-					array(
-						'status'     => 'deactivated',
-						'updated_at' => current_time( 'mysql' ),
-					)
-				);
-				$this->simple_history_logger_helper( 'Site deactivated from portal', array( 'site_url' => $activation['site_url'] ), 'notice' );
-			}
-		}
-		if ( 'resend_key' === $action ) {
-			$license_id = isset( $_POST['license_id'] ) ? absint( wp_unslash( $_POST['license_id'] ) ) : 0;
-			$license    = $this->get_license_for_user( $licenses, $user_id, $license_id );
-			if ( $license ) {
-				wp_mail(
-					$license['owner_email'],
-					sprintf( /* translators: %s: blog name */ __( 'Your license key - %s', 'iworks-license-gate' ), get_bloginfo( 'name' ) ),
-					sprintf( /* translators: %s: license key */ __( 'Your license key: %s', 'iworks-license-gate' ), $license['license_key'] )
-				);
-			}
+		switch ( $action ) {
+			case 'deactivate_site':
+				$this->action_deactivate_site();
+				break;
+			case 'resend_key':
+				$this->action_resend_key();
+				break;
+			case 'add_website':
+				$this->action_add_website();
+				break;
+			case 'edit_website':
+				$this->action_edit_website();
+				break;
+			case 'save_billing':
+				$this->action_save_billing();
+				break;
+			case 'delete_billing':
+				$this->action_delete_billing();
+				break;
+			case 'save_settings':
+				$this->action_save_settings();
+				break;
 		}
 	}
 
 	/**
-	 * Get an activation owned by the current user.
+	 * Redirect target for portal POST actions.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param array $args Extra query args (status flags).
+	 * @return void This method always exits.
+	 */
+	private function redirect_to_section( array $args = array() ) {
+		$target = $this->get_portal_permalink();
+		if ( ! $target ) {
+			$target = wp_get_referer() ? wp_get_referer() : home_url( '/' );
+		}
+		$args['iwlg-section'] = isset( $_POST['iwlg_section'] ) ? sanitize_key( wp_unslash( $_POST['iwlg_section'] ) ) : 'subscriptions'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		if ( ! in_array( $args['iwlg-section'], self::SECTIONS, true ) ) {
+			$args['iwlg-section'] = 'subscriptions';
+		}
+		wp_safe_redirect( add_query_arg( $args, $target ) . '#iwlg-portal' );
+		exit;
+	}
+
+	/**
+	 * Disconnect a website from its subscription (portal).
+	 *
+	 * The site stays in the user's site list; the connector row is
+	 * removed and the activations (update API) row is deactivated.
 	 *
 	 * @since 1.1.0
-	 *
-	 * @param iworks_iworks_license_gate_licenses $licenses      Licenses service.
-	 * @param int                                 $user_id       User ID.
-	 * @param int                                 $activation_id Activation ID.
-	 * @return array|null
+	 * @return void
 	 */
-	private function get_activation_for_user( iworks_iworks_license_gate_licenses $licenses, int $user_id, int $activation_id ) {
+	private function action_deactivate_site() {
 		global $wpdb;
-		$user  = wp_get_current_user();
-		$table = $licenses->get_db()->get_table( 'activations' );
+		$licenses = $this->get_licenses();
+		$site_id  = isset( $_POST['site_id'] ) ? absint( wp_unslash( $_POST['site_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$site     = $site_id ? $this->get_site_row( $site_id ) : null;
+		if ( ! $site || ! $licenses || intval( $site['user_id'] ) !== get_current_user_id() ) {
+			$this->redirect_to_section();
+		}
+		$db      = $licenses->get_db();
+		$c_table = $db->get_table( 'license_sites' );
+		$a_table = $db->get_table( 'activations' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$row = $wpdb->get_row(
+		$license_id = intval(
+			$wpdb->get_var(
+				$wpdb->prepare( "SELECT license_id FROM {$c_table} WHERE site_id = %d", $site_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			)
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( $c_table, array( 'site_id' => $site_id ), array( '%d' ) );
+		if ( $license_id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->update(
+				$a_table,
+				array(
+					'status'     => 'deactivated',
+					'updated_at' => current_time( 'mysql' ),
+				),
+				array(
+					'license_id' => $license_id,
+					'site_url'   => (string) $site['site_url'],
+				),
+				array( '%s', '%s' ),
+				array( '%d', '%s' )
+			);
+		}
+		$this->simple_history_logger_helper( 'Site deactivated from portal', array( 'site_url' => $site['site_url'] ), 'notice' );
+		$this->redirect_to_section();
+	}
+
+	/**
+	 * Resend a license key by email.
+	 *
+	 * @since 1.1.0
+	 * @return void
+	 */
+	private function action_resend_key() {
+		$licenses = $this->get_licenses();
+		$license  = $this->get_license_for_user( $licenses, get_current_user_id(), isset( $_POST['license_id'] ) ? absint( wp_unslash( $_POST['license_id'] ) ) : 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		if ( $license ) {
+			wp_mail(
+				$license['owner_email'],
+				sprintf( /* translators: %s: blog name */ __( 'Your license key - %s', 'iworks-license-gate' ), get_bloginfo( 'name' ) ),
+				sprintf( /* translators: %s: license key */ __( 'Your license key: %s', 'iworks-license-gate' ), $license['license_key'] )
+			);
+		}
+		$this->redirect_to_section();
+	}
+
+	/**
+	 * Add a website from the portal.
+	 *
+	 * The form only asks for the website address. A user can add any
+	 * number of websites: the site is stored in its own table (title is
+	 * fetched from the remote page's <title>), and connected to the
+	 * first active subscription without a website via the connector
+	 * table — when one is available. An unreachable site is still added
+	 * but flagged as "unverified" (the daily cron re-checks flagged
+	 * sites and promotes them when they become reachable).
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	private function action_add_website() {
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			$this->redirect_to_section( array( 'iwlg-website' => 'error' ) );
+		}
+		$site_url = isset( $_POST['site_url'] ) ? esc_url_raw( wp_unslash( $_POST['site_url'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		if ( '' === $site_url || ! wp_http_validate_url( $site_url ) ) {
+			$this->redirect_to_section( array( 'iwlg-website' => 'invalid' ) );
+		}
+		$site = $this->normalize_site_url( $site_url );
+		if ( '' === $site ) {
+			$this->redirect_to_section( array( 'iwlg-website' => 'invalid' ) );
+		}
+		$check     = $this->fetch_site( $site );
+		$available = $check['available'];
+		$now       = current_time( 'mysql' );
+		$user      = wp_get_current_user();
+		global $wpdb;
+		$db      = $licenses->get_db();
+		$s_table = $db->get_table( 'sites' );
+		$c_table = $db->get_table( 'license_sites' );
+		$a_table = $db->get_table( 'activations' );
+		$l_table = $db->get_table( 'licenses' );
+		/**
+		 * Upsert the site (unique per user + URL); a flagged or
+		 * previously-disconnected site is revived and re-checked.
+		 */
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$existing = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$s_table} WHERE user_id = %d AND site_url = %s", $user->ID, $site ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		if ( $existing ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->update(
+				$s_table,
+				array(
+					'title'      => '' !== $check['title'] ? $check['title'] : (string) $existing['title'],
+					'status'     => $available ? 'active' : 'unverified',
+					'updated_at' => $now,
+				),
+				array( 'id' => intval( $existing['id'] ) ),
+				array( '%s', '%s', '%s' ),
+				array( '%d' )
+			);
+			$site_id = intval( $existing['id'] );
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->insert(
+				$s_table,
+				array(
+					'site_url'   => $site,
+					'title'      => $check['title'],
+					'user_id'    => $user->ID,
+					'token'      => wp_generate_password( 40, false, false ),
+					'status'     => $available ? 'active' : 'unverified',
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
+			);
+			$site_id = intval( $wpdb->insert_id );
+		}
+		if ( ! $site_id ) {
+			$this->redirect_to_section( array( 'iwlg-website' => 'error' ) );
+		}
+		/**
+		 * Already connected to a subscription? Nothing more to do.
+		 */
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$connected = intval(
+			$wpdb->get_var(
+				$wpdb->prepare( "SELECT COUNT(*) FROM {$c_table} WHERE site_id = %d", $site_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			)
+		);
+		if ( $connected ) {
+			$this->redirect_to_section( array( 'iwlg-website' => $available ? 'added' : 'unverified' ) );
+		}
+		/**
+		 * Connect the first active subscription of the user without a
+		 * website — one subscription, one website. Without a free
+		 * subscription the site is simply stored unconnected.
+		 */
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$license = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT a.* FROM {$table} a INNER JOIN {$licenses->get_db()->get_table( 'licenses' )} l ON l.id = a.license_id WHERE a.id = %d AND ( l.user_id = %d OR ( l.user_id = 0 AND l.owner_email = %s ) )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$activation_id,
-				$user_id,
+				"SELECT l.* FROM {$l_table} l WHERE l.status = 'active' AND ( l.user_id = %d OR ( l.user_id = 0 AND l.owner_email = %s ) ) AND NOT EXISTS ( SELECT 1 FROM {$c_table} c WHERE c.license_id = l.id ) ORDER BY l.created_at ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$user->ID,
 				$user->user_email
 			),
 			ARRAY_A
 		);
-		return $row;
+		if ( $license ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->insert(
+				$c_table,
+				array(
+					'license_id' => intval( $license['id'] ),
+					'site_id'    => $site_id,
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%d', '%d', '%s', '%s' )
+			);
+			/**
+			 * Keep the activations (update API) row in sync: revive the
+			 * deactivated one for this license + URL or create it.
+			 */
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$activation = $wpdb->get_row(
+				$wpdb->prepare( "SELECT * FROM {$a_table} WHERE license_id = %d AND site_url = %s", intval( $license['id'] ), $site ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				ARRAY_A
+			);
+			$token      = $existing ? (string) $existing['token'] : (string) ( $this->get_site_row( $site_id )['token'] ?? '' );
+			if ( $activation ) {
+				$licenses->update_activation(
+					intval( $activation['id'] ),
+					array(
+						'status'     => $available ? 'active' : 'unverified',
+						'title'      => $check['title'],
+						'updated_at' => $now,
+					)
+				);
+			} else {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->insert(
+					$a_table,
+					array(
+						'license_id' => intval( $license['id'] ),
+						'title'      => $check['title'],
+						'site_url'   => $site,
+						'token'      => '' !== $token ? $token : wp_generate_password( 40, false, false ),
+						'status'     => $available ? 'active' : 'unverified',
+						'created_at' => $now,
+						'updated_at' => $now,
+					),
+					array( '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
+				);
+			}
+		}
+		$this->simple_history_logger_helper(
+			'Website added from portal',
+			array(
+				'site_url'   => $site,
+				'title'      => $check['title'],
+				'verified'   => $available,
+				'license_id' => $license ? intval( $license['id'] ) : 0,
+			),
+			'notice'
+		);
+		$this->redirect_to_section( array( 'iwlg-website' => $available ? 'added' : 'unverified' ) );
+	}
+
+	/**
+	 * Edit a website from the portal.
+	 *
+	 * The user can change the website name and address. Changing the
+	 * address re-validates and re-checks the site (title is re-fetched
+	 * unless the user typed a custom name); the matching activations
+	 * (update API) row is kept in sync.
+	 *
+	 * @since 1.3.0
+	 * @return void
+	 */
+	private function action_edit_website() {
+		global $wpdb;
+		$licenses = $this->get_licenses();
+		$site_id  = isset( $_POST['site_id'] ) ? absint( wp_unslash( $_POST['site_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$site     = $site_id ? $this->get_site_row( $site_id ) : null;
+		if ( ! $site || ! $licenses || intval( $site['user_id'] ) !== get_current_user_id() ) {
+			$this->redirect_to_section( array( 'iwlg-website' => 'error' ) );
+		}
+		$title   = isset( $_POST['site_title'] ) ? sanitize_text_field( wp_unslash( $_POST['site_title'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$db      = $licenses->get_db();
+		$s_table = $db->get_table( 'sites' );
+		$a_table = $db->get_table( 'activations' );
+		$now     = current_time( 'mysql' );
+		$update  = array(
+			'title'      => '' !== $title ? $title : (string) $site['title'],
+			'updated_at' => $now,
+		);
+		$format  = array( '%s', '%s' );
+		$new_url = isset( $_POST['site_url'] ) ? esc_url_raw( wp_unslash( $_POST['site_url'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		if ( '' !== $new_url && ! wp_http_validate_url( $new_url ) ) {
+			$this->redirect_to_section( array( 'iwlg-website' => 'invalid' ) );
+		}
+		$normalized = '' !== $new_url ? $this->normalize_site_url( $new_url ) : '';
+		if ( '' !== $normalized && $normalized !== (string) $site['site_url'] ) {
+			/**
+			 * URL changed: must not collide with another site of the user.
+			 */
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$collision = $wpdb->get_var(
+				$wpdb->prepare( "SELECT id FROM {$s_table} WHERE user_id = %d AND site_url = %s AND id <> %d", get_current_user_id(), $normalized, $site_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			);
+			if ( $collision ) {
+				$this->redirect_to_section( array( 'iwlg-website' => 'exists' ) );
+			}
+			$check              = $this->fetch_site( $normalized );
+			$update['site_url'] = $normalized;
+			$update['status']   = $check['available'] ? 'active' : 'unverified';
+			$format[]           = '%s';
+			$format[]           = '%s';
+			if ( '' === $title && '' !== $check['title'] ) {
+				$update['title'] = $check['title'];
+			}
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->update( $s_table, $update, array( 'id' => $site_id ), $format, array( '%d' ) );
+		/**
+		 * Keep the activations (update API) row in sync.
+		 */
+		if ( isset( $update['site_url'] ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->update(
+				$a_table,
+				array(
+					'site_url'   => $normalized,
+					'updated_at' => $now,
+				),
+				array(
+					'license_id' => intval( $wpdb->get_var( $wpdb->prepare( "SELECT license_id FROM {$db->get_table( 'license_sites' )} WHERE site_id = %d", $site_id ) ) ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					'site_url'   => (string) $site['site_url'],
+				),
+				array( '%s', '%s' ),
+				array( '%d', '%s' )
+			);
+		}
+		$this->simple_history_logger_helper( 'Website edited from portal', array( 'site_url' => $update['site_url'] ?? $site['site_url'] ), 'notice' );
+		$this->redirect_to_section();
+	}
+
+	/**
+	 * Validate a Polish NIP (10 digits + weighted checksum).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $nip Raw VAT number.
+	 * @return bool True when the NIP is valid.
+	 */
+	private function is_valid_nip( string $nip ): bool {
+		$nip = preg_replace( '/[^0-9]/', '', $nip );
+		if ( ! is_string( $nip ) || 10 !== strlen( $nip ) || preg_match( '/^(\d)\1{9}$/', $nip ) ) {
+			return false;
+		}
+		$weights = array( 6, 5, 7, 2, 3, 4, 5, 6, 7 );
+		$sum     = 0;
+		foreach ( $weights as $i => $weight ) {
+			$sum += (int) $nip[ $i ] * $weight;
+		}
+		return ( $sum % 11 ) === (int) $nip[9];
+	}
+
+	/**
+	 * AJAX: fetch company data from the MF VAT white list by NIP.
+	 *
+	 * Portal users only; the NIP is checksum-validated before the
+	 * outbound request. Returns company name, street, postal code and
+	 * city parsed from the registry record.
+	 *
+	 * @since 1.3.0
+	 * @return void
+	 */
+	public function ajax_fetch_vat() {
+		check_ajax_referer( 'iworks-license-gate-portal', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => __( 'Please log in first.', 'iworks-license-gate' ) ), 403 );
+		}
+		$raw = isset( $_POST['nip'] ) ? sanitize_text_field( wp_unslash( $_POST['nip'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified via check_ajax_referer.
+		if ( '' === $raw || ! $this->is_valid_nip( $raw ) ) {
+			wp_send_json_error( array( 'message' => __( 'Please enter a valid NIP number.', 'iworks-license-gate' ) ) );
+		}
+		$nip = preg_replace( '/[^0-9]/', '', $raw );
+		$url = 'https://wl-api.mf.gov.pl/api/search/nip/' . rawurlencode( $nip ) . '?date=' . gmdate( 'Y-m-d' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions
+		$response = wp_safe_remote_get(
+			$url,
+			array(
+				'timeout'    => 10,
+				'user-agent' => 'iWorks License Gate/' . IWORKS_IWORKS_LICENSE_GATE_VERSION,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			wp_send_json_error( array( 'message' => __( 'Could not reach the registry. Please try again later.', 'iworks-license-gate' ) ) );
+		}
+		$code = intval( wp_remote_retrieve_response_code( $response ) );
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( 200 !== $code || ! is_array( $body ) || empty( $body['result']['subjects'][0] ) ) {
+			wp_send_json_error( array( 'message' => __( 'No company found for this NIP in the VAT white list.', 'iworks-license-gate' ) ) );
+		}
+		$subject = (array) $body['result']['subjects'][0];
+		$name    = sanitize_text_field( (string) ( $subject['name'] ?? '' ) );
+		$street  = '';
+		$zip     = '';
+		$city    = '';
+		$address = trim( (string) ( $subject['residenceAddress'] ?? '' ) );
+		if ( '' !== $address && preg_match( '/^(.*?)[ ,]+(\d{2}-\d{3})\s+(.+)$/u', $address, $m ) ) {
+			$street = trim( $m[1] );
+			$zip    = $m[2];
+			$city   = trim( preg_replace( '/\s*,\s*$/', '', $m[3] ) );
+		} elseif ( '' !== $address ) {
+			$street = $address;
+		}
+		wp_send_json_success(
+			array(
+				'name'   => $name,
+				'street' => $street,
+				'zip'    => $zip,
+				'city'   => $city,
+			)
+		);
+	}
+
+	/**
+	 * Get a site row by ID.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $site_id Site ID.
+	 * @return array|null
+	 */
+	private function get_site_row( int $site_id ) {
+		global $wpdb;
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return null;
+		}
+		$s_table = $licenses->get_db()->get_table( 'sites' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$s_table} WHERE id = %d", $site_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * Normalize a site URL: lowercase scheme+host, no trailing slash.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $site_url Site URL.
+	 * @return string Normalized URL or empty string.
+	 */
+	private function normalize_site_url( string $site_url ): string {
+		$parsed = wp_parse_url( $site_url );
+		if ( empty( $parsed['host'] ) ) {
+			return '';
+		}
+		$scheme = isset( $parsed['scheme'] ) ? strtolower( $parsed['scheme'] ) : 'https';
+		$url    = $scheme . '://' . strtolower( $parsed['host'] );
+		if ( isset( $parsed['port'] ) ) {
+			$url .= ':' . intval( $parsed['port'] );
+		}
+		if ( isset( $parsed['path'] ) && '/' !== $parsed['path'] ) {
+			$url .= untrailingslashit( $parsed['path'] );
+		}
+		return $url;
+	}
+
+	/**
+	 * Check whether a site URL is reachable.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $site Normalized site URL.
+	 * @return bool True when reachable (2xx/3xx).
+	 */
+	private function check_site_available( string $site ): bool {
+		$check = $this->fetch_site( $site );
+		return $check['available'];
+	}
+
+	/**
+	 * Fetch a site and check availability, extracting the page title.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $site Normalized site URL.
+	 * @return array{available: bool, title: string}
+	 */
+	private function fetch_site( string $site ): array {
+		$response = wp_safe_remote_get(
+			$site,
+			array(
+				'timeout'     => 8,
+				'redirection' => 3,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'available' => false,
+				'title'     => '',
+			);
+		}
+		$code  = intval( wp_remote_retrieve_response_code( $response ) );
+		$body  = (string) wp_remote_retrieve_body( $response );
+		$title = '';
+		if ( preg_match( '/<title[^>]*>(.*?)<\/title>/is', $body, $matches ) ) {
+			$title = sanitize_text_field( html_entity_decode( wp_strip_all_tags( $matches[1] ), ENT_QUOTES ) );
+			$title = mb_substr( $title, 0, 190 );
+		}
+		return array(
+			'available' => $code >= 200 && $code < 400,
+			'title'     => $title,
+		);
+	}
+
+	/**
+	 * Daily cron: re-check unverified portal-added sites.
+	 *
+	 * Reachable sites are promoted to active; unreachable stay flagged.
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	public function recheck_unverified_sites() {
+		global $wpdb;
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return;
+		}
+		$db      = $licenses->get_db();
+		$s_table = $db->get_table( 'sites' );
+		$c_table = $db->get_table( 'license_sites' );
+		$a_table = $db->get_table( 'activations' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows = (array) $wpdb->get_results(
+			"SELECT id, site_url FROM {$s_table} WHERE status = 'unverified'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		foreach ( $rows as $row ) {
+			$check = $this->fetch_site( $row['site_url'] );
+			if ( ! $check['available'] ) {
+				continue;
+			}
+			$now = current_time( 'mysql' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->update(
+				$s_table,
+				array(
+					'status'     => 'active',
+					'last_check' => $now,
+					'updated_at' => $now,
+				),
+				array( 'id' => intval( $row['id'] ) ),
+				array( '%s', '%s', '%s' ),
+				array( '%d' )
+			);
+			/**
+			 * Keep the activations (update API) row in sync.
+			 */
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->update(
+				$a_table,
+				array(
+					'status'     => 'active',
+					'title'      => $check['title'],
+					'updated_at' => $now,
+				),
+				array(
+					'site_url' => $row['site_url'],
+					'status'   => 'unverified',
+				),
+				array( '%s', '%s', '%s' ),
+				array( '%s', '%s' )
+			);
+			$this->simple_history_logger_helper( 'Website verified (cron)', array( 'site_url' => $row['site_url'] ), 'notice' );
+		}
+	}
+
+	/**
+	 * Save a billing data entry (add or edit).
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	private function action_save_billing() {
+		$entry_id = isset( $_POST['billing_id'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$entries  = $this->get_billing_entries();
+		$entry    = array(
+			'id'      => $entry_id ? $entry_id : wp_generate_password( 12, false, false ),
+			'label'   => isset( $_POST['billing_label'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_label'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'name'    => isset( $_POST['billing_name'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_name'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'vat'     => isset( $_POST['billing_vat'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_vat'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'street'  => isset( $_POST['billing_street'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_street'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'zip'     => isset( $_POST['billing_zip'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_zip'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'city'    => isset( $_POST['billing_city'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_city'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'country' => isset( $_POST['billing_country'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_country'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'email'   => isset( $_POST['billing_email'] ) ? sanitize_email( wp_unslash( $_POST['billing_email'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		);
+		if ( '' === $entry['name'] ) {
+			$this->redirect_to_section( array( 'iwlg-billing' => 'invalid' ) );
+		}
+		if ( '' !== $entry['vat'] && 'pl_PL' === get_locale() && ! $this->is_valid_nip( $entry['vat'] ) ) {
+			$this->redirect_to_section( array( 'iwlg-billing' => 'invalid-nip' ) );
+		}
+		$updated = false;
+		foreach ( $entries as $key => $existing_entry ) {
+			if ( $existing_entry['id'] === $entry['id'] ) {
+				$entries[ $key ] = $entry;
+				$updated         = true;
+				break;
+			}
+		}
+		if ( ! $updated ) {
+			$entries[] = $entry;
+		}
+		update_user_meta( get_current_user_id(), self::META_BILLING, $entries );
+		$this->redirect_to_section( array( 'iwlg-billing' => 'saved' ) );
+	}
+
+	/**
+	 * Delete a billing data entry.
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	private function action_delete_billing() {
+		$entry_id = isset( $_POST['billing_id'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$entries  = array_filter(
+			$this->get_billing_entries(),
+			static function ( $entry ) use ( $entry_id ) {
+				return $entry['id'] !== $entry_id;
+			}
+		);
+		update_user_meta( get_current_user_id(), self::META_BILLING, array_values( $entries ) );
+		$this->redirect_to_section( array( 'iwlg-billing' => 'deleted' ) );
+	}
+
+	/**
+	 * Get the current user's billing entries.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return array[]
+	 */
+	private function get_billing_entries(): array {
+		$entries = get_user_meta( get_current_user_id(), self::META_BILLING, true );
+		return is_array( $entries ) ? $entries : array();
+	}
+
+	/**
+	 * Save standard profile data from the portal.
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	private function action_save_settings() {
+		$data = array(
+			'ID'           => get_current_user_id(),
+			'first_name'   => isset( $_POST['profile_first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['profile_first_name'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'last_name'    => isset( $_POST['profile_last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['profile_last_name'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'description'  => isset( $_POST['profile_description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['profile_description'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+			'display_name' => isset( $_POST['profile_display_name'] ) ? sanitize_text_field( wp_unslash( $_POST['profile_display_name'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		);
+		wp_update_user( $data );
+		$this->redirect_to_section( array( 'iwlg-settings' => 'saved' ) );
+	}
+
+	/**
+	 * Serve a protected product download (licensed customers only).
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	private function handle_download() {
+		if ( ! is_user_logged_in() || ! isset( $_GET['iwlg-download'] ) ) {
+			return;
+		}
+		$product_id = absint( wp_unslash( $_GET['iwlg-download'] ) );
+		$nonce      = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-download-' . $product_id ) ) {
+			return;
+		}
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return;
+		}
+		$owned = false;
+		foreach ( $this->get_my_licenses() as $license ) {
+			if ( intval( $license['product_id'] ) === $product_id && 'active' === $license['status'] ) {
+				$owned = true;
+				break;
+			}
+		}
+		if ( ! $owned ) {
+			wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
+		}
+		$product = $licenses->get_product( $product_id );
+		$path    = ( $product && ! is_wp_error( $product ) ) ? $licenses->get_product_file_path( $product ) : '';
+		if ( is_wp_error( $path ) ) {
+			$path = '';
+		}
+		if ( ! $product || '' === $path || ! is_file( $path ) ) {
+			wp_die( esc_html__( 'The package file is not available. Please contact support.', 'iworks-license-gate' ), '', array( 'response' => 404 ) );
+		}
+		$this->simple_history_logger_helper( 'Product downloaded from portal', array( 'product' => $product['slug'] ), 'notice' );
+		nocache_headers();
+		header( 'Content-Type: application/zip' );
+		header( 'Content-Disposition: attachment; filename="' . basename( $path ) . '"' );
+		header( 'Content-Length: ' . filesize( $path ) );
+		readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
+		exit;
 	}
 
 	/**
@@ -174,6 +1043,9 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			return;
 		}
 		if ( 1 !== intval( $this->get_option_value( 'portal_allow_registration' ) ) ) {
+			return;
+		}
+		if ( 1 !== intval( $this->get_option_value( 'create_account' ) ) ) {
 			return;
 		}
 		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
@@ -216,7 +1088,29 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	}
 
 	/**
+	 * Get the portal page permalink (the page holding the shortcode).
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return string Permalink or empty string when not configured.
+	 */
+	private function get_portal_permalink(): string {
+		$portal_page_id = intval( $this->get_option_value( 'portal_page_id' ) );
+		if ( $portal_page_id > 0 && 'publish' === get_post_status( $portal_page_id ) ) {
+			$permalink = get_permalink( $portal_page_id );
+			if ( $permalink ) {
+				return $permalink;
+			}
+		}
+		return '';
+	}
+
+	/**
 	 * Redirect back to the portal with a registration status and anchor.
+	 *
+	 * The configured portal page is the primary target (browsers with
+	 * stripped referers must still land on the portal); the referer and the
+	 * homepage are only fallbacks.
 	 *
 	 * @since 1.2.0
 	 *
@@ -224,18 +1118,9 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * @return void This method always exits.
 	 */
 	private function redirect_after_registration( string $status ) {
-		$referer = wp_get_referer();
-		$target  = $referer ? $referer : home_url( '/' );
-		/**
-		 * Never fall back to the homepage: prefer the referer, then the
-		 * configured portal page (guards against stale/cached forms), then
-		 * the homepage as a last resort.
-		 */
-		if ( ! $referer ) {
-			$portal_page_id = intval( $this->get_option_value( 'portal_page_id' ) );
-			if ( $portal_page_id > 0 && get_post_status( $portal_page_id ) === 'publish' ) {
-				$target = get_permalink( $portal_page_id );
-			}
+		$target = $this->get_portal_permalink();
+		if ( ! $target ) {
+			$target = wp_get_referer() ? wp_get_referer() : home_url( '/' );
 		}
 		$target = add_query_arg( 'iwlg-register', $status, $target );
 		wp_safe_redirect( $target . '#iwlg-portal' );
@@ -266,12 +1151,15 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 *
 	 * @since 1.1.0
 	 *
-	 * @param iworks_iworks_license_gate_licenses $licenses  Licenses service.
-	 * @param int                                 $user_id   User ID.
-	 * @param int                                 $license_id License ID.
+	 * @param iworks_iworks_license_gate_licenses|null $licenses  Licenses service.
+	 * @param int                                      $user_id   User ID.
+	 * @param int                                      $license_id License ID.
 	 * @return array|null
 	 */
-	private function get_license_for_user( iworks_iworks_license_gate_licenses $licenses, int $user_id, int $license_id ) {
+	private function get_license_for_user( ?iworks_iworks_license_gate_licenses $licenses, int $user_id, int $license_id ) {
+		if ( ! $licenses ) {
+			return null;
+		}
 		$user    = wp_get_current_user();
 		$license = $licenses->get_license( $license_id );
 		if ( ! $license ) {
@@ -293,103 +1181,286 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		ob_start();
 		echo '<div class="iworks-license-gate-portal" id="iwlg-portal">';
 		if ( ! is_user_logged_in() ) {
-			$registration = isset( $_GET['iwlg-register'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-register'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$has_status   = '' !== $registration;
-			if ( 'ok' === $registration ) {
-				printf(
-					'<p class="iworks-license-gate-notice" role="status">%s</p>',
-					esc_html__( 'Check your email — we have sent you a link to set your password and confirm your account.', 'iworks-license-gate' )
-				);
-			} elseif ( 'invalid' === $registration ) {
-				printf(
-					'<p class="iworks-license-gate-error" role="alert">%s</p>',
-					esc_html__( 'Please enter a valid email address.', 'iworks-license-gate' )
-				);
-			} elseif ( 'busy' === $registration ) {
-				printf(
-					'<p class="iworks-license-gate-error" role="alert">%s</p>',
-					esc_html__( 'Too many registration attempts. Please try again later.', 'iworks-license-gate' )
-				);
-			}
-			echo wp_login_form(
-				array(
-					'echo'      => false,
-					'id_prefix' => 'iworks-license-gate-',
-				)
-			);
-			if ( 1 === intval( $this->get_option_value( 'portal_allow_registration' ) ) ) {
-				?>
-				<details class="iworks-license-gate-register"<?php echo $has_status ? ' open' : ''; ?>>
-					<summary><?php esc_html_e( 'No account yet? Register', 'iworks-license-gate' ); ?></summary>
-					<form method="post" action="<?php echo esc_url( get_permalink() ? get_permalink() : home_url( '/' ) ); ?>">
-						<?php wp_nonce_field( 'iworks-license-gate-register' ); ?>
-						<p>
-							<label for="iworks-license-gate-register-email"><?php esc_html_e( 'Email address', 'iworks-license-gate' ); ?></label>
-							<input type="email" name="email" id="iworks-license-gate-register-email" required />
-						</p>
-						<p>
-							<button type="submit" name="iworks_license_gate_register" value="1"><?php esc_html_e( 'Register', 'iworks-license-gate' ); ?></button>
-						</p>
-						<p class="iworks-license-gate-register-note"><?php esc_html_e( 'We will email you a link to set your password. After purchase your licenses will appear here automatically.', 'iworks-license-gate' ); ?></p>
-					</form>
-				</details>
-				<?php
-			}
+			echo $this->render_logged_out(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
 			echo '</div>';
 			return (string) ob_get_clean();
 		}
-		$licenses = $this->get_licenses();
-		if ( ! $licenses ) {
-			return '';
+		$section = isset( $_GET['iwlg-section'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-section'] ) ) : 'subscriptions'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! in_array( $section, self::SECTIONS, true ) ) {
+			$section = 'subscriptions';
 		}
-		$user_id = get_current_user_id();
-		$user    = wp_get_current_user();
-		global $wpdb;
-		$table       = $licenses->get_db()->get_table( 'licenses' );
-		$a_table     = $licenses->get_db()->get_table( 'activations' );
-		/**
-		 * The email is the join key: a license may have user_id = 0 (created
-		 * before the account existed, or after privacy anonymization) but a
-		 * matching owner_email.
-		 */
-		$my_licenses = (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d OR ( user_id = 0 AND owner_email = %s ) ORDER BY created_at DESC", $user_id, $user->user_email ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			ARRAY_A
+		echo '<div class="iworks-license-gate-account">';
+		echo '<div class="iworks-license-gate-account-side">';
+		echo '<nav class="iworks-license-gate-account-menu" aria-label="' . esc_attr__( 'Account menu', 'iworks-license-gate' ) . '">';
+		echo '<ul>';
+		foreach ( $this->get_menu_items() as $slug => $item ) {
+			printf(
+				'<li class="%1$s"><a href="%2$s" class="%3$s"><span>%4$s</span>%5$s</a></li>',
+				esc_attr( 'iworks-license-gate-menu-' . $slug . ( $slug === $section ? ' is-active' : '' ) ),
+				esc_url( $item['url'] ),
+				esc_attr( $slug === $section ? 'is-active' : '' ),
+				esc_html( $item['label'] ),
+				wp_kses_post( $item['icon'] )
+			);
+		}
+		echo '</ul>';
+		echo '</nav>';
+		echo '<p class="iworks-license-gate-account-logout"><a href="' . esc_url( wp_logout_url( $this->get_portal_permalink() ) ) . '">' . esc_html__( 'Log out', 'iworks-license-gate' ) . '</a></p>';
+		echo '</div>';
+		echo '<div class="iworks-license-gate-account-content">';
+		echo $this->render_section( $section ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
+		echo '</div>';
+		echo '</div>';
+		echo '</div>';
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Get the account menu items.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return array<string, array{label: string, url: string, icon: string}>
+	 */
+	private function get_menu_items(): array {
+		$base  = $this->get_portal_permalink();
+		$icon  = static function ( string $path ): string {
+			return sprintf(
+				'<svg class="iworks-license-gate-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">%s</svg>',
+				wp_kses(
+					$path,
+					array(
+						'path'   => array(
+							'd'               => true,
+							'stroke-linecap'  => true,
+							'stroke-linejoin' => true,
+						),
+						'circle' => array(
+							'cx' => true,
+							'cy' => true,
+							'r'  => true,
+						),
+						'rect'   => array(
+							'x'      => true,
+							'y'      => true,
+							'width'  => true,
+							'height' => true,
+							'rx'     => true,
+						),
+					)
+				)
+			);
+		};
+		$items = array(
+			'subscriptions' => array(
+				'label' => __( 'Subscriptions', 'iworks-license-gate' ),
+				'icon'  => $icon( '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.5-2.5 1.8-2.5.8-2.5 1.8 1 1.7 2.5 1.7 2.5-.7 2.5-1.7"/>' ),
+			),
+			'websites'      => array(
+				'label' => __( 'Websites', 'iworks-license-gate' ),
+				'icon'  => $icon( '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>' ),
+			),
+			'downloads'     => array(
+				'label' => __( 'Downloads', 'iworks-license-gate' ),
+				'icon'  => $icon( '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/>' ),
+			),
+			'orders'        => array(
+				'label' => __( 'Orders', 'iworks-license-gate' ),
+				'icon'  => $icon( '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>' ),
+			),
+			'billing'       => array(
+				'label' => __( 'Billing Data', 'iworks-license-gate' ),
+				'icon'  => $icon( '<path d="M4 10l8-6 8 6v9a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z"/>' ),
+			),
+			'settings'      => array(
+				'label' => __( 'Profile', 'iworks-license-gate' ),
+				'icon'  => $icon( '<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1m0-12.8l-2.1 2.1M7.7 16.3l-2.1 2.1"/>' ),
+			),
+			'payments'      => array(
+				'label' => __( 'Payments', 'iworks-license-gate' ),
+				'icon'  => $icon( '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>' ),
+			),
 		);
+		foreach ( $items as $slug => $item ) {
+			$items[ $slug ]['url'] = add_query_arg( 'iwlg-section', $slug, $base );
+		}
+		return $items;
+	}
+
+	/**
+	 * Render the logged-out view (login + registration).
+	 *
+	 * @since 1.2.0
+	 * @return string
+	 */
+	private function render_logged_out(): string {
 		ob_start();
-		echo '<div class="iworks-license-gate-portal">';
+		$registration = isset( $_GET['iwlg-register'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-register'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$has_status   = '' !== $registration;
+		if ( 'ok' === $registration ) {
+			printf(
+				'<p class="iworks-license-gate-notice" role="status">%s</p>',
+				esc_html__( 'Check your email — we have sent you a link to set your password and confirm your account.', 'iworks-license-gate' )
+			);
+		} elseif ( 'invalid' === $registration ) {
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'Please enter a valid email address.', 'iworks-license-gate' )
+			);
+		} elseif ( 'busy' === $registration ) {
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'Too many registration attempts. Please try again later.', 'iworks-license-gate' )
+			);
+		}
+		$login_status = isset( $_GET['iwlg-login'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-login'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'failed' === $login_status ) {
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'Invalid username or password. Please try again.', 'iworks-license-gate' )
+			);
+		}
+		echo wp_login_form(
+			array(
+				'echo'      => false,
+				'id_prefix' => 'iworks-license-gate-',
+			)
+		);
+		if ( 1 === intval( $this->get_option_value( 'portal_allow_registration' ) ) ) {
+			if ( 1 !== intval( $this->get_option_value( 'create_account' ) ) ) {
+				?>
+				<details class="iworks-license-gate-register">
+					<summary><?php esc_html_e( 'No account yet? Register', 'iworks-license-gate' ); ?></summary>
+					<p class="iworks-license-gate-register-note">
+						<?php esc_html_e( 'Account creation is currently disabled. Licenses are delivered by email only — after your purchase you will receive your license key at the email address used for payment.', 'iworks-license-gate' ); ?>
+					</p>
+				</details>
+				<?php
+			} else {
+				?>
+			<details class="iworks-license-gate-register"<?php echo $has_status ? ' open' : ''; ?>>
+				<summary><?php esc_html_e( 'No account yet? Register', 'iworks-license-gate' ); ?></summary>
+				<form method="post" action="<?php echo esc_url( get_permalink() ? get_permalink() : home_url( '/' ) ); ?>">
+					<?php wp_nonce_field( 'iworks-license-gate-register' ); ?>
+					<p>
+						<label for="iworks-license-gate-register-email"><?php esc_html_e( 'Email address', 'iworks-license-gate' ); ?></label>
+						<input type="email" name="email" id="iworks-license-gate-register-email" required />
+					</p>
+					<div class="wp-block-button"><button type="submit" name="iworks_license_gate_register" value="1" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Register', 'iworks-license-gate' ); ?></button></div>
+					<p class="iworks-license-gate-register-note"><?php esc_html_e( 'We will email you a link to set your password. After purchase your licenses will appear here automatically.', 'iworks-license-gate' ); ?></p>
+				</form>
+			</details>
+				<?php
+			}
+		}
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Render one account section.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $section Section slug.
+	 * @return string
+	 */
+	private function render_section( string $section ): string {
+		ob_start();
 		if ( isset( $_GET['iwlg-confirmed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			printf(
 				'<p class="iworks-license-gate-notice">%s</p>',
 				esc_html__( 'Your email address has been confirmed. Thank you!', 'iworks-license-gate' )
 			);
 		}
-		if ( empty( $my_licenses ) ) {
-			printf( '<p>%s</p>', esc_html__( 'You have no licenses yet.', 'iworks-license-gate' ) );
-		} else {
-			foreach ( $my_licenses as $license ) {
-				$this->render_license( $licenses, $license, $a_table );
-			}
+		switch ( $section ) {
+			case 'websites':
+				echo $this->render_section_websites(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
+				break;
+			case 'downloads':
+				echo $this->render_section_downloads(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
+				break;
+			case 'orders':
+				echo $this->render_section_orders(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
+				break;
+			case 'payments':
+				echo $this->render_section_payments(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
+				break;
+			case 'billing':
+				echo $this->render_section_billing(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
+				break;
+			case 'settings':
+				echo $this->render_section_settings(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
+				break;
+			default:
+				echo $this->render_section_subscriptions(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
+				break;
 		}
-		echo '</div>';
 		return (string) ob_get_clean();
 	}
 
 	/**
-	 * Render a single license with its activations.
+	 * Get the licenses of the current user joined with product data.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return array[] Each: license row + 'product' row or null.
+	 */
+	private function get_licenses_with_products(): array {
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return array();
+		}
+		$rows = array();
+		foreach ( $this->get_my_licenses() as $license ) {
+			$license['product'] = $licenses->get_product( intval( $license['product_id'] ) );
+			$rows[]             = $license;
+		}
+		return $rows;
+	}
+
+	/**
+	 * Subscriptions section: licenses with their sites.
+	 *
+	 * @since 1.2.0
+	 * @return string
+	 */
+	private function render_section_subscriptions(): string {
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return '';
+		}
+		$my_licenses = $this->get_licenses_with_products();
+		ob_start();
+		if ( empty( $my_licenses ) ) {
+			printf(
+				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
+				esc_html__( 'You have no subscriptions yet.', 'iworks-license-gate' )
+			);
+			return (string) ob_get_clean();
+		}
+		global $wpdb;
+		$c_table = $licenses->get_db()->get_table( 'license_sites' );
+		foreach ( $my_licenses as $license ) {
+			$this->render_license( $licenses, $license, $c_table );
+		}
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Render a single license with its connected site.
 	 *
 	 * @since 1.1.0
 	 *
 	 * @param iworks_iworks_license_gate_licenses $licenses Licenses service.
-	 * @param array                               $license  License row.
-	 * @param string                              $a_table  Activations table name.
+	 * @param array                               $license  License row (+ product).
+	 * @param string                              $c_table  License-site connector table name.
 	 * @return void
 	 */
-	private function render_license( iworks_iworks_license_gate_licenses $licenses, array $license, string $a_table ) {
+	private function render_license( iworks_iworks_license_gate_licenses $licenses, array $license, string $c_table ) {
 		global $wpdb;
-		$product = $licenses->get_product( intval( $license['product_id'] ) );
+		$product = $license['product'];
 		$items   = (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare( "SELECT * FROM {$a_table} WHERE license_id = %d ORDER BY created_at DESC", intval( $license['id'] ) ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( "SELECT s.* FROM {$c_table} c INNER JOIN {$licenses->get_db()->get_table( 'sites' )} s ON s.id = c.site_id WHERE c.license_id = %d ORDER BY c.created_at DESC", intval( $license['id'] ) ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
 		?>
@@ -416,6 +1487,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				<table class="iworks-license-gate-sites">
 					<thead>
 						<tr>
+							<th><?php esc_html_e( 'Website name', 'iworks-license-gate' ); ?></th>
 							<th><?php esc_html_e( 'Site', 'iworks-license-gate' ); ?></th>
 							<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
 							<th><?php esc_html_e( 'Last check', 'iworks-license-gate' ); ?></th>
@@ -425,16 +1497,18 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 					<tbody>
 						<?php foreach ( $items as $item ) : ?>
 							<tr>
-								<td><?php echo esc_html( $item['site_url'] ); ?></td>
+								<td><?php echo esc_html( ! empty( $item['title'] ) ? $item['title'] : '—' ); ?></td>
+								<td><a href="<?php echo esc_url( (string) $item['site_url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $item['site_url'] ); ?></a></td>
 								<td><?php echo esc_html( $item['status'] ); ?></td>
 								<td><?php echo esc_html( (string) $item['last_check'] ); ?></td>
 								<td>
-									<?php if ( 'active' === $item['status'] ) : ?>
+									<?php if ( in_array( $item['status'], array( 'active', 'unverified' ), true ) ) : ?>
 										<form method="post">
 											<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
 											<input type="hidden" name="iworks_license_gate_action" value="deactivate_site" />
-											<input type="hidden" name="activation_id" value="<?php echo esc_attr( $item['id'] ); ?>" />
-											<button type="submit"><?php esc_html_e( 'Deactivate', 'iworks-license-gate' ); ?></button>
+											<input type="hidden" name="site_id" value="<?php echo esc_attr( $item['id'] ); ?>" />
+											<input type="hidden" name="iwlg_section" value="subscriptions" />
+											<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Deactivate', 'iworks-license-gate' ); ?></button></div>
 										</form>
 									<?php endif; ?>
 								</td>
@@ -447,9 +1521,546 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
 				<input type="hidden" name="iworks_license_gate_action" value="resend_key" />
 				<input type="hidden" name="license_id" value="<?php echo esc_attr( $license['id'] ); ?>" />
-				<button type="submit"><?php esc_html_e( 'Resend key by email', 'iworks-license-gate' ); ?></button>
+				<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Resend key by email', 'iworks-license-gate' ); ?></button></div>
 			</form>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Websites section: all sites of the user + add form.
+	 *
+	 * @since 1.2.0
+	 * @return string
+	 */
+	private function render_section_websites(): string {
+		global $wpdb;
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return '';
+		}
+		$db      = $licenses->get_db();
+		$s_table = $db->get_table( 'sites' );
+		$c_table = $db->get_table( 'license_sites' );
+		$l_table = $db->get_table( 'licenses' );
+		$user    = wp_get_current_user();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$sites       = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT s.*, c.license_id, l.license_key, l.product_id FROM {$s_table} s LEFT JOIN {$c_table} c ON c.site_id = s.id LEFT JOIN {$l_table} l ON l.id = c.license_id WHERE s.user_id = %d ORDER BY s.created_at DESC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$user->ID
+			),
+			ARRAY_A
+		);
+		$status_note = array(
+			'added'      => __( 'Website added and verified.', 'iworks-license-gate' ),
+			'unverified' => __( 'Website added, but we could not verify it is reachable. It has been flagged — we will re-check it automatically.', 'iworks-license-gate' ),
+			'invalid'    => __( 'Please enter a valid website address.', 'iworks-license-gate' ),
+			'exists'     => __( 'This website is already in your list.', 'iworks-license-gate' ),
+			'limit'      => __( 'Each subscription can be connected to one website — all your subscriptions already have one.', 'iworks-license-gate' ),
+			'error'      => __( 'Something went wrong. Please try again.', 'iworks-license-gate' ),
+		);
+		ob_start();
+		$website_status = isset( $_GET['iwlg-website'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-website'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( $website_status && isset( $status_note[ $website_status ] ) ) {
+			printf(
+				'<p class="%1$s">%2$s</p>',
+				esc_attr( in_array( $website_status, array( 'added', 'exists' ), true ) ? 'iworks-license-gate-notice' : ( 'unverified' === $website_status ? 'iworks-license-gate-notice' : 'iworks-license-gate-error' ) ),
+				esc_html( $status_note[ $website_status ] )
+			);
+		}
+		?>
+		<h2><?php esc_html_e( 'Websites', 'iworks-license-gate' ); ?></h2>
+		<details class="wp-block-button is-style-outline is-style-outline--2 iworks-license-gate-add-website"<?php echo in_array( $website_status, array( 'invalid', 'limit', 'error', 'unverified' ), true ) ? ' open' : ''; ?>>
+			<summary class="wp-block-button__link wp-element-button iworks-license-gate-button"><?php esc_html_e( 'Add website', 'iworks-license-gate' ); ?></summary>
+			<form method="post" class="iworks-license-gate-form">
+				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+				<input type="hidden" name="iworks_license_gate_action" value="add_website" />
+				<input type="hidden" name="iwlg_section" value="websites" />
+				<p>
+					<label for="iwlg-website-url"><?php esc_html_e( 'Website address', 'iworks-license-gate' ); ?></label>
+					<input type="url" name="site_url" id="iwlg-website-url" placeholder="https://example.com" required />
+				</p>
+				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'You can add any number of websites. The website name is fetched automatically from the page title. If the website is unreachable now, it will be added but flagged and re-checked automatically.', 'iworks-license-gate' ); ?></p>
+				<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Add website', 'iworks-license-gate' ); ?></button></div>
+			</form>
+		</details>
+		<?php
+		if ( empty( $sites ) ) {
+			printf(
+				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
+				esc_html__( 'No websites connected yet.', 'iworks-license-gate' )
+			);
+			return (string) ob_get_clean();
+		}
+		?>
+		<table class="iworks-license-gate-sites">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Website name', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Website', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $sites as $site ) : ?>
+					<?php $product = $licenses->get_product( intval( $site['product_id'] ) ); ?>
+					<tr>
+						<td><?php echo esc_html( '' !== (string) $site['title'] ? $site['title'] : '—' ); ?></td>
+						<td><a href="<?php echo esc_url( (string) $site['site_url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $site['site_url'] ); ?></a></td>
+						<td><?php echo esc_html( $product ? $product['name'] : '—' ); ?></td>
+						<td>
+							<span class="iworks-license-gate-status iworks-license-gate-status-<?php echo esc_attr( $site['status'] ); ?>">
+								<?php echo esc_html( 'unverified' === $site['status'] ? __( 'unverified', 'iworks-license-gate' ) : $site['status'] ); ?>
+							</span>
+						</td>
+						<td>
+							<?php if ( ! empty( $site['license_id'] ) ) : ?>
+								<form method="post" class="iworks-license-gate-site-deactivate">
+									<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+									<input type="hidden" name="iworks_license_gate_action" value="deactivate_site" />
+									<input type="hidden" name="site_id" value="<?php echo esc_attr( $site['id'] ); ?>" />
+									<input type="hidden" name="iwlg_section" value="websites" />
+								<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Deactivate', 'iworks-license-gate' ); ?></button></div>
+								</form>
+							<?php endif; ?>
+							<details class="wp-block-button is-style-outline is-style-outline--2 iworks-license-gate-edit-website">
+								<summary class="wp-block-button__link wp-element-button iworks-license-gate-button"><?php esc_html_e( 'Edit', 'iworks-license-gate' ); ?></summary>
+								<form method="post" class="iworks-license-gate-form">
+									<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+									<input type="hidden" name="iworks_license_gate_action" value="edit_website" />
+									<input type="hidden" name="site_id" value="<?php echo esc_attr( $site['id'] ); ?>" />
+									<input type="hidden" name="iwlg_section" value="websites" />
+									<p>
+										<label for="iwlg-edit-title-<?php echo esc_attr( $site['id'] ); ?>"><?php esc_html_e( 'Website name', 'iworks-license-gate' ); ?></label>
+										<input type="text" name="site_title" id="iwlg-edit-title-<?php echo esc_attr( $site['id'] ); ?>" value="<?php echo esc_attr( (string) $site['title'] ); ?>" />
+									</p>
+									<p>
+										<label for="iwlg-edit-url-<?php echo esc_attr( $site['id'] ); ?>"><?php esc_html_e( 'Website address', 'iworks-license-gate' ); ?></label>
+										<input type="url" name="site_url" id="iwlg-edit-url-<?php echo esc_attr( $site['id'] ); ?>" value="<?php echo esc_attr( (string) $site['site_url'] ); ?>" required />
+									</p>
+									<p class="iworks-license-gate-register-note"><?php esc_html_e( 'Changing the website address re-checks the site; the name is re-fetched from the page title unless you type your own.', 'iworks-license-gate' ); ?></p>
+									<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Save changes', 'iworks-license-gate' ); ?></button></div>
+								</form>
+							</details>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Downloads section: owned products with protected ZIP download.
+	 *
+	 * @since 1.2.0
+	 * @return string
+	 */
+	private function render_section_downloads(): string {
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return '';
+		}
+		$products = array();
+		foreach ( $this->get_licenses_with_products() as $license ) {
+			if ( 'active' !== $license['status'] || empty( $license['product'] ) ) {
+				continue;
+			}
+			$products[ intval( $license['product']['id'] ) ] = $license['product'];
+		}
+		ob_start();
+		?>
+		<h2><?php esc_html_e( 'Downloads', 'iworks-license-gate' ); ?></h2>
+		<?php
+		if ( empty( $products ) ) {
+			printf(
+				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
+				esc_html__( 'No downloads available — purchase a license first.', 'iworks-license-gate' )
+			);
+			return (string) ob_get_clean();
+		}
+		?>
+		<table class="iworks-license-gate-sites">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Type', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Version', 'iworks-license-gate' ); ?></th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $products as $product ) : ?>
+					<tr>
+						<td><?php echo esc_html( $product['name'] ); ?></td>
+						<td><?php echo esc_html( $product['type'] ); ?></td>
+						<td><?php echo esc_html( $product['version'] ); ?></td>
+						<td>
+							<a class="iworks-license-gate-button" href="<?php echo esc_url( wp_nonce_url( add_query_arg( 'iwlg-download', intval( $product['id'] ), $this->get_portal_permalink() ), 'iworks-license-gate-download-' . intval( $product['id'] ) ) ); ?>">
+								<?php esc_html_e( 'Download', 'iworks-license-gate' ); ?>
+							</a>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Orders section: purchase history derived from licenses.
+	 *
+	 * @since 1.2.0
+	 * @return string
+	 */
+	private function render_section_orders(): string {
+		$my_licenses = $this->get_licenses_with_products();
+		ob_start();
+		?>
+		<h2><?php esc_html_e( 'Orders', 'iworks-license-gate' ); ?></h2>
+		<?php
+		if ( empty( $my_licenses ) ) {
+			printf(
+				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
+				esc_html__( 'No orders yet.', 'iworks-license-gate' )
+			);
+			return (string) ob_get_clean();
+		}
+		?>
+		<table class="iworks-license-gate-sites">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Date', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Payment reference', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $my_licenses as $license ) : ?>
+					<tr>
+						<td><?php echo esc_html( (string) $license['created_at'] ); ?></td>
+						<td><?php echo esc_html( $license['product'] ? $license['product']['name'] : '—' ); ?></td>
+						<td><code><?php echo esc_html( (string) ( ! empty( $license['payment_reference'] ) ? $license['payment_reference'] : '—' ) ); ?></code></td>
+						<td><?php echo esc_html( $license['status'] ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Payments section: payment/subscription references.
+	 *
+	 * @since 1.2.0
+	 * @return string
+	 */
+	private function render_section_payments(): string {
+		$my_licenses = $this->get_licenses_with_products();
+		ob_start();
+		?>
+		<h2><?php esc_html_e( 'Payments', 'iworks-license-gate' ); ?></h2>
+		<?php
+		if ( empty( $my_licenses ) ) {
+			printf(
+				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
+				esc_html__( 'No payments yet.', 'iworks-license-gate' )
+			);
+			return (string) ob_get_clean();
+		}
+		?>
+		<table class="iworks-license-gate-sites">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Date', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Payment reference', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Subscription', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $my_licenses as $license ) : ?>
+					<tr>
+						<td><?php echo esc_html( (string) $license['created_at'] ); ?></td>
+						<td><code><?php echo esc_html( (string) ( ! empty( $license['payment_reference'] ) ? $license['payment_reference'] : '—' ) ); ?></code></td>
+						<td><code><?php echo esc_html( (string) ( ! empty( $license['subscription_id'] ) ? $license['subscription_id'] : '—' ) ); ?></code></td>
+						<td><?php echo esc_html( $license['product'] ? $license['product']['name'] : '—' ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Billing Data section: address book with add/edit/delete.
+	 *
+	 * @since 1.2.0
+	 * @return string
+	 */
+	private function render_section_billing(): string {
+		$entries    = $this->get_billing_entries();
+		$edit_id    = isset( $_GET['iwlg-billing-edit'] ) ? sanitize_text_field( wp_unslash( $_GET['iwlg-billing-edit'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$edit_entry = null;
+		foreach ( $entries as $entry ) {
+			if ( $entry['id'] === $edit_id ) {
+				$edit_entry = $entry;
+				break;
+			}
+		}
+		$status_note    = array(
+			'saved'       => __( 'Billing data saved.', 'iworks-license-gate' ),
+			'deleted'     => __( 'Billing data deleted.', 'iworks-license-gate' ),
+			'invalid'     => __( 'Please provide at least a name.', 'iworks-license-gate' ),
+			'invalid-nip' => __( 'Please enter a valid NIP number.', 'iworks-license-gate' ),
+		);
+		$billing_status = isset( $_GET['iwlg-billing'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-billing'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		ob_start();
+		if ( $billing_status && isset( $status_note[ $billing_status ] ) ) {
+			printf(
+				'<p class="%1$s">%2$s</p>',
+				esc_attr( in_array( $billing_status, array( 'invalid', 'invalid-nip' ), true ) ? 'iworks-license-gate-error' : 'iworks-license-gate-notice' ),
+				esc_html( $status_note[ $billing_status ] )
+			);
+		}
+		?>
+		<h2><?php esc_html_e( 'Billing Data', 'iworks-license-gate' ); ?></h2>
+		<details class="wp-block-button is-style-outline is-style-outline--2 iworks-license-gate-add-billing" <?php echo ( $edit_entry || 'new' === $edit_id ) ? 'open' : ''; ?>>
+			<summary class="wp-block-button__link wp-element-button iworks-license-gate-button"><?php echo $edit_entry ? esc_html__( 'Edit billing data', 'iworks-license-gate' ) : esc_html__( 'Add billing data', 'iworks-license-gate' ); ?></summary>
+			<form method="post" class="iworks-license-gate-form">
+				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+				<input type="hidden" name="iworks_license_gate_action" value="save_billing" />
+				<input type="hidden" name="iwlg_section" value="billing" />
+				<input type="hidden" name="billing_id" value="<?php echo esc_attr( $edit_entry ? $edit_entry['id'] : '' ); ?>" />
+				<p>
+					<label for="iwlg-billing-vat"><?php esc_html_e( 'VAT / Tax ID (optional)', 'iworks-license-gate' ); ?></label>
+					<?php if ( 'pl_PL' === get_locale() ) : ?>
+						<span class="iworks-license-gate-vat-row">
+							<input type="text" name="billing_vat" id="iwlg-billing-vat" value="<?php echo esc_attr( $edit_entry['vat'] ?? '' ); ?>" inputmode="numeric" class="iworks-license-gate-vat-input" />
+							<span class="wp-block-button is-style-outline is-style-outline--2"><button type="button" class="wp-block-button__link wp-element-button iworks-license-gate-fetch-vat" data-nonce="<?php echo esc_attr( wp_create_nonce( 'iworks-license-gate-portal' ) ); ?>"><?php esc_html_e( 'Fetch Data', 'iworks-license-gate' ); ?></button></span>
+						</span>
+						<span class="iworks-license-gate-fetch-vat-result" role="status"></span>
+					<?php else : ?>
+						<input type="text" name="billing_vat" id="iwlg-billing-vat" value="<?php echo esc_attr( $edit_entry['vat'] ?? '' ); ?>" />
+					<?php endif; ?>
+				</p>
+				<p>
+					<label for="iwlg-billing-label"><?php esc_html_e( 'Label (optional)', 'iworks-license-gate' ); ?></label>
+					<input type="text" name="billing_label" id="iwlg-billing-label" value="<?php echo esc_attr( $edit_entry['label'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'e.g. Company', 'iworks-license-gate' ); ?>" />
+				</p>
+				<p>
+					<label for="iwlg-billing-name"><?php esc_html_e( 'Name / Company', 'iworks-license-gate' ); ?> *</label>
+					<input type="text" name="billing_name" id="iwlg-billing-name" value="<?php echo esc_attr( $edit_entry['name'] ?? '' ); ?>" required />
+				</p>
+				<p>
+					<label for="iwlg-billing-street"><?php esc_html_e( 'Street and number', 'iworks-license-gate' ); ?></label>
+					<input type="text" name="billing_street" id="iwlg-billing-street" value="<?php echo esc_attr( $edit_entry['street'] ?? '' ); ?>" />
+				</p>
+				<p>
+					<label for="iwlg-billing-zip"><?php esc_html_e( 'Postal code', 'iworks-license-gate' ); ?></label>
+					<input type="text" name="billing_zip" id="iwlg-billing-zip" value="<?php echo esc_attr( $edit_entry['zip'] ?? '' ); ?>" />
+				</p>
+				<p>
+					<label for="iwlg-billing-city"><?php esc_html_e( 'City', 'iworks-license-gate' ); ?></label>
+					<input type="text" name="billing_city" id="iwlg-billing-city" value="<?php echo esc_attr( $edit_entry['city'] ?? '' ); ?>" />
+				</p>
+				<p>
+					<label for="iwlg-billing-country"><?php esc_html_e( 'Country', 'iworks-license-gate' ); ?></label>
+					<input type="text" name="billing_country" id="iwlg-billing-country" value="<?php echo esc_attr( $edit_entry['country'] ?? '' ); ?>" />
+				</p>
+				<p>
+					<label for="iwlg-billing-email"><?php esc_html_e( 'Billing email', 'iworks-license-gate' ); ?></label>
+					<input type="email" name="billing_email" id="iwlg-billing-email" value="<?php echo esc_attr( $edit_entry['email'] ?? '' ); ?>" />
+				</p>
+				<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Save', 'iworks-license-gate' ); ?></button></div>
+			</form>
+		</details>
+		<?php if ( 'pl_PL' === get_locale() ) : ?>
+		<script>
+		( function() {
+			var button = document.querySelector( '.iworks-license-gate-fetch-vat' );
+			var input  = document.getElementById( 'iwlg-billing-vat' );
+			var result = document.querySelector( '.iworks-license-gate-fetch-vat-result' );
+			if ( ! button || ! input || ! result ) {
+				return;
+			}
+			var syncState = function() {
+				var digits = ( input.value || '' ).replace( /[^0-9]/g, '' );
+				button.disabled = ( 0 === digits.length );
+			};
+			syncState();
+			input.addEventListener( 'input', syncState );
+			button.addEventListener( 'click', function() {
+				var nip = ( input.value || '' ).replace( /[^0-9]/g, '' );
+				result.textContent = '';
+				if ( 10 !== nip.length ) {
+					result.textContent = <?php echo wp_json_encode( __( 'Please enter a valid NIP number.', 'iworks-license-gate' ) ); ?>;
+					return;
+				}
+				button.disabled = true;
+				var original = button.textContent;
+				button.textContent = '…';
+				var body = new URLSearchParams();
+				body.append( 'action', 'iwlg_fetch_vat' );
+				body.append( 'nonce', button.getAttribute( 'data-nonce' ) );
+				body.append( 'nip', nip );
+				fetch( <?php echo wp_json_encode( esc_url_raw( admin_url( 'admin-ajax.php' ) ) ); ?>, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+					body: body.toString()
+				} ).then( function( r ) {
+					return r.json();
+				} ).then( function( data ) {
+					button.disabled = false;
+					button.textContent = original;
+					if ( ! data || ! data.success ) {
+						result.textContent = ( data && data.data && data.data.message ) || <?php echo wp_json_encode( __( 'Could not reach the registry. Please try again later.', 'iworks-license-gate' ) ); ?>;
+						return;
+					}
+					var set = function( id, value ) {
+						var el = document.getElementById( id );
+						if ( el && undefined !== value ) {
+							el.value = value;
+						}
+					};
+					set( 'iwlg-billing-name', data.data.name );
+					set( 'iwlg-billing-street', data.data.street );
+					set( 'iwlg-billing-zip', data.data.zip );
+					set( 'iwlg-billing-city', data.data.city );
+					result.textContent = '';
+				} ).catch( function() {
+					button.disabled = false;
+					button.textContent = original;
+					result.textContent = <?php echo wp_json_encode( __( 'Could not reach the registry. Please try again later.', 'iworks-license-gate' ) ); ?>;
+				} );
+			} );
+		} )();
+		</script>
+		<?php endif; ?>
+		<?php
+		if ( empty( $entries ) ) {
+			printf(
+				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
+				esc_html__( 'No billing data saved yet.', 'iworks-license-gate' )
+			);
+			return (string) ob_get_clean();
+		}
+		?>
+		<ul class="iworks-license-gate-billing-list">
+			<?php foreach ( $entries as $entry ) : ?>
+				<li>
+					<strong><?php echo esc_html( '' !== $entry['label'] ? $entry['label'] : $entry['name'] ); ?></strong>
+					<span>
+						<?php
+						echo esc_html(
+							implode(
+								', ',
+								array_filter(
+									array(
+										$entry['name'],
+										$entry['vat'],
+										$entry['street'],
+										trim( $entry['zip'] . ' ' . $entry['city'] ),
+										$entry['country'],
+										$entry['email'],
+									)
+								)
+							)
+						);
+						?>
+					</span>
+					<span class="iworks-license-gate-billing-actions">
+						<a href="
+						<?php
+						echo esc_url(
+							add_query_arg(
+								array(
+									'iwlg-section'      => 'billing',
+									'iwlg-billing-edit' => $entry['id'],
+								),
+								$this->get_portal_permalink()
+							)
+						);
+						?>
+									"><?php esc_html_e( 'Edit', 'iworks-license-gate' ); ?></a>
+						<form method="post" onsubmit="return confirm('<?php echo esc_js( __( 'Delete this billing data?', 'iworks-license-gate' ) ); ?>');">
+							<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+							<input type="hidden" name="iworks_license_gate_action" value="delete_billing" />
+							<input type="hidden" name="iwlg_section" value="billing" />
+							<input type="hidden" name="billing_id" value="<?php echo esc_attr( $entry['id'] ); ?>" />
+						<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Delete', 'iworks-license-gate' ); ?></button></div>
+						</form>
+					</span>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Settings section: standard profile data + change password link.
+	 *
+	 * @since 1.2.0
+	 * @return string
+	 */
+	private function render_section_settings(): string {
+		$user          = wp_get_current_user();
+		$settings_note = isset( $_GET['iwlg-settings'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-settings'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		ob_start();
+		$notes = array(
+			'saved' => __( 'Profile saved.', 'iworks-license-gate' ),
+		);
+		if ( $settings_note && isset( $notes[ $settings_note ] ) ) {
+			printf(
+				'<p class="%1$s">%2$s</p>',
+				esc_attr( 'saved' === $settings_note ? 'iworks-license-gate-notice' : 'iworks-license-gate-error' ),
+				esc_html( $notes[ $settings_note ] )
+			);
+		}
+		?>
+		<h2><?php esc_html_e( 'Profile', 'iworks-license-gate' ); ?></h2>
+		<form method="post" class="iworks-license-gate-form">
+			<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+			<input type="hidden" name="iworks_license_gate_action" value="save_settings" />
+			<input type="hidden" name="iwlg_section" value="settings" />
+			<p>
+				<label for="iwlg-profile-first-name"><?php esc_html_e( 'First name', 'iworks-license-gate' ); ?></label>
+				<input type="text" name="profile_first_name" id="iwlg-profile-first-name" value="<?php echo esc_attr( $user->first_name ); ?>" />
+			</p>
+			<p>
+				<label for="iwlg-profile-last-name"><?php esc_html_e( 'Last name', 'iworks-license-gate' ); ?></label>
+				<input type="text" name="profile_last_name" id="iwlg-profile-last-name" value="<?php echo esc_attr( $user->last_name ); ?>" />
+			</p>
+			<p>
+				<label for="iwlg-profile-display-name"><?php esc_html_e( 'Display name', 'iworks-license-gate' ); ?></label>
+				<select name="profile_display_name" id="iwlg-profile-display-name">
+					<?php foreach ( array_unique( array_filter( array( $user->user_login, $user->first_name, $user->last_name, $user->first_name . ' ' . $user->last_name, $user->user_nicename, $user->display_name, $user->user_email ) ) ) as $name_option ) : ?>
+						<option value="<?php echo esc_attr( $name_option ); ?>" <?php selected( $user->display_name, $name_option ); ?>><?php echo esc_html( $name_option ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</p>
+			<p>
+				<label for="iwlg-profile-description"><?php esc_html_e( 'Description (optional)', 'iworks-license-gate' ); ?></label>
+				<textarea name="profile_description" id="iwlg-profile-description" rows="3"><?php echo esc_textarea( $user->description ); ?></textarea>
+			</p>
+			<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Save profile', 'iworks-license-gate' ); ?></button></div>
+		</form>
+		<p>
+			<a class="iworks-license-gate-button" href="<?php echo esc_url( admin_url( 'profile.php#password' ) ); ?>">
+				<?php esc_html_e( 'Change password', 'iworks-license-gate' ); ?>
+			</a>
+		</p>
+		<?php
+		return (string) ob_get_clean();
 	}
 }

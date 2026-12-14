@@ -11,8 +11,7 @@
         "website": "https://github.com/iworks/iworks-license-gate"
     },
     "author": "iworks",
-    "tags": [
-    ],
+    "tags": [],
     "contributors": [
         {
             "name": "Marcin Pietrzak",
@@ -36,8 +35,6 @@
         "dev": "bun bundler/index.js",
         "compile": "bun bundler/index.js compile",
         "build": "bun bundler/index.js build",
-        "build:wporg": "bun bundler/index.js build:wporg",
-        "build:github": "bun bundler/index.js build:github",
         "make-pot": "bun bundler/index.js make-pot",
         "update-libs": "bun bundler/index.js update-libs",
         "install-libs": "bun bundler/index.js install-libs",

@@ -51,11 +51,21 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 		/**
 		 * core feature classes
 		 */
-		foreach ( array( 'licenses', 'api', 'update-server', 'simpay', 'accounts', 'portal', 'cron', 'privacy' ) as $name ) {
-			$filename = $this->includes_directory . '/class-iworks-iworks-license-gate-' . $name . '.php';
+		foreach ( array(
+			'licenses',
+			'api',
+			'update-server',
+			'integrations/class-iworks-iworks-license-gate-integrations-simpay',
+			'accounts',
+			'portal',
+			'cron',
+			'privacy',
+		) as $file ) {
+			$filename = $this->includes_directory . '/' . $file . '.php';
 			if ( is_file( $filename ) ) {
 				include_once $filename;
-				$classname = 'iworks_iworks_license_gate_' . str_replace( '-', '_', $name );
+				$slug      = preg_replace( '/^class-iworks-iworks-license-gate-/', '', basename( $file, '.php' ) );
+				$classname = 'iworks_iworks_license_gate_' . str_replace( '-', '_', $slug );
 				new $classname();
 			}
 		}
@@ -84,6 +94,12 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 			new iworks_iworks_license_gate_db();
 		}
 		/**
+		 * product description post type (front + admin).
+		 */
+		add_action( 'init', array( $this, 'register_post_types' ) );
+		add_filter( 'the_content', array( $this, 'filter_the_content' ), 20 );
+		add_action( 'admin_bar_menu', array( $this, 'admin_bar_mode_notice' ), 999 );
+		/**
 		 * admin
 		 */
 		if ( is_admin() ) {
@@ -97,6 +113,186 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 		 * is active?
 		 */
 		add_filter( 'iworks-license-gate/is_active', '__return_true' );
+	}
+
+	/**
+	 * Sanitize the "mode" option (radio: development/test/production).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $value Raw option value.
+	 * @return string
+	 */
+	public static function sanitize_mode( $value ) {
+		$value = sanitize_key( (string) $value );
+		if ( ! in_array( $value, array( 'development', 'test', 'production' ), true ) ) {
+			return 'development';
+		}
+		return $value;
+	}
+
+	/**
+	 * Register the product description post type.
+	 *
+	 * A public, searchable block-editor (Gutenberg) post type used to
+	 * write the product's description; each product row can be attached
+	 * to one post. Single posts are served at /product/<post_name>/.
+	 * Registered on every request (also frontend) so the rewrite rules,
+	 * search and REST work; in the admin it shows under License Gate.
+	 *
+	 * Slug note: wp_posts.post_type is varchar(20), so the prefixed
+	 * slug is shortened to iworks_lg_product.
+	 *
+	 * @since 1.3.0
+	 * @return void
+	 */
+	public function register_post_types() {
+		register_post_type(
+			'iworks_lg_product',
+			array(
+				'labels'              => array(
+					'name'          => __( 'Product Descriptions', 'iworks-license-gate' ),
+					'singular_name' => __( 'Product Description', 'iworks-license-gate' ),
+					'add_new_item'  => __( 'Add Product Description', 'iworks-license-gate' ),
+					'edit_item'     => __( 'Edit Product Description', 'iworks-license-gate' ),
+					'search_items'  => __( 'Search Product Descriptions', 'iworks-license-gate' ),
+				),
+				'public'              => true,
+				'publicly_queryable'  => true,
+				'exclude_from_search' => false,
+				'show_ui'             => true,
+				'show_in_menu'        => 'iworks-license-gate',
+				'show_in_rest'        => true,
+				'menu_icon'           => 'dashicons-edit-page',
+				'supports'            => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions' ),
+				'has_archive'         => false,
+				'rewrite'             => array(
+					'slug'       => 'product',
+					'with_front' => false,
+				),
+				'map_meta_cap'        => true,
+				'capability_type'     => 'page',
+			)
+		);
+	}
+
+	/**
+	 * Show a vivid mode notice in the admin bar for administrators.
+	 *
+	 * Only when the site runs in development or test mode — production
+	 * stays silent.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param WP_Admin_Bar $admin_bar Admin bar instance.
+	 * @return void
+	 */
+	public function admin_bar_mode_notice( $admin_bar ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$mode = sanitize_key( (string) get_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'mode', 'development' ) );
+		if ( 'production' === $mode || ! in_array( $mode, array( 'development', 'test' ), true ) ) {
+			return;
+		}
+		$colors = array(
+			'development' => 'var(--wp--preset--color--vivid-red, #b32d2e)',
+			'test'        => '#dba617',
+		);
+		$color  = $colors[ $mode ] ?? '#b32d2e';
+		$labels = array(
+			'development' => __( 'License Gate: Development mode', 'iworks-license-gate' ),
+			'test'        => __( 'License Gate: Test mode', 'iworks-license-gate' ),
+		);
+		$admin_bar->add_node(
+			array(
+				'id'    => 'iworks-license-gate-mode',
+				'title' => sprintf(
+					'<span style="display:inline-block;padding:0 .6em;border-radius:3px;color:#fff;background:%s;font-weight:600;">%s</span>',
+					esc_attr( $color ),
+					esc_html( $labels[ $mode ] )
+				),
+				'href'  => admin_url( 'admin.php?page=iworks_iworks-license-gate_index' ),
+				'meta'  => array(
+					'title' => __( 'iWorks License Gate mode', 'iworks-license-gate' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Prepend product data and append the payment form to single
+	 * product description posts.
+	 *
+	 * Runs on singular iworks_lg_product requests only: looks up the
+	 * product attached to the post and renders its data box above the
+	 * description, and (when WP Simple Pay is active and a payment form is
+	 * attached) the payment form below it.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $content Post content.
+	 * @return string
+	 */
+	public function filter_the_content( $content ) {
+		if ( ! is_singular( 'iworks_lg_product' ) || ! in_the_loop() || ! is_main_query() ) {
+			return $content;
+		}
+		$post_id = intval( get_the_ID() );
+		if ( 0 >= $post_id ) {
+			return $content;
+		}
+		/**
+		 * Load the licenses service on demand.
+		 */
+		$filename = $this->includes_directory . '/class-iworks-iworks-license-gate-licenses.php';
+		if ( ! is_file( $filename ) ) {
+			return $content;
+		}
+		include_once $filename;
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$product  = $licenses->get_product_by_description_post( $post_id );
+		if ( null === $product ) {
+			return $content;
+		}
+		/**
+		 * Product data box, above the description.
+		 */
+		$box  = '<div class="iworks-license-gate-product-data">';
+		$box .= '<h2 class="iworks-license-gate-product-data__title">' . esc_html( $product['name'] ) . '</h2>';
+		$box .= '<ul class="iworks-license-gate-product-data__list">';
+		if ( '' !== (string) $product['version'] ) {
+			/* translators: %s: product version. */
+			$box .= '<li>' . esc_html( sprintf( __( 'Version: %s', 'iworks-license-gate' ), $product['version'] ) ) . '</li>';
+		}
+		/* translators: %s: product type (plugin or theme). */
+		$box .= '<li>' . esc_html( sprintf( __( 'Type: %s', 'iworks-license-gate' ), $product['type'] ) ) . '</li>';
+		if ( '' !== (string) $product['changelog_url'] ) {
+			$box .= '<li><a href="' . esc_url( (string) $product['changelog_url'] ) . '" target="_blank" rel="noopener">' . esc_html__( 'Changelog', 'iworks-license-gate' ) . '</a></li>';
+		}
+		$box .= '</ul>';
+		$box .= '</div>';
+		/**
+		 * Payment form, below the description.
+		 */
+		$form    = '';
+		$form_id = intval( $product['simpay_form_id'] ?? 0 );
+		if ( 0 < $form_id && shortcode_exists( 'simpay' ) && 'publish' === get_post_status( $form_id ) ) {
+			$form = do_shortcode( '[simpay id="' . $form_id . '"]' );
+		}
+		/**
+		 * Filter the data box and payment form rendered on single
+		 * product description pages.
+		 *
+		 * @since 1.3.0
+		 *
+		 * @param string $box     Product data box HTML (prepended).
+		 * @param string $form    Payment form HTML (appended).
+		 * @param array  $product Product row.
+		 */
+		$box  = apply_filters( 'iworks-license-gate/product/data-box', $box, $form, $product );
+		$form = apply_filters( 'iworks-license-gate/product/payment-form', $form, $box, $product );
+		return $box . $content . $form;
 	}
 
 	/**

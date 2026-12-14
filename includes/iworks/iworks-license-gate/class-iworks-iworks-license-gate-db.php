@@ -45,9 +45,11 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 * @var string[]
 	 */
 	private array $table_names = array(
-		'products'    => 'iworks_license_gate_products',
-		'licenses'    => 'iworks_license_gate_licenses',
-		'activations' => 'iworks_license_gate_activations',
+		'products'      => 'iworks_license_gate_products',
+		'licenses'      => 'iworks_license_gate_licenses',
+		'activations'   => 'iworks_license_gate_activations',
+		'sites'         => 'iworks_license_gate_sites',
+		'license_sites' => 'iworks_license_gate_license_sites',
 	);
 
 	/**
@@ -57,7 +59,12 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 */
 	public function __construct() {
 		parent::__construct();
+		/**
+		 * Register plugin tables with $wpdb immediately and on init
+		 * (priority 0), the canonical registration point.
+		 */
 		$this->register_tables();
+		add_action( 'init', array( $this, 'register_tables' ), 0 );
 		/**
 		 * WordPress hooks.
 		 */
@@ -88,9 +95,12 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	/**
 	 * Register plugin tables with $wpdb.
 	 *
+	 * Makes the tables available as $wpdb->iworks_license_gate_{name}
+	 * properties — the canonical way to reference them in queries.
+	 *
 	 * @since 1.0.0
 	 */
-	private function register_tables() {
+	public function register_tables() {
 		global $wpdb;
 
 		foreach ( $this->table_names as $key => $table_name ) {
@@ -127,6 +137,9 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				type varchar(20) NOT NULL DEFAULT 'plugin',
 				changelog_url varchar(190) NOT NULL DEFAULT '',
 				changelog longtext NULL,
+				post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				simpay_form_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				unique_key varchar(32) NOT NULL DEFAULT '',
 				created_at datetime NOT NULL,
 				updated_at datetime NOT NULL,
 				PRIMARY KEY  (id),
@@ -164,6 +177,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			$sql = 'CREATE TABLE ' . $this->get_table( 'activations' ) . " (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				license_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				title varchar(190) NOT NULL DEFAULT '',
 				site_url varchar(190) NOT NULL DEFAULT '',
 				token varchar(64) NOT NULL,
 				status varchar(20) NOT NULL DEFAULT 'active',
@@ -214,6 +228,255 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			);
 			if ( ! empty( $file_path_exists ) ) {
 				$wpdb->query( 'ALTER TABLE ' . $this->get_table( 'products' ) . ' DROP COLUMN file_path' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 3: add the title column to activations — a subscription
+		 * is connected to a single, named website.
+		 */
+		$version_to_update = 3;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'activations' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				license_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				title varchar(190) NOT NULL DEFAULT '',
+				site_url varchar(190) NOT NULL DEFAULT '',
+				token varchar(64) NOT NULL,
+				status varchar(20) NOT NULL DEFAULT 'active',
+				last_check datetime NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY token (token),
+				KEY license_id (license_id),
+				KEY site_url (site_url)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 4: sites become a standalone entity with a
+		 * subscription↔site connector table. Existing activations are
+		 * migrated: each site row keeps url, title, user and status; the
+		 * connector links it to its subscription (1:1). The activations
+		 * table stays as the per-license token store for the update API.
+		 */
+		$version_to_update = 4;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			/**
+			 * Sites: websites registered by portal users.
+			 */
+			$sql = 'CREATE TABLE ' . $this->get_table( 'sites' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				site_url varchar(190) NOT NULL DEFAULT '',
+				title varchar(190) NOT NULL DEFAULT '',
+				user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				token varchar(64) NOT NULL DEFAULT '',
+				status varchar(20) NOT NULL DEFAULT 'active',
+				last_check datetime NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY user_site (user_id, site_url)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			/**
+			 * Connector: subscription ↔ site (one site per subscription).
+			 */
+			$sql = 'CREATE TABLE ' . $this->get_table( 'license_sites' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				license_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				site_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY license_id (license_id),
+				KEY site_id (site_id)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			/**
+			 * Migrate existing activations into sites + connector.
+			 */
+			$s_table     = $this->get_table( 'sites' );
+			$c_table     = $this->get_table( 'license_sites' );
+			$a_table_old = $this->get_table( 'activations' );
+			$l_table_old = $this->get_table( 'licenses' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$rows = (array) $wpdb->get_results(
+				"SELECT a.*, l.user_id AS license_user_id, l.owner_email FROM {$a_table_old} a INNER JOIN {$l_table_old} l ON l.id = a.license_id WHERE a.status IN ( 'active', 'unverified' )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				ARRAY_A
+			);
+			foreach ( $rows as $row ) {
+				$user_id = intval( $row['license_user_id'] );
+				if ( 0 === $user_id && '' !== (string) $row['owner_email'] ) {
+					$owner   = get_user_by( 'email', $row['owner_email'] );
+					$user_id = $owner ? intval( $owner->ID ) : 0;
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$inserted = $wpdb->query(
+					$wpdb->prepare(
+						"INSERT IGNORE INTO {$s_table} ( site_url, title, user_id, token, status, last_check, created_at, updated_at ) VALUES ( %s, %s, %d, %s, %s, %s, %s, %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+						$row['site_url'],
+						(string) $row['title'],
+						$user_id,
+						(string) $row['token'],
+						(string) $row['status'],
+						$row['last_check'],
+						$row['created_at'],
+						$row['updated_at']
+					)
+				);
+				if ( ! $inserted ) {
+					continue;
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$site_id = intval(
+					$wpdb->get_var(
+						$wpdb->prepare( "SELECT id FROM {$s_table} WHERE user_id = %d AND site_url = %s", $user_id, $row['site_url'] ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					)
+				);
+				if ( ! $site_id ) {
+					continue;
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->query(
+					$wpdb->prepare(
+						"INSERT IGNORE INTO {$c_table} ( license_id, site_id, created_at, updated_at ) VALUES ( %d, %d, %s, %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+						intval( $row['license_id'] ),
+						$site_id,
+						$row['created_at'],
+						$row['updated_at']
+					)
+				);
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 5: normalize site URLs — no trailing slash, matching
+		 * the portal's normalize_site_url() so upserts and activation
+		 * lookups always hit the same row.
+		 */
+		$version_to_update = 5;
+		if ( $db_version < $version_to_update ) {
+			foreach ( array( $wpdb->iworks_license_gate_sites, $wpdb->iworks_license_gate_activations ) as $table ) {
+				/**
+				 * Trim trailing slashes unless another row would collide
+				 * with the trimmed value (unique key safety).
+				 */
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->query(
+					"UPDATE {$table} t LEFT JOIN {$table} c ON c.site_url = TRIM( TRAILING '/' FROM t.site_url ) AND c.id <> t.id SET t.site_url = TRIM( TRAILING '/' FROM t.site_url ) WHERE t.site_url LIKE '%/' AND t.site_url <> 'https://' AND c.id IS NULL" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				);
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 6: link products to a description post (CPT
+		 * iworks_license_gate_product) written in the block editor.
+		 */
+		$version_to_update = 6;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'products' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				slug varchar(190) NOT NULL,
+				name varchar(190) NOT NULL DEFAULT '',
+				version varchar(64) NOT NULL DEFAULT '',
+				type varchar(20) NOT NULL DEFAULT 'plugin',
+				changelog_url varchar(190) NOT NULL DEFAULT '',
+				changelog longtext NULL,
+				post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				simpay_form_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				unique_key varchar(32) NOT NULL DEFAULT '',
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY slug (slug)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 7: link products to a WP Simple Pay payment form
+		 * (post type simple-pay) used to buy the product.
+		 */
+		$version_to_update = 7;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'products' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				slug varchar(190) NOT NULL,
+				name varchar(190) NOT NULL DEFAULT '',
+				version varchar(64) NOT NULL DEFAULT '',
+				type varchar(20) NOT NULL DEFAULT 'plugin',
+				changelog_url varchar(190) NOT NULL DEFAULT '',
+				changelog longtext NULL,
+				post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				simpay_form_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				unique_key varchar(32) NOT NULL DEFAULT '',
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY slug (slug)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 8: per-product unique random key (32 chars), used as
+		 * metadata plugin_key on Stripe payment intents.
+		 */
+		$version_to_update = 8;
+		if ( $db_version < $version_to_update ) {
+			$table = $wpdb->iworks_license_gate_products;
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $table . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				slug varchar(190) NOT NULL,
+				name varchar(190) NOT NULL DEFAULT '',
+				version varchar(64) NOT NULL DEFAULT '',
+				type varchar(20) NOT NULL DEFAULT 'plugin',
+				changelog_url varchar(190) NOT NULL DEFAULT '',
+				changelog longtext NULL,
+				post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				simpay_form_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				unique_key varchar(32) NOT NULL DEFAULT '',
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY slug (slug)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			/**
+			 * Backfill existing rows with unique random keys (the column
+			 * exists now); the unique index is added afterwards, when no
+			 * duplicates are left.
+			 */
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$empty_ids = (array) $wpdb->get_col( "SELECT id FROM {$wpdb->iworks_license_gate_products} WHERE unique_key = '' OR unique_key IS NULL" );
+			foreach ( $empty_ids as $id ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->update(
+					$wpdb->iworks_license_gate_products,
+					array( 'unique_key' => wp_generate_password( 32, false, false ) ),
+					array( 'id' => intval( $id ) ),
+					array( '%s' ),
+					array( '%d' )
+				);
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$index = $wpdb->get_results( "SHOW INDEX FROM {$table} WHERE Key_name = 'unique_key'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			if ( empty( $index ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( "ALTER TABLE {$table} ADD UNIQUE KEY unique_key (unique_key)" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			}
 			update_option( $this->_db_version, $version_to_update );
 		}

@@ -35,7 +35,8 @@ version lives only in `package.json`.
 │       │   ├── class-iworks-iworks-license-gate-db.php
 │       │   ├── class-iworks-iworks-license-gate-api.php
 │       │   ├── class-iworks-iworks-license-gate-update-server.php
-│       │   ├── class-iworks-iworks-license-gate-simpay.php
+│       │   ├── integrations/
+│       │   │   └── class-iworks-iworks-license-gate-integrations-simpay.php
 │       │   ├── class-iworks-iworks-license-gate-accounts.php
 │       │   ├── class-iworks-iworks-license-gate-portal.php
 │       │   ├── class-iworks-iworks-license-gate-cron.php
@@ -149,12 +150,24 @@ version lives only in `package.json`.
   filter (plus `.../metaboxes`, `.../pages`).
 - Read values with the base-class helper `get_option_value( $name )`
   (prefix + default fallback) — never raw `get_option()` in feature classes.
-- Groups (1.1.0): General (validity days, max activations, storage path,
-  portal page id, portal allow registration), Renewal reminders (days CSV +
-  subject/body templates), Account confirmation (reminder days CSV, delete
-  days, subject/body), Key delivery email (subject/body). Template
+- Groups (1.2.0): General (mode — radio development/test/production, default
+  development; create account — checkbox, default off; validity days, storage
+  path, portal allow registration), Pages (customer portal page — page
+  selector), Stripe (WP Simple Pay — info-only integration status, no
+  stored options), Emails (subheadings: Renewal reminders, Account
+  confirmation, Key delivery email; days CSVs + subject/body templates). Template
   placeholders: `{key}`, `{email}`, `{expiry}`, `{days}`, `{site_name}`,
-  `{portal_url}`, `{confirm_url}`.
+  `{portal_url}`, `{confirm_url}`. The settings submenu is labelled
+  "Settings" (`menu_title`). Page-selector options use `options` (not
+  `extra_options` — that path re-indexes numeric keys via `array_merge`).
+  Radio `options` values must be arrays with a `label` key (plain strings
+  fatally break `iworks_options` rendering). The mode radio uses the
+  main-class sanitizer `iworks_iworks_license_gate::sanitize_mode()`.
+- When mode is development/test, administrators see a vivid badge in the
+  admin bar (both front and admin) linking to the settings page
+  (`admin_bar_mode_notice()`); production stays silent. Portal registration
+  renders an info note instead of the register form when
+  `create_account` is off (the register POST handler also refuses to run).
 
 ## Assets layer
 
@@ -171,7 +184,7 @@ version lives only in `package.json`.
 
 - Textdomain: `iworks-license-gate`; `languages/iworks-license-gate.pot`.
 - `bun run make-pot` updates the `.pot` and every existing `.po`;
-  `.mo` compiled only in `bun run build:github`. All user-facing strings in
+  `.mo` compiled in `bun run build`. All user-facing strings in
   feature classes use the textdomain with translators comments where needed.
 
 ## GitHub self-updater

@@ -1,6 +1,6 @@
 /**
  * Release packaging — staging copy, placeholder replacement, ZIP.
- * Two flavors: wporg (plugin directory) and github (self-updater ZIP).
+ * Single flavor: the self-updater ZIP, published as a GitHub release.
  */
 
 import { dirname, join, relative, extname, resolve } from "node:path";
@@ -119,21 +119,28 @@ function addIndexGuards(dir, onCreated) {
 }
 
 /**
- * Build one release flavor.
+ * Build the release ZIP.
  *
- * @param {string} flavor "wporg" or "github".
+ * Zip name follows the WordPress.org downloads convention:
+ * {name}.{version}.zip — versioned names keep every artifact immutable.
  */
-export async function makeZip(flavor) {
-  const versionDir = join(root, config.releaseDir, flavor, config.version);
+export async function makeZip() {
+  const versionDir = join(root, config.releaseDir, config.version);
   const stagingDir = join(versionDir, config.name);
-  const zipPath = join(root, config.releaseDir, flavor, `${config.name}.zip`);
+  const zipPath = join(
+    root,
+    config.releaseDir,
+    `${config.name}.${config.version}.zip`,
+  );
 
-  // Clean previous build (grunt clean:wporg/github).
+  // Clean previous build of the SAME version only — other versions'
+  // artifacts stay (immutable releases). Only the versioned ZIP is
+  // removed; older {name}.{version}.zip files are never overwritten.
   rmSync(versionDir, { recursive: true, force: true });
   rmSync(zipPath, { force: true });
 
   // Copy files passing the ordered rules.
-  const rules = copyRules(flavor);
+  const rules = copyRules();
   const files = walk(root).filter((rel) => included(rel, rules));
   if (!existsSync(join(root, `${config.name}.php`))) {
     log("makeZip — main plugin file not found, ZIP may be incomplete", "w");
@@ -145,13 +152,46 @@ export async function makeZip(flavor) {
     cpSync(join(root, rel), dest);
     replacePlaceholders(dest);
   }
-  log(`makeZip — ${files.length} files staged for ${flavor}`, "i");
+  log(`makeZip — ${files.length} files staged`, "i");
 
-  // Directory-browsing guard: every staged directory gets an index.php.
+  // Verify the staged tree contains no git/VCS artifacts — fail the
+  // build on any leak (cross-platform-builds hygiene).
+  const gitArtifacts = files.filter(
+    (rel) =>
+      rel.startsWith(".git/") ||
+      rel.includes("/.git/") ||
+      rel.endsWith("/.git") ||
+      /(^|\/)\.git$/.test(rel) ||
+      /(^|\/)\.git(ignore|attributes|modules)$/.test(rel) ||
+      rel.startsWith(".github/") ||
+      /(^|\/)\.gitlab(-ci\.yml)?$/.test(rel) ||
+      /(^|\/)\.gitea\//.test(rel) ||
+      /(^|\/)\.bitbucket\//.test(rel) ||
+      rel.endsWith(".orig") ||
+      rel.endsWith(".rej"),
+  );
+  if (gitArtifacts.length > 0) {
+    const err = new Error(
+      `git artifacts in release: ${gitArtifacts.join(", ")}`,
+    );
+    err.friendly = true;
+    throw err;
+  }
+
+  // Directory-browsing guard: every staged directory (including the
+  // plugin root) gets an index.php.
   let guards = 0;
+  const ensureGuard = (dir) => {
+    const guard = join(dir, "index.php");
+    if (!existsSync(guard)) {
+      writeFileSync(guard, INDEX_GUARD);
+      guards++;
+    }
+  };
+  ensureGuard(stagingDir);
   addIndexGuards(stagingDir, () => guards++);
   if (guards > 0) {
-    log(`makeZip — added ${guards} index.php guard(s) for ${flavor}`, "i");
+    log(`makeZip — added ${guards} index.php guard(s)`, "i");
   }
 
   // Zip (level 9), wrapper folder {name}/ inside.
@@ -159,10 +199,15 @@ export async function makeZip(flavor) {
     const output = createWriteStream(zipPath);
     const archive = archiver("zip", { zlib: { level: 9 } });
     output.on("close", resolveZip);
+    archive.on("warning", (err) => {
+      if (err.code !== "ENOENT") {
+        rejectZip(err);
+      }
+    });
     archive.on("error", rejectZip);
     archive.pipe(output);
     archive.directory(`${versionDir}/`, false);
     archive.finalize();
   });
-  log(`makeZip — ${flavor} ZIP ready: ${relative(root, zipPath)}`, "s");
+  log(`makeZip — ZIP ready: ${relative(root, zipPath)}`, "s");
 }

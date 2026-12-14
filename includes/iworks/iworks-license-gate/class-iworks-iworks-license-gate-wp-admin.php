@@ -55,6 +55,44 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		add_action( 'admin_post_iworks_license_gate_save_license', array( $this, 'save_license' ) );
 		add_filter( 'manage_users_columns', array( $this, 'users_columns' ) );
 		add_filter( 'manage_users_custom_column', array( $this, 'users_custom_column' ), 10, 3 );
+		add_filter( 'manage_pages_columns', array( $this, 'pages_columns' ) );
+		add_action( 'manage_pages_custom_column', array( $this, 'pages_custom_column' ), 10, 2 );
+	}
+
+	/**
+	 * Add a "License Gate" column to the pages list.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string[] $columns Columns.
+	 * @return string[]
+	 */
+	public function pages_columns( array $columns ): array {
+		$columns['iworks-license-gate-page'] = __( 'License Gate', 'iworks-license-gate' );
+		return $columns;
+	}
+
+	/**
+	 * Render the "License Gate" column: role of the page in the plugin.
+	 *
+	 * Echoes the label for the portal page (action hook, not a filter).
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $column_name Column name.
+	 * @param int    $post_id     Post ID.
+	 * @return void
+	 */
+	public function pages_custom_column( string $column_name, int $post_id ) {
+		if ( 'iworks-license-gate-page' !== $column_name ) {
+			return;
+		}
+		if ( intval( $this->get_option_value( 'portal_page_id' ) ) === $post_id ) {
+			printf(
+				'<span class="iworks-license-gate-page-role">%s</span>',
+				esc_html__( 'My Account (portal)', 'iworks-license-gate' )
+			);
+		}
 	}
 
 	/**
@@ -406,6 +444,8 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<th><?php esc_html_e( 'Slug', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Type', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Version', 'iworks-license-gate' ); ?></th>
+						<th><?php esc_html_e( 'Description', 'iworks-license-gate' ); ?></th>
+						<th><?php esc_html_e( 'Payment Form', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Actions', 'iworks-license-gate' ); ?></th>
 					</tr>
@@ -417,6 +457,32 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 							<td><code><?php echo esc_html( $product['slug'] ); ?></code></td>
 							<td><?php echo esc_html( $product['type'] ?? 'plugin' ); ?></td>
 							<td><?php echo esc_html( $product['version'] ); ?></td>
+							<td>
+								<?php
+								if ( ! empty( $product['post_id'] ) && get_post( intval( $product['post_id'] ) ) ) {
+									printf(
+										'<a href="%1$s">%2$s</a>',
+										esc_url( (string) get_edit_post_link( intval( $product['post_id'] ) ) ),
+										esc_html( get_the_title( intval( $product['post_id'] ) ) )
+									);
+								} else {
+									echo '—';
+								}
+								?>
+							</td>
+							<td>
+								<?php
+								if ( ! empty( $product['simpay_form_id'] ) && get_post( intval( $product['simpay_form_id'] ) ) ) {
+									printf(
+										'<a href="%1$s">%2$s</a>',
+										esc_url( (string) get_edit_post_link( intval( $product['simpay_form_id'] ) ) ),
+										esc_html( get_the_title( intval( $product['simpay_form_id'] ) ) )
+									);
+								} else {
+									echo '—';
+								}
+								?>
+							</td>
 							<td>
 								<?php
 								$path = $licenses->get_product_file_path( $product );
@@ -520,6 +586,66 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						</td>
 					</tr>
 					<tr>
+						<th><label for="iwp-description"><?php esc_html_e( 'Description', 'iworks-license-gate' ); ?></label></th>
+						<td>
+							<?php $posts = $licenses->get_available_description_posts( $id ); ?>
+							<select name="post_id" id="iwp-description">
+								<option value="0"><?php esc_html_e( '— none —', 'iworks-license-gate' ); ?></option>
+								<?php foreach ( $posts as $desc_post ) : ?>
+									<option value="<?php echo esc_attr( $desc_post['ID'] ); ?>" <?php selected( intval( $product['post_id'] ?? 0 ), intval( $desc_post['ID'] ) ); ?>>
+										<?php
+										echo esc_html(
+											trim(
+												(string) $desc_post['post_title'] . ( 'publish' !== $desc_post['post_status'] ? ' (' . $desc_post['post_status'] . ')' : '' )
+											)
+										);
+										?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description">
+								<?php esc_html_e( 'Attach a product description written in the block editor. Each description can be used by one product only; published and draft descriptions that are not attached yet are listed.', 'iworks-license-gate' ); ?>
+								<?php
+								printf(
+									' <a href="%1$s" target="_blank" rel="noopener">%2$s</a>',
+									esc_url( admin_url( 'post-new.php?post_type=iworks_license_gate_product' ) ),
+									esc_html__( 'Write a new description', 'iworks-license-gate' )
+								);
+								?>
+							</p>
+						</td>
+					</tr>
+					<?php if ( post_type_exists( 'simple-pay' ) ) : ?>
+					<tr>
+						<th><label for="iwp-payment-form"><?php esc_html_e( 'Payment Form', 'iworks-license-gate' ); ?></label></th>
+						<td>
+							<?php $forms = $licenses->get_available_payment_forms( $id ); ?>
+							<select name="simpay_form_id" id="iwp-payment-form">
+								<option value="0"><?php esc_html_e( '— none —', 'iworks-license-gate' ); ?></option>
+								<?php foreach ( $forms as $form ) : ?>
+									<option value="<?php echo esc_attr( $form['ID'] ); ?>" <?php selected( intval( $product['simpay_form_id'] ?? 0 ), intval( $form['ID'] ) ); ?>>
+										<?php
+										echo esc_html(
+											trim( (string) $form['post_title'] ) !== '' ? trim( (string) $form['post_title'] ) : sprintf( /* translators: %d: form ID */ __( 'Form #%d', 'iworks-license-gate' ), intval( $form['ID'] ) )
+										);
+										?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description">
+								<?php esc_html_e( 'Attach the WP Simple Pay payment form used to buy this product. Purchases made with an attached form automatically create a license for this product. Each form can be used by one product only.', 'iworks-license-gate' ); ?>
+								<?php
+								printf(
+									' <a href="%1$s" target="_blank" rel="noopener">%2$s</a>',
+									esc_url( admin_url( 'post-new.php?post_type=simple-pay' ) ),
+									esc_html__( 'Create a new payment form', 'iworks-license-gate' )
+								);
+								?>
+							</p>
+						</td>
+					</tr>
+					<?php endif; ?>
+					<tr>
 						<th><label for="iwp-changelog-url"><?php esc_html_e( 'Changelog URL', 'iworks-license-gate' ); ?></label></th>
 						<td>
 							<input type="url" name="changelog_url" id="iwp-changelog-url" value="<?php echo esc_attr( $product['changelog_url'] ?? '' ); ?>" class="large-text code" placeholder="https://github.com/user/repo/blob/master/CHANGELOG.md" />
@@ -557,13 +683,15 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified above.
 		$result = $licenses->save_product(
 			array(
-				'id'            => isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0,
-				'name'          => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
-				'slug'          => isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '',
-				'version'       => isset( $_POST['version'] ) ? sanitize_text_field( wp_unslash( $_POST['version'] ) ) : '',
-				'type'          => isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'plugin',
-				'changelog_url' => isset( $_POST['changelog_url'] ) ? sanitize_text_field( wp_unslash( $_POST['changelog_url'] ) ) : '',
-				'changelog'     => isset( $_POST['changelog'] ) ? wp_kses_post( wp_unslash( $_POST['changelog'] ) ) : '',
+				'id'             => isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0,
+				'name'           => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+				'slug'           => isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '',
+				'version'        => isset( $_POST['version'] ) ? sanitize_text_field( wp_unslash( $_POST['version'] ) ) : '',
+				'type'           => isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'plugin',
+				'changelog_url'  => isset( $_POST['changelog_url'] ) ? sanitize_text_field( wp_unslash( $_POST['changelog_url'] ) ) : '',
+				'changelog'      => isset( $_POST['changelog'] ) ? wp_kses_post( wp_unslash( $_POST['changelog'] ) ) : '',
+				'post_id'        => isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0,
+				'simpay_form_id' => isset( $_POST['simpay_form_id'] ) ? absint( wp_unslash( $_POST['simpay_form_id'] ) ) : 0,
 			)
 		);
 		// phpcs:enable

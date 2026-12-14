@@ -35,10 +35,78 @@ function iworks_iworks_license_gate_options() {
 	 */
 	$parent = null;
 
+	/**
+	 * Published pages for page-selector fields.
+	 *
+	 * @return array<int, string> Page ID => title.
+	 */
+	if ( ! function_exists( 'iworks_iworks_license_gate_pages_options' ) ) {
+		/**
+		 * Build the page-selector options list.
+		 *
+		 * @return array<int, string> Page ID => title.
+		 */
+		function iworks_iworks_license_gate_pages_options(): array {
+			$pages = array( 0 => __( '— select —', 'iworks-license-gate' ) );
+			foreach ( get_pages( array( 'sort_column' => 'menu_order,title' ) ) as $page ) {
+				$pages[ $page->ID ] = $page->post_title . sprintf( ' (ID %d)', $page->ID );
+			}
+			return $pages;
+		}
+	}
+
+	/**
+	 * Stripe (WP Simple Pay) integration status.
+	 *
+	 * @return string HTML.
+	 */
+	if ( ! function_exists( 'iworks_iworks_license_gate_stripe_info' ) ) {
+		/**
+		 * Build the Stripe integration status box.
+		 *
+		 * @return string HTML.
+		 */
+		function iworks_iworks_license_gate_stripe_info(): string {
+			$active = class_exists( 'SimplePay\Core\SimplePay' ) || defined( 'SIMPLE_PAY_MAIN_FILE' );
+			if ( ! $active ) {
+				return sprintf(
+					'<div class="notice notice-warning inline"><p><strong>%s</strong> %s</p></div>',
+					__( 'WP Simple Pay is not active.', 'iworks-license-gate' ),
+					sprintf(
+						/* translators: %s: plugin URL. */
+						__( 'Install and activate <a href="%s" target="_blank" rel="noopener">WP Simple Pay (Stripe)</a> to sell licenses with one-time or subscription payments.', 'iworks-license-gate' ),
+						'https://wordpress.org/plugins/stripe/'
+					)
+				);
+			}
+			global $wpdb;
+			$forms = (array) $wpdb->get_results( "SELECT p.ID, p.post_title, pr.name FROM {$wpdb->iworks_license_gate_products} pr JOIN {$wpdb->posts} p ON p.ID = pr.simpay_form_id WHERE pr.simpay_form_id > 0" );
+			$lines = array(
+				'<p>✔ ' . __( 'WP Simple Pay is active — payments complete the purchase and issue licenses automatically.', 'iworks-license-gate' ) . '</p>',
+			);
+			if ( empty( $forms ) ) {
+				$lines[] = sprintf(
+					'<p class="description">%s</p>',
+					__( 'No payment form is attached to a product yet. Edit a product and select its payment form — purchases made with an attached form automatically create a license for that product.', 'iworks-license-gate' )
+				);
+			} else {
+				$lines[] = '<p class="description">' . __( 'Attached payment forms:', 'iworks-license-gate' ) . '</p><ul>';
+				foreach ( $forms as $form ) {
+					$title   = '' !== trim( (string) $form->post_title ) ? $form->post_title : sprintf( '#%d', $form->ID );
+					$lines[] = '<li>' . esc_html( $title . ' → ' . $form->name ) . '</li>';
+				}
+				$lines[] = '</ul>';
+			}
+			return implode( "\n", $lines );
+		}
+	}
+
 	$options['index'] = array(
 		'version'    => '1.1',
 
 		'page_title' => __( 'iWorks License Gate', 'iworks-license-gate' ),
+
+		'menu_title' => __( 'Settings', 'iworks-license-gate' ),
 
 		'menu'       => 'submenu',
 		'parent'     => 'iworks-license-gate',
@@ -57,6 +125,35 @@ function iworks_iworks_license_gate_options() {
 					'since' => '1.1.0',
 				),
 				array(
+					'name'              => 'mode',
+					'type'              => 'radio',
+					'options'           => array(
+						'development' => array(
+							'label' => __( 'Development', 'iworks-license-gate' ),
+						),
+						'test'        => array(
+							'label' => __( 'Test', 'iworks-license-gate' ),
+						),
+						'production'  => array(
+							'label' => __( 'Production', 'iworks-license-gate' ),
+						),
+					),
+					'th'                => __( 'Mode', 'iworks-license-gate' ),
+					'description'       => __( 'Select the environment this license server runs in. Development is the default and is meant for local setups; use production for live license sales.', 'iworks-license-gate' ),
+					'sanitize_callback' => array( 'iworks_iworks_license_gate', 'sanitize_mode' ),
+					'default'           => 'development',
+					'since'             => '1.3.0',
+				),
+				array(
+					'name'              => 'create_account',
+					'type'              => 'checkbox',
+					'th'                => __( 'Create account', 'iworks-license-gate' ),
+					'description'       => __( 'Create a WordPress account for the buyer when a license is issued. When disabled, licenses are delivered by email only.', 'iworks-license-gate' ),
+					'sanitize_callback' => 'absint',
+					'default'           => 0,
+					'since'             => '1.3.0',
+				),
+				array(
 					'name'              => 'license_validity_days',
 					'type'              => 'number',
 					'th'                => __( 'Default license validity (days)', 'iworks-license-gate' ),
@@ -64,16 +161,6 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'small-text' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 365,
-					'since'             => '1.1.0',
-				),
-				array(
-					'name'              => 'default_max_activations',
-					'type'              => 'number',
-					'th'                => __( 'Default maximum activations', 'iworks-license-gate' ),
-					'description'       => __( 'Number of sites a license can be activated on, by default.', 'iworks-license-gate' ),
-					'classes'           => array( 'small-text' ),
-					'sanitize_callback' => 'absint',
-					'default'           => 1,
 					'since'             => '1.1.0',
 				),
 				array(
@@ -86,16 +173,6 @@ function iworks_iworks_license_gate_options() {
 					'since'             => '1.1.0',
 				),
 				array(
-					'name'              => 'portal_page_id',
-					'type'              => 'number',
-					'th'                => __( 'Customer portal page ID', 'iworks-license-gate' ),
-					'description'       => __( 'Page containing the [license-gate-portal] shortcode; used in email links.', 'iworks-license-gate' ),
-					'classes'           => array( 'small-text' ),
-					'sanitize_callback' => 'absint',
-					'default'           => 0,
-					'since'             => '1.1.0',
-				),
-				array(
 					'name'              => 'portal_allow_registration',
 					'type'              => 'checkbox',
 					'th'                => __( 'Allow registration on the portal', 'iworks-license-gate' ),
@@ -105,10 +182,59 @@ function iworks_iworks_license_gate_options() {
 					'since'             => '1.2.0',
 				),
 				/**
-				 * Renewal reminders.
+				 * Pages.
 				 */
 				array(
 					'type'  => 'heading',
+					'label' => __( 'Pages', 'iworks-license-gate' ),
+					'since' => '1.2.0',
+				),
+				array(
+					'type'  => 'info',
+					'value' => (
+						intval( get_option( 'iworks_iworks-license-gate_portal_page_id' ) ) > 0
+						? ''
+						: sprintf(
+							'<div class="notice notice-warning inline"><p><strong>%s</strong> %s</p></div>',
+							__( 'No portal page selected.', 'iworks-license-gate' ),
+							__( 'The "My Licenses" page will not display any portal content until you select a page below.', 'iworks-license-gate' )
+						)
+					),
+					'since' => '1.2.0',
+				),
+				array(
+					'name'              => 'portal_page_id',
+					'type'              => 'select',
+					'th'                => __( 'Customer portal', 'iworks-license-gate' ),
+					'description'       => __( 'Page containing the [license-gate-portal] shortcode. Used for portal redirects and links in emails.', 'iworks-license-gate' ),
+					'sanitize_callback' => 'absint',
+					'default'           => 0,
+					'since'             => '1.1.0',
+					'options'           => is_admin() ? iworks_iworks_license_gate_pages_options() : array(),
+				),
+				/**
+				 * Stripe (WP Simple Pay).
+				 */
+				array(
+					'type'  => 'heading',
+					'label' => __( 'Stripe (WP Simple Pay)', 'iworks-license-gate' ),
+					'since' => '1.3.0',
+				),
+				array(
+					'type'  => 'info',
+					'value' => is_admin() ? iworks_iworks_license_gate_stripe_info() : '',
+					'since' => '1.3.0',
+				),
+				/**
+				 * Emails.
+				 */
+				array(
+					'type'  => 'heading',
+					'label' => __( 'Emails', 'iworks-license-gate' ),
+					'since' => '1.2.0',
+				),
+				array(
+					'type'  => 'subheading',
 					'label' => __( 'Renewal reminders', 'iworks-license-gate' ),
 					'since' => '1.1.0',
 				),
@@ -146,7 +272,7 @@ function iworks_iworks_license_gate_options() {
 				 * Account confirmation.
 				 */
 				array(
-					'type'  => 'heading',
+					'type'  => 'subheading',
 					'label' => __( 'Account confirmation', 'iworks-license-gate' ),
 					'since' => '1.1.0',
 				),
@@ -194,7 +320,7 @@ function iworks_iworks_license_gate_options() {
 				 * Key delivery email.
 				 */
 				array(
-					'type'  => 'heading',
+					'type'  => 'subheading',
 					'label' => __( 'License key delivery email', 'iworks-license-gate' ),
 					'since' => '1.1.0',
 				),

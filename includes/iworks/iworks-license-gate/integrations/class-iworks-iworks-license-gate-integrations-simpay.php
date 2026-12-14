@@ -17,18 +17,18 @@
 
 defined( 'ABSPATH' ) || exit;
 
-if ( class_exists( 'iworks_iworks_license_gate_simpay' ) ) {
+if ( class_exists( 'iworks_iworks_license_gate_integrations_simpay' ) ) {
 	return;
 }
 
-require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php';
+require_once dirname( __DIR__, 3 ) . '/class-iworks-iworks-license-gate-base.php';
 
 /**
  * WP Simple Pay integration for iWorks License Gate.
  *
  * @since 1.1.0
  */
-class iworks_iworks_license_gate_simpay extends iworks_iworks_license_gate_base {
+class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_license_gate_base {
 
 	/**
 	 * Licenses service.
@@ -57,6 +57,65 @@ class iworks_iworks_license_gate_simpay extends iworks_iworks_license_gate_base 
 		 * Subscription renewal (invoice paid after the first one).
 		 */
 		add_action( 'simpay_webhook_invoice_payment_succeeded', array( $this, 'handle_subscription_renewal' ), 10, 3 );
+		/**
+		 * Tag outgoing payment intents with the product's unique key.
+		 * The form-request filters exist in newer/pro versions; the
+		 * create-args filter is the fallback for older releases (the
+		 * form is identified by metadata.simpay_form_id).
+		 */
+		add_filter( 'simpay_get_payment_intent_args_from_payment_form_request', array( $this, 'filter_payment_intent_args' ), 10, 2 );
+		add_filter( 'simpay_get_paymentintent_args_from_payment_form_request', array( $this, 'filter_payment_intent_args' ), 10, 2 );
+		add_filter( 'simpay_create_paymentintent_args', array( $this, 'filter_payment_intent_args' ) );
+	}
+
+	/**
+	 * Add the product's unique key to payment intent metadata.
+	 *
+	 * The metadata name is the plugin prefix + "plugin_key". The product
+	 * is resolved from the form ID already present in the metadata.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param array $args Payment intent arguments (includes metadata).
+	 * @param mixed $form Form instance (when provided by the filter).
+	 * @return array
+	 */
+	public function filter_payment_intent_args( $args, $form = null ) {
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return $args;
+		}
+		$form_id = 0;
+		if ( is_object( $form ) && isset( $form->id ) ) {
+			$form_id = intval( $form->id );
+		}
+		if ( 0 >= $form_id && isset( $args['metadata']['simpay_form_id'] ) ) {
+			$form_id = intval( $args['metadata']['simpay_form_id'] );
+		}
+		if ( 0 >= $form_id ) {
+			return $args;
+		}
+		$product_id = $licenses->get_product_by_payment_form( $form_id );
+		if ( 0 >= $product_id ) {
+			return $args;
+		}
+		$product = $licenses->get_product( $product_id );
+		if ( null === $product || '' === (string) $product['unique_key'] ) {
+			return $args;
+		}
+		if ( ! isset( $args['metadata'] ) || ! is_array( $args['metadata'] ) ) {
+			$args['metadata'] = array();
+		}
+		$args['metadata'][ IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'plugin_key' ] = (string) $product['unique_key'];
+		/**
+		 * Tag the payment with the current user (when logged in), so the
+		 * purchase can be matched to an existing account.
+		 */
+		$user_id = get_current_user_id();
+		if ( 0 < $user_id ) {
+			$args['metadata'][ IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'user_id' ] = (string) $user_id;
+		}
+		return $args;
 	}
 
 	/**
@@ -156,7 +215,12 @@ class iworks_iworks_license_gate_simpay extends iworks_iworks_license_gate_base 
 	}
 
 	/**
-	 * Create a license (and its owner account) and email the key.
+	 * Issue a license for a completed payment.
+	 *
+	 * Renewal-aware: when the buyer already holds an active license for
+	 * the product it is extended by one year (subscriptions also get
+	 * their subscription_id attached); otherwise a new one-year license
+	 * is created and the key is emailed.
 	 *
 	 * @since 1.1.0
 	 *
@@ -170,13 +234,51 @@ class iworks_iworks_license_gate_simpay extends iworks_iworks_license_gate_base 
 		if ( ! $licenses ) {
 			return new WP_Error( 'iworks-license-gate/no-service', __( 'Licenses service unavailable.', 'iworks-license-gate' ) );
 		}
-		$user_id = $this->ensure_user( $email );
+		$user_id  = $this->ensure_user( $email );
+		$existing = $licenses->find_renewable_license( $user_id, $email, $product_id );
+		/**
+		 * Renewal: the buyer already holds an active license for this
+		 * product — extend it by one year instead of creating a
+		 * duplicate. Subscriptions also get their subscription_id
+		 * attached so later invoice renewals extend the same license.
+		 */
+		if ( $existing ) {
+			$renewed = $licenses->renew_license( intval( $existing['id'] ), 365 );
+			if ( is_wp_error( $renewed ) ) {
+				$this->simple_history_logger_helper( 'License renewal failed', array( 'email' => $email ), 'warning' );
+				return $renewed;
+			}
+			$update = array();
+			if ( ! empty( $extra['subscription_id'] ) && $extra['subscription_id'] !== (string) $renewed['subscription_id'] ) {
+				$update['subscription_id'] = sanitize_text_field( (string) $extra['subscription_id'] );
+			}
+			if ( ! empty( $extra['payment_reference'] ) ) {
+				$update['payment_reference'] = sanitize_text_field( (string) $extra['payment_reference'] );
+			}
+			if ( $update ) {
+				$licenses->update_license( intval( $existing['id'] ), $update );
+				$renewed = $licenses->get_license( intval( $existing['id'] ) );
+			}
+			$this->simple_history_logger_helper(
+				'License renewed from payment',
+				array(
+					'email'      => $email,
+					'product_id' => $product_id,
+				),
+				'notice'
+			);
+			return $renewed;
+		}
+		/**
+		 * New purchase: one-year license, then the key email.
+		 */
 		$license = $licenses->create_license(
 			array_merge(
 				array(
-					'product_id'  => $product_id,
-					'user_id'     => $user_id,
-					'owner_email' => $email,
+					'product_id'    => $product_id,
+					'user_id'       => $user_id,
+					'owner_email'   => $email,
+					'validity_days' => 365,
 				),
 				$extra
 			)
@@ -237,6 +339,15 @@ class iworks_iworks_license_gate_simpay extends iworks_iworks_license_gate_base 
 			$product_id = intval( $object->metadata->license_product ?? 0 );
 		}
 		/**
+		 * Fall back to the form mapping: the product form attaches a
+		 * WP Simple Pay payment form (metadata.simpay_form_id) to a
+		 * product, so any purchase through that form yields its license.
+		 */
+		if ( 0 >= $product_id && isset( $object->metadata->simpay_form_id ) ) {
+			$licenses   = $this->get_licenses();
+			$product_id = $licenses ? $licenses->get_product_by_payment_form( intval( $object->metadata->simpay_form_id ) ) : 0;
+		}
+		/**
 		 * Filter the product ID for a payment.
 		 *
 		 * Use this to map WP Simple Pay forms to products, e.g. by form ID:
@@ -262,6 +373,13 @@ class iworks_iworks_license_gate_simpay extends iworks_iworks_license_gate_base 
 	 * @return int User ID.
 	 */
 	private function ensure_user( string $email ): int {
+		/**
+		 * When account creation is disabled, licenses are delivered by
+		 * email only — no WordPress account is created or promoted.
+		 */
+		if ( 1 !== intval( $this->get_option_value( 'create_account' ) ) ) {
+			return 0;
+		}
 		$user = get_user_by( 'email', $email );
 		if ( $user ) {
 			/**

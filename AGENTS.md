@@ -42,9 +42,7 @@ main file + PHP classes (`/includes/iworks`) + options config (`/etc/options.php
 
 - `bun run dev` â watcher, compile assets on change
 - `bun run compile` â one-shot asset compile
-- `bun run build` â production build, both ZIPs (wporg + github)
-- `bun run build:wporg` â production build, wp.org ZIP only
-- `bun run build:github` â production build, GitHub ZIP only
+- `bun run build` â production build, single ZIP (github flavor)
 - `bun run make-pot` â translations (.pot + .po update)
 - `bun run install-libs <https|git> <option|rate|all>` â add iWorks libraries as git submodules
 - `bun run update-libs` â git pull on the installed iWorks submodules

@@ -176,9 +176,6 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$args     = wp_parse_args( $args, $defaults );
 
 		if ( $args['max_activations'] < 1 ) {
-			$args['max_activations'] = intval( $this->get_option_value( 'default_max_activations' ) );
-		}
-		if ( $args['max_activations'] < 1 ) {
 			$args['max_activations'] = 1;
 		}
 		$now = current_time( 'mysql' );
@@ -641,7 +638,50 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	public function update_license( int $id, array $data ) {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$wpdb->update( $this->db->get_table( 'licenses' ), $data, array( 'id' => $id ) );
+		$wpdb->update( $wpdb->iworks_license_gate_licenses, $data, array( 'id' => $id ) );
+	}
+
+	/**
+	 * Find the newest active license a buyer holds for a product.
+	 *
+	 * Used to detect renewals: a repeat payment for a product the buyer
+	 * already owns extends this license instead of creating a duplicate.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int    $user_id    Buyer user ID (0 when unknown).
+	 * @param string $email      Buyer email.
+	 * @param int    $product_id Product ID.
+	 * @return array|null License row or null.
+	 */
+	public function find_renewable_license( int $user_id, string $email, int $product_id ) {
+		global $wpdb;
+		$email = sanitize_email( $email );
+		if ( $product_id < 1 || '' === $email ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( $user_id > 0 ) {
+			return $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT * FROM %i WHERE product_id = %d AND status = 'active' AND ( user_id = %d OR owner_email = %s ) ORDER BY id DESC LIMIT 1",
+					$wpdb->iworks_license_gate_licenses,
+					$product_id,
+					$user_id,
+					$email
+				),
+				ARRAY_A
+			);
+		}
+		return $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM %i WHERE product_id = %d AND status = 'active' AND owner_email = %s ORDER BY id DESC LIMIT 1",
+				$wpdb->iworks_license_gate_licenses,
+				$product_id,
+				$email
+			),
+			ARRAY_A
+		);
 	}
 
 	/**
@@ -756,9 +796,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 */
 	public function get_product( int $id ) {
 		global $wpdb;
-		$table = $this->db->get_table( 'products' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $wpdb->iworks_license_gate_products, $id ), ARRAY_A );
 	}
 
 	/**
@@ -771,9 +810,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 */
 	public function get_product_by_slug( string $slug ) {
 		global $wpdb;
-		$table = $this->db->get_table( 'products' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE slug = %s", sanitize_key( $slug ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE slug = %s', $wpdb->iworks_license_gate_products, sanitize_key( $slug ) ), ARRAY_A );
 	}
 
 	/**
@@ -784,9 +822,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 */
 	public function get_products(): array {
 		global $wpdb;
-		$table = $this->db->get_table( 'products' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		return (array) $wpdb->get_results( "SELECT * FROM {$table} ORDER BY name ASC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
+		return (array) $wpdb->get_results( "SELECT * FROM {$wpdb->iworks_license_gate_products} ORDER BY name ASC", ARRAY_A );
 	}
 
 	/**
@@ -825,14 +862,28 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$changelog_url = $this->normalize_changelog_url( sanitize_text_field( (string) ( $args['changelog_url'] ?? '' ) ) );
 		$now           = current_time( 'mysql' );
 		$data          = array(
-			'slug'          => $slug,
-			'name'          => sanitize_text_field( $args['name'] ?? $slug ),
-			'version'       => sanitize_text_field( $args['version'] ?? '' ),
-			'type'          => $type,
-			'changelog_url' => $changelog_url,
-			'changelog'     => wp_kses_post( $args['changelog'] ?? '' ),
-			'updated_at'    => $now,
+			'slug'           => $slug,
+			'name'           => sanitize_text_field( $args['name'] ?? $slug ),
+			'version'        => sanitize_text_field( $args['version'] ?? '' ),
+			'type'           => $type,
+			'changelog_url'  => $changelog_url,
+			'changelog'      => wp_kses_post( $args['changelog'] ?? '' ),
+			'post_id'        => absint( $args['post_id'] ?? 0 ),
+			'simpay_form_id' => absint( $args['simpay_form_id'] ?? 0 ),
+			'updated_at'     => $now,
 		);
+		$id            = intval( $args['id'] ?? 0 );
+		if ( $id > 0 ) {
+			$existing = $this->get_product( $id );
+			if ( ! $existing ) {
+				return new WP_Error( 'iworks-license-gate/unknown-product', __( 'Unknown product.', 'iworks-license-gate' ) );
+			}
+			/**
+			 * The unique key is generated on first insert only and is
+			 * never changed (nor editable in the GUI).
+			 */
+			$data['unique_key'] = (string) $existing['unique_key'];
+		}
 		/**
 		 * Fetch the changelog from the URL (cache it in the changelog column).
 		 */
@@ -842,27 +893,171 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 				$data['changelog'] = $changelog;
 			}
 		}
-		$id = intval( $args['id'] ?? 0 );
 		if ( $id > 0 ) {
-			$existing = $this->get_product( $id );
-			if ( ! $existing ) {
-				return new WP_Error( 'iworks-license-gate/unknown-product', __( 'Unknown product.', 'iworks-license-gate' ) );
-			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->update( $this->db->get_table( 'products' ), $data, array( 'id' => $id ) );
+			$wpdb->update( $wpdb->iworks_license_gate_products, $data, array( 'id' => $id ) );
 			return $id;
 		}
+		/**
+		 * First insert: generate the 32-char unique key (not editable
+		 * in the GUI).
+		 */
+		$data['unique_key'] = wp_generate_password( 32, false, false );
 		$data['created_at'] = $now;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$inserted = $wpdb->insert(
-			$this->db->get_table( 'products' ),
+			$wpdb->iworks_license_gate_products,
 			$data,
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to save the product.', 'iworks-license-gate' ) );
 		}
 		return intval( $wpdb->insert_id );
+	}
+
+	/**
+	 * Get description posts (CPT) not attached to any product yet.
+	 *
+	 * Used by the product form's "Description" select: each block-editor
+	 * post can be attached to at most one product. The post already
+	 * attached to $exclude_product_id is included (it stays selected).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $exclude_product_id Product whose current post stays in the list.
+	 * @return array[] WP_Post objects.
+	 */
+	public function get_available_description_posts( int $exclude_product_id = 0 ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.ID, p.post_title, p.post_status, pr.id AS product_id, pr.name AS product_name
+				FROM {$wpdb->posts} p
+				LEFT JOIN {$wpdb->iworks_license_gate_products} pr ON pr.post_id = p.ID
+				WHERE p.post_type = 'iworks_lg_product'
+					AND p.post_status NOT IN ( 'trash', 'auto-draft' )
+					AND ( pr.id IS NULL OR pr.id = %d )
+				ORDER BY p.post_title ASC",
+				$exclude_product_id
+			),
+			ARRAY_A
+		);
+		return $rows;
+	}
+
+	/**
+	 * Get WP Simple Pay payment forms not attached to any product yet.
+	 *
+	 * Used by the product form's "Payment Form" select: each form can be
+	 * attached to at most one product. The form already attached to
+	 * $exclude_product_id is included (it stays selected).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $exclude_product_id Product whose current form stays in the list.
+	 * @return array[] Rows with ID, post_title.
+	 */
+	public function get_available_payment_forms( int $exclude_product_id = 0 ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.ID, p.post_title, pr.id AS product_id, pr.name AS product_name
+				FROM {$wpdb->posts} p
+				LEFT JOIN {$wpdb->iworks_license_gate_products} pr ON pr.simpay_form_id = p.ID
+				WHERE p.post_type = 'simple-pay'
+					AND p.post_status NOT IN ( 'trash', 'auto-draft' )
+					AND ( pr.id IS NULL OR pr.id = %d )
+				ORDER BY p.post_title ASC",
+				$exclude_product_id
+			),
+			ARRAY_A
+		);
+		return $rows;
+	}
+
+	/**
+	 * Find the product attached to a WP Simple Pay payment form.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $form_id Payment form post ID (metadata.simpay_form_id).
+	 * @return int Product ID (0 when unmapped).
+	 */
+	public function get_product_by_payment_form( int $form_id ): int {
+		global $wpdb;
+		if ( 0 >= $form_id ) {
+			return 0;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$id = $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE simpay_form_id = %d ORDER BY id ASC LIMIT 1',
+				$wpdb->iworks_license_gate_products,
+				$form_id
+			)
+		);
+		return intval( $id );
+	}
+
+	/**
+	 * Find the product by its 32-char unique key.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $unique_key Product unique key.
+	 * @return array|null Product row or null.
+	 */
+	public function get_product_by_unique_key( string $unique_key ): ?array {
+		global $wpdb;
+		$unique_key = trim( $unique_key );
+		if ( '' === $unique_key ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE unique_key = %s LIMIT 1',
+				$wpdb->iworks_license_gate_products,
+				$unique_key
+			),
+			ARRAY_A
+		);
+		if ( ! $row ) {
+			return null;
+		}
+		return $row;
+	}
+
+	/**
+	 * Find the product whose description post (CPT iworks_lg_product)
+	 * is the given post.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $post_id Description post ID.
+	 * @return array|null Product row or null.
+	 */
+	public function get_product_by_description_post( int $post_id ): ?array {
+		global $wpdb;
+		if ( 0 >= $post_id ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE post_id = %d ORDER BY id ASC LIMIT 1',
+				$wpdb->iworks_license_gate_products,
+				$post_id
+			),
+			ARRAY_A
+		);
+		if ( ! $row ) {
+			return null;
+		}
+		return $row;
 	}
 
 	/**
@@ -1020,7 +1215,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		}
 		$data['updated_at'] = current_time( 'mysql' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$wpdb->update( $this->db->get_table( 'products' ), $data, array( 'id' => $id ) );
+		$wpdb->update( $wpdb->iworks_license_gate_products, $data, array( 'id' => $id ) );
 	}
 
 	/**
@@ -1034,7 +1229,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	public function delete_product( int $id ): bool {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		return false !== $wpdb->delete( $this->db->get_table( 'products' ), array( 'id' => $id ), array( '%d' ) );
+		return false !== $wpdb->delete( $wpdb->iworks_license_gate_products, array( 'id' => $id ), array( '%d' ) );
 	}
 
 	/**

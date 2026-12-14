@@ -27,9 +27,15 @@ The plugin is available also on [GitHub - iWorks License Gate](https://github.co
   JSON (`?info=1` / `Accept: application/json`) or streams the plugin ZIP —
   the package is stored outside the document root and served by PHP only
   after license validation.
-- **Customer portal**: the `[license-gate-portal]` shortcode renders a
-  "My Licenses" page (requires login) with activated sites, site
-  deactivation and key re-delivery.
+- **Customer portal**: a "My Account" page (select it in Settings → Pages;
+  requires login) with a menu of sections: Subscriptions (licenses +
+  connected sites), Websites (add any number of sites — the name is fetched
+  from the page title, availability is checked automatically, each site can
+  be connected to a subscription),
+  Downloads (protected ZIP downloads), Orders and Payments (purchase
+  history), Billing Data (address book), Settings (profile data; password
+  change via wp-admin) and logout. Visitors can log in and self-register
+  directly on the portal page.
 - **Reminders**: configurable renewal reminder emails (days before expiry),
   logged once per threshold.
 
@@ -60,8 +66,8 @@ There are 2 ways to install this plugin:
    the path to its ZIP inside the storage directory).
 3. Map your WP Simple Pay form to the product (Stripe form metadata
    `license_product` or the `iworks-license-gate/simpay/product_id` filter).
-4. Create a page with the `[license-gate-portal]` shortcode and set its ID in
-   the settings (used in email links).
+4. Create a page (e.g. "My Account") and select it in Settings → Pages
+   (used to render the portal and in email links).
 
 ## Frequently Asked Questions
 
@@ -92,7 +98,7 @@ Thank you for helping us make **iWorks License Gate** better for everyone!
 1. get this repo: `git clone git@github.com:iworks/iworks-license-gate.git`
 2. run `bun install` (the `postinstall` script downloads `wp-cli.phar`)
 3. run `bun run dev` to watch assets, or `bun run build` for a production build
-   (both ZIPs: `release/wporg/`, `release/github/`)
+   (`release/{name}.{version}.zip`)
 
 ## How to prepare test environment?
 

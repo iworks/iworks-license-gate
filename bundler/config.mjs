@@ -53,7 +53,6 @@ export function bundleName(variant) {
  * Grunt-parity replacement patterns, applied to the release copies only.
  * `2026` is intentionally NOT here — the scaffolding script bakes it in.
  *
- * @param {string} flavor "wporg" or "github" (unused today, kept for symmetry).
  * @return {Array<{match: RegExp, replace: string}>}
  */
 export function replacePatterns() {
@@ -119,15 +118,26 @@ export const BINARY_EXTENSIONS = new Set([
 ]);
 
 /**
- * Ordered copy rules for the release ZIPs (grunt-parity, first match wins).
+ * Ordered copy rules for the release ZIP (grunt-parity, first match wins).
  *
- * @param {string} flavor "wporg" or "github".
  * @return {Array<{glob: string, include: boolean}>}
  */
-export function copyRules(flavor) {
+export function copyRules() {
   const base = [
     // Build tooling and repo meta never ship.
     { glob: "**/.git/**", include: false },
+    { glob: "**/.git", include: false },
+    { glob: "**/.gitignore", include: false },
+    { glob: "**/.gitattributes", include: false },
+    { glob: "**/.gitmodules", include: false },
+    { glob: "**/.github/**", include: false },
+    { glob: "**/.gitlab-ci.yml", include: false },
+    { glob: "**/.gitea/**", include: false },
+    { glob: "**/.bitbucket/**", include: false },
+    { glob: "**/*.orig", include: false },
+    { glob: "**/*.rej", include: false },
+    { glob: "**/.DS_Store", include: false },
+    { glob: ".playwright-mcp/**", include: false },
     { glob: ".gitignore", include: false },
     { glob: "plugin-check.log", include: false },
     { glob: "phpcs.xml.dist", include: false },
@@ -163,22 +173,10 @@ export function copyRules(flavor) {
     { glob: "**/js/src/**", include: false },
     { glob: "includes/pro/**", include: false },
   ];
-  const flavorRules =
-    flavor === "github"
-      ? [{ glob: "readme.txt", include: false }]
-      : // wporg: no asset sources, no self-updater, no po/mo.
-        [
-          { glob: "assets/sass/**", include: false },
-          { glob: "assets/scripts/src/**", include: false },
-          { glob: "assets/scss/**", include: false },
-          { glob: "assets/styles/frontend/**", include: false },
-          {
-            glob: "includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-github.php",
-            include: false,
-          },
-          { glob: "languages/*.mo", include: false },
-          { glob: "languages/*.po", include: false },
-        ];
   // The catch-all include must come LAST (first match wins, like grunt).
-  return [...base, ...flavorRules, { glob: "**/*", include: true }];
+  return [
+    ...base,
+    { glob: "readme.txt", include: false },
+    { glob: "**/*", include: true },
+  ];
 }

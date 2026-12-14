@@ -5,9 +5,7 @@
  * Modes:
  *   dev (default) — watcher, compile on change (no ZIP, no i18n)
  *   compile       — one-shot asset compile (old `grunt` default task)
- *   build         — both flavors: build:wporg + build:github
- *   build:wporg   — production build → release/wporg/{name}.zip
- *   build:github  — production build + .mo → release/github/{name}.zip
+ *   build         — production build + .mo → release/{name}.zip
  *   make-pot      — translations only (.pot + .po update)
  *   update-libs   — git pull on the vendored iWorks libraries (submodules)
  *   install-libs  — git submodule add for iWorks libs: <https|git> <option|rate|all>
@@ -66,11 +64,9 @@ async function compileAssets({
 }
 
 /**
- * Production build for one flavor.
- *
- * @param {string} flavor "wporg" or "github".
+ * Production build — release ZIP with .mo.
  */
-async function build(flavor) {
+async function build() {
   const start = Date.now();
   try {
     const steps = 7;
@@ -84,14 +80,11 @@ async function build(flavor) {
     bar.tick("js");
     await buildJS();
     bar.tick("i18n");
-    await makePot(flavor === "github");
+    await makePot(true);
     bar.tick("zip");
-    await makeZip(flavor);
+    await makeZip();
     bar.tick("done");
-    log(
-      `BUILD OK (${flavor}) in ${((Date.now() - start) / 1000).toFixed(2)}s`,
-      "s",
-    );
+    log(`BUILD OK in ${((Date.now() - start) / 1000).toFixed(2)}s`, "s");
   } catch (error) {
     log("BUILD FAILED", "e");
     printError(error);
@@ -335,12 +328,7 @@ const modes = {
     executionTime("compile", () =>
       compileAssets({ maps: true, strip: false, format: false }),
     ),
-  build: async () => {
-    await build("github");
-    await build("wporg");
-  },
-  "build:wporg": () => build("wporg"),
-  "build:github": () => build("github"),
+  build: () => build(),
   "make-pot": () => executionTime("make-pot", () => makePot(false)),
   "update-libs": () => executionTime("update-libs", () => updateLibs()),
   "install-libs": () => installLibs(process.argv.slice(3)),

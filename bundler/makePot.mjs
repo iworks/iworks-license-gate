@@ -65,7 +65,7 @@ async function wpCliI18n(args, label) {
 /**
  * Build the .pot file and update all .po files.
  *
- * @param {boolean} makeMo Also compile .mo files (build:github).
+ * @param {boolean} makeMo Also compile .mo files.
  */
 export async function makePot(makeMo = false) {
   const potFile = join(config.languagesDir, `${config.textdomain}.pot`);

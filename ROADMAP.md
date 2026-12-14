@@ -36,8 +36,8 @@ filter, users-list "Licenses" column._
 8. **Product type extensibility filter** —
    `iworks-license-gate/product/types` (custom types beyond plugin/theme)
    once a second consumer exists.
-9. _(suggestion)_ **Single release flavor** — collapse the wporg/github ZIP
-   variants now that WordPress.org publishing is off the table.
+9. _(done)_ **Single release flavor** — collapsed the wporg/github ZIP
+   variants into one `bun run build` ZIP in `release/`.
 
 ## Admin UX
 

@@ -18,9 +18,9 @@ iworks_iworks_license_gate_base                         (abstract-ish foundation
 ├── iworks_iworks_license_gate_db                       (schema + table names)
 ├── iworks_iworks_license_gate_api                      (REST: activate/check/deactivate)
 ├── iworks_iworks_license_gate_update_server            (/update/ endpoint, ZIP streaming)
-├── iworks_iworks_license_gate_simpay                   (WP Simple Pay integration)
+├── iworks_iworks_license_gate_integrations_simpay      (WP Simple Pay integration)
 ├── iworks_iworks_license_gate_accounts                 (email confirmation + cleanup)
-├── iworks_iworks_license_gate_portal                   ([license-gate-portal] shortcode)
+├── iworks_iworks_license_gate_portal                   (portal on the configured page; no shortcode)
 ├── iworks_iworks_license_gate_cron                     (schedules + daily jobs)
 ├── iworks_iworks_license_gate_wp_admin                 (admin menu, list tables, forms)
 └── iworks_iworks_license_gate_privacy                  (GDPR exporters / erasers)
@@ -75,7 +75,8 @@ instantiated once in `iworks-license-gate.php`.
     ```
 
     Loads: `licenses` (which creates the `db` instance itself), `api`,
-    `update-server`, `simpay`, `accounts`, `portal`, `cron`, `privacy`;
+    `update-server`, `integrations/class-iworks-iworks-license-gate-integrations-simpay`,
+    `accounts`, `portal`, `cron`, `privacy`;
     `wp-admin` only
     inside `is_admin()`. Do **not** add `db` to the list — `licenses`
     instantiates it; a second `new iworks_iworks_license_gate_db()` is harmless
@@ -83,6 +84,21 @@ instantiated once in `iworks-license-gate.php`.
 
 - `action_init_settings()` — on `init`: non-admin only, enqueues
   `assets/styles/iworks-license-gate-frontend{dev}.css`.
+- `register_post_types()` — on `init` (both frontend and admin). Registers
+  CPT `iworks_lg_product` ("Product Descriptions"): public, publicly
+  queryable, searchable, rewrite slug `product` (`/product/<post_name>/`),
+  `show_in_menu` → License Gate, block editor (`show_in_rest`), supports
+  title/editor/excerpt/thumbnail/revisions. Products link to it via
+  `products.post_id` (see db class). Slug is shortened because
+  `wp_posts.post_type` is varchar(20).
+- `filter_the_content()` — priority 20, singular `iworks_lg_product` only.
+  Looks up the product attached to the post
+  (`get_product_by_description_post()`) and prepends a product data box
+  (name, version, type, changelog link; `.iworks-license-gate-product-data`)
+  and appends the attached WP Simple Pay payment form
+  (`[simpay id="…"]`, when the form is published and the shortcode exists).
+  Filters: `iworks-license-gate/product/data-box`,
+  `iworks-license-gate/product/payment-form`.
 - `register_activation_hook()` — options `activate()` +
   `do_action( 'iworks/iworks-license-gate/register_activation_hook' )`
   (the db class hooks `db_install()` there; the update server flushes rewrites).
@@ -97,9 +113,26 @@ Every file: `defined( 'ABSPATH' ) || exit;` + `class_exists` guard +
 
 Schema + table registry. `$table_names` map (unprefixed names):
 
+Tables are **registered on the `$wpdb` object** —
+`register_tables()` (public, hooked on `init` at priority 0 and also
+called directly in the constructor so early requests work) sets
+`$wpdb->iworks_license_gate_{name}`. Reference tables in queries as
+`{$wpdb->iworks_license_gate_products}` or the `%i` placeholder —
+never `get_table()` concatenation.
+
 - `products` → `iworks_license_gate_products` — slug (unique), name, version,
   type (`plugin|theme`, selects the package subdirectory), changelog_url
-  (remote CHANGELOG source), changelog (markdown cache), timestamps. The
+  (remote CHANGELOG source), changelog (markdown cache), `post_id` (DB v6:
+  the attached description post — CPT `iworks_lg_product` (public,
+  searchable, `/product/<post_name>/`), block-editor
+  content; one description per product, the product form lists only
+  unattached posts plus its own), `simpay_form_id` (DB v7: the attached
+  WP Simple Pay payment form — post type `simple-pay`, one form per
+  product; used to resolve the product from `metadata.simpay_form_id`
+  in payments, see the simpay class), `unique_key` (DB v8: 32-char random
+  string, generated on first insert only, never shown in the GUI, UNIQUE
+  index; sent to Stripe as `metadata.<prefix>plugin_key` — see the simpay
+  class), timestamps. The
   package path is **not stored** — it is computed as
   `<storage>/<type>/<slug>-<version>.zip` (see below).
 - `licenses` → `iworks_license_gate_licenses` — license_key (unique, plain),
@@ -107,7 +140,17 @@ Schema + table registry. `$table_names` map (unprefixed names):
   max_activations, expiry_date, subscription_id, payment_reference,
   reminders_sent (CSV of day-thresholds already emailed), timestamps.
 - `activations` → `iworks_license_gate_activations` — license_id, site_url
-  (normalized host+path), token (unique), status, last_check, timestamps.
+  (normalized host+path), token (unique), status, last_check, timestamps. Kept
+  as the **per-license token store for the update API**; the portal syncs it
+  whenever a connector is created/removed.
+- `sites` → `iworks_license_gate_sites` — standalone websites registered by
+  portal users: site_url (unique per user, no trailing slash), title (fetched
+  from the remote page `<title>`), user_id, token, status
+  (`active|unverified`), last_check, timestamps.
+- `license_sites` → `iworks_license_gate_license_sites` — **connector**
+  subscription ↔ site (UNIQUE `license_id`, KEY `site_id`): one site per
+  subscription, but a user can have any number of sites, including
+  unconnected ones.
 
 `get_table( $key )` returns the prefixed name; `register_tables()` sets
 `$wpdb->{name}`. `db_install()` runs dbDelta on version bump (option
@@ -144,6 +187,23 @@ Key facts:
   5s timeout, response-code check; `refresh_changelogs()` — daily cron refresh
   for all products with a changelog URL (failures keep the cached changelog).
   `save_product()` fetches immediately on save and stores the normalized URL.
+- `is_valid_nip()` / `ajax_fetch_vat()` — Polish NIP checksum validation and
+  the MF VAT white-list lookup for the Billing Data form (pl_PL only).
+- `get_available_description_posts( $exclude_product_id )` — description
+  posts (CPT `iworks_lg_product`) not attached to any product; consumed by
+  the product form's Description select.
+- `get_available_payment_forms( $exclude_product_id )` — WP Simple Pay
+  payment forms (post type `simple-pay`) not attached to any product;
+  consumed by the product form's Payment Form select.
+- `get_product_by_payment_form( $form_id )` — product ID attached to a
+  WP Simple Pay form (0 when unmapped); used by the simpay class.
+- `get_product_by_description_post( $post_id )` — product row attached to
+  a description post; used by the main class's `the_content` filter.
+- `get_product_by_unique_key( $key )` — product row by its 32-char
+  unique key; used for `plugin_key` metadata matching.
+- `find_renewable_license( $user_id, $email, $product_id )` — newest
+  active license the buyer holds for a product; renewal detection for
+  the payment hooks.
 - `get_db()` exposes the db instance.
 
 ### class-iworks-iworks-license-gate-api.php
@@ -170,21 +230,48 @@ application/zip`) from the configured storage dir **outside the document
 - Filter `iworks-license-gate/update/license_covers_product` (default true) —
   set false to restrict a license to its own product.
 
-### class-iworks-iworks-license-gate-simpay.php
+### integrations/class-iworks-iworks-license-gate-integrations-simpay.php
 
 WP Simple Pay (Stripe) integration:
 
-- `simpay_webhook_payment_intent_succeeded` → one-time purchase → new license.
-- `simpay_webhook_subscription_created` → new license with `subscription_id`.
-- `simpay_webhook_invoice_payment_succeeded` → renewal → `extend_license()`.
+- `simpay_webhook_payment_intent_succeeded` → one-time purchase. The
+  buyer's newest **active license for the product** (`user_id` metadata
+  or email, `find_renewable_license()`) is **renewed by one year**;
+  otherwise a **new one-year license** (`validity_days = 365`) is created
+  and the key emailed. Subscriptions additionally attach
+  `subscription_id` + `payment_reference` to the renewed license, so
+  later invoice renewals extend the same license.
+- `simpay_webhook_subscription_created` → same renewal-first logic as
+  one-time (renewal: +1 year, `subscription_id` attached; new buyer:
+  one-year license with `subscription_id`).
+- `simpay_webhook_invoice_payment_succeeded` → renewal → `extend_license()`
+  (by `subscription_id`).
 - Email from `$object->customer->email` (falls back to metadata/receipt_email).
-- Product mapping: Stripe metadata `license_product` (product ID) or the
-  filter `iworks-license-gate/simpay/product_id` (e.g. map by form ID).
-- `ensure_user()` creates an account for new emails with the **Customer**
-  role (`iworks-license-gate/account/role` filter; fires
+- Product mapping (first match wins): Stripe metadata `license_product`
+  (product ID), the **attached payment form** (`metadata.simpay_form_id`
+  resolved via `products.simpay_form_id`, see the licenses class), or the
+  filter `iworks-license-gate/simpay/product_id`.
+- `ensure_user()` honors the `create_account` option: when off, no
+  WordPress account is created or promoted (`user_id` 0, license is
+  delivered by email only); when on, it creates the account with the
+  **Customer** role (`iworks-license-gate/account/role` filter; fires
   `iworks-license-gate/account/created`), promotes existing subscriber/
   awaiting accounts to Customer, then sends the key email
   (template options `key_delivery_subject`/`key_delivery_body`).
+- `filter_payment_intent_args()` — tags outgoing payment intents with the
+  product's unique key as `metadata.<prefix>plugin_key` (prefix
+  `IWORKS_IWORKS_LICENSE_GATE_PREFIX`). Hooked on
+  `simpay_get_payment_intent_args_from_payment_form_request` and
+  `simpay_get_paymentintent_args_from_payment_form_request` (newer/pro
+  versions, `$form->id`) plus `simpay_create_paymentintent_args` fallback
+  (older releases — the form is identified by
+  `metadata.simpay_form_id`). When a user is logged in, the payment is
+  also tagged with `metadata.<prefix>user_id` (guests get none).
+  Products without a key or attached form
+  are left untouched.
+- Settings → **Stripe (WP Simple Pay)** section shows the integration
+  status via `iworks_iworks_license_gate_stripe_info()` (etc/options.php):
+  plugin-active notice or the list of attached forms → products.
 
 ### class-iworks-iworks-license-gate-accounts.php
 
@@ -218,7 +305,11 @@ _reminders`):
 
 ### class-iworks-iworks-license-gate-portal.php
 
-Shortcode `[license-gate-portal]`:
+Portal rendered **without a shortcode**: `the_content` filter injects it on
+the page selected in Settings → Pages (`portal_page_id`); legacy
+`[license-gate-portal]` strings in the page content are stripped. When the
+page is not set, a warning notice shows in the admin panel (skipped on the
+plugin's own settings screen, which has an inline notice on the Pages tab):
 
 - Not logged in → `wp_login_form()` inside the portal wrapper (`.portal form[name=loginform]`
   styles in `assets/sass/frontend/portal.scss` follow the active block theme
@@ -230,16 +321,81 @@ Shortcode `[license-gate-portal]`:
   (confirmation flow applies). Nonce + 5/hour rate limit (email+IP);
   enumeration-safe (identical "check your email" notice for existing
   addresses); status notices via `?iwlg-register=ok|invalid|busy`; redirect
-  back to `#iwlg-portal` anchor with the panel kept open. New accounts get
+  always targets the **configured portal page permalink** (option
+  `portal_page_id`, referer/homepage only as fallbacks) with the
+  `#iwlg-portal` anchor and the panel kept open. New accounts get
   the **Awaiting** role (`iworks-license-gate/account/role` filter).
-- Logged in → all licenses of the current user (matched by `user_id` **or**
-  `owner_email` — the email is the join key, so licenses created before the
-  account existed or anonymized by the privacy eraser are still visible),
-  with key, status, expiry and their activations; per-site deactivate and
-  resend-key actions via POST with
-  `wp_verify_nonce( 'iworks-license-gate-portal' )` and ownership checks
-  (same user_id-or-email rule).
-- Styles: `assets/sass/frontend/portal.scss`.
+  The portal login form (marker + nonce via `login_form_bottom`) is
+  authenticated in place with `wp_signon()` on init — failed logins return
+  to the portal with an inline `?iwlg-login=failed` notice, never to
+  wp-login.php.
+- Logged in → **My Account area**: left dashed-border menu card
+  (`.iworks-license-gate-account-menu`, inline SVG icons, `is-active` state)
+    - content panel (`.iworks-license-gate-account-content`); sections via
+      `?iwlg-section=` slug (`SECTIONS` const): **Subscriptions** (default; all
+      licenses of the current user matched by `user_id` **or** `owner_email` —
+      the email is the join key, so licenses created before the account existed
+      or anonymized by the privacy eraser are still visible — with key, status,
+      expiry and activations), **Websites** (all sites of the user from the
+      `sites` table + "Add website" form: URL only — the title is fetched from
+      the remote page `<title>` via `fetch_site()`; availability is checked
+      with `wp_safe_remote_get()`, an unreachable-but-valid host is added with
+      the `unverified` status and re-checked on the daily cron
+      (`recheck_unverified_sites()`, now over the `sites` table, syncing the
+      activations rows too); fully unresolvable hosts are rejected by
+      `wp_http_validate_url()` with an inline error), **Downloads** (active
+      licenses only; protected ZIP stream via nonce'd
+      `?iwlg-download=<product_id>&_wpnonce=…`, `Content-Type: application/zip`,
+      `get_product_file_path()`), **Orders** and **Payments** (derived from
+      license rows: `payment_reference` / `subscription_id`), **Billing Data**
+      (address book CRUD in user meta `_iw_license_gate_billing`, edit via
+      `?iwlg-billing-edit=<id>`; **VAT / Tax ID is the first field** and is
+      checksum-validated as a Polish NIP when the site locale is `pl_PL`
+      (`invalid-nip` notice). On pl_PL sites a **"Fetch Data"** button next
+      to the VAT field calls the `iwlg_fetch_vat` AJAX endpoint
+      (nonce-checked, logged-in only), which validates the NIP checksum and
+      queries the **MF VAT white list** (`wl-api.mf.gov.pl`, NIP is the only
+      user-controlled URL part); the response fills/overwrites name, street,
+      postal code and city in the form (inline JS, loading + error states)., **Settings** (profile data via
+      `wp_update_user()`; the **email address is read-only** — licenses match by
+      `owner_email`, so it must not change; "Change password" links to
+      `wp-admin/profile.php#password`). Per-section status notices via
+      `?iwlg-website=…`, `?iwlg-billing=…`, `?iwlg-settings=…`. All POST actions
+      (`deactivate_site`, `resend_key`, `add_website`, `save_billing`,
+      `delete_billing`, `save_settings`) verify
+      `wp_verify_nonce( 'iworks-license-gate-portal' )` and ownership checks
+      (same user_id-or-email rule). "Log out" link at the bottom of every
+      section; legacy `/my-licenses/` 301-redirects to the portal's
+      subscriptions section. The portal fills the page container (100% width;
+      menu collapses to horizontal tabs under 600px). **Sites are standalone
+      entities**: a user can add any number of websites (stored in the
+      `sites` table, DB v4); the site is connected to the first active
+      subscription without a site via the `license_sites` connector table —
+      with no free subscription it is stored **unconnected** (product "—",
+      no Deactivate button). Re-adding revives and re-checks the site.
+      Deactivating removes the connector row and deactivates the matching
+      `activations` row (the site stays in the list). Each site can be
+      **edited** in the Websites section (`edit_website` action): name and
+      address; changing the address re-validates, re-checks the site and
+      syncs the matching activations row (URL re-fetched from the page
+      title unless a custom name was typed). The portal hides internal
+      data (`Added` timestamps are admin/stats only). Site URLs in both
+      tables link out in a new tab (`target="_blank" rel="noopener"`).
+      The `title` column
+      stores the website name, fetched automatically from the remote page's
+      `<title>` (via `fetch_site()`, shared with the availability check),
+      shown in the Websites and Subscriptions tables.
+- Styles: `assets/sass/frontend/portal.scss`. Portal buttons use the
+  canonical block markup — primary submits wrapped in
+  `<div class="wp-block-button">`, secondary actions (Deactivate, Resend
+  key, Delete, Fetch Data, toggle summaries) in
+  `<div class="wp-block-button is-style-outline is-style-outline--2">` /
+  `<details class="… is-style-outline is-style-outline--2">` with
+  `wp-block-button__link wp-element-button` on the control. The theme's
+  outline-variation rules are only enqueued on pages containing that
+  block, so portal.scss replicates them (theme.json `core/button`
+  "outline" values: transparent background, contrast border, accent
+  hover/focus/active states).
 
 ### class-iworks-iworks-license-gate-cron.php
 
@@ -270,8 +426,15 @@ GDPR tooling, registered via `wp_privacy_personal_data_exporters` /
 Admin layer (`manage_options`, filter `iworks_iworks_license_gate_capability`):
 
 - Top-level menu **License Gate**: Licenses (list table + add/edit form +
-  detail view with activations) and Products (list + add/edit form, delete).
-  Product form: type select (Plugin/Theme), slug, version, read-only computed
+  detail view with activations), Products (list + add/edit form, delete) and
+  the CPT "Descriptions" screen (CPT itself is registered by the main class).
+  Product form: type select (Plugin/Theme), slug, version, **Description**
+  select (CPT posts not attached to another product, via
+  `get_available_description_posts()`; products list has a matching column
+  linking to the block editor), **Payment Form** select (WP Simple Pay
+  forms not attached to another product, via
+  `get_available_payment_forms()`, shown only when WP Simple Pay is active),
+  read-only computed
   package path hint, Changelog URL + manual changelog fallback (no
   package-path input — the path is computed, see the licenses class).
 - Forms post to `admin-post.php` (`iworks_license_gate_save_product`,
@@ -281,6 +444,10 @@ Admin layer (`manage_options`, filter `iworks_iworks_license_gate_capability`):
 - Users list: "Licenses" column (`manage_users_columns` /
   `manage_users_custom_column`) — active license count per user, matched by
   `user_id` or email (prepared query, one per row).
+- Pages list: "License Gate" column (`manage_pages_columns` +
+  `manage_pages_custom_column` **action** — pages custom columns echo, they
+  do not return) — shows "My Account (portal)" on the configured portal
+  page, mirroring the "Front page" marker.
 - `iworks_license_gate_licenses_list_table` (WP_List_Table, defined in
   `class-iworks-iworks-license-gate-licenses-list-table.php`, loaded lazily via
   `require_list_table()`): search by key/email, status views, activations column.
