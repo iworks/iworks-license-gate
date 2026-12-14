@@ -52,16 +52,16 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 		 * core feature classes
 		 */
 		foreach ( array(
-			'licenses',
-			'api',
-			'update-server',
-			'integrations/class-iworks-iworks-license-gate-integrations-simpay',
-			'accounts',
-			'portal',
-			'cron',
-			'privacy',
+			'class-iworks-iworks-license-gate-licenses.php',
+			'class-iworks-iworks-license-gate-api.php',
+			'class-iworks-iworks-license-gate-update-server.php',
+			'integrations/class-iworks-iworks-license-gate-integrations-simpay.php',
+			'class-iworks-iworks-license-gate-accounts.php',
+			'class-iworks-iworks-license-gate-portal.php',
+			'class-iworks-iworks-license-gate-cron.php',
+			'class-iworks-iworks-license-gate-privacy.php',
 		) as $file ) {
-			$filename = $this->includes_directory . '/' . $file . '.php';
+			$filename = $this->includes_directory . '/' . $file;
 			if ( is_file( $filename ) ) {
 				include_once $filename;
 				$slug      = preg_replace( '/^class-iworks-iworks-license-gate-/', '', basename( $file, '.php' ) );

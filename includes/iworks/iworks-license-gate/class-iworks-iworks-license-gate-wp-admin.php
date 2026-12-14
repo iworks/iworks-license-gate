@@ -147,7 +147,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 */
 	public function admin_enqueue_scripts() {
 		$file = 'assets/styles/iworks-license-gate-admin' . $this->dev . '.css';
-		wp_enqueue_style( 'iworks-license-gate-admin', plugins_url( $file, $this->base ), array(), $this->get_version( $file ) );
+		wp_enqueue_style( 'iworks-license-gate-admin', $this->url . '/' . $file, array(), $this->get_version( $file ) );
 	}
 
 	/**

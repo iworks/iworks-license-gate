@@ -102,13 +102,19 @@ Thank you for helping us make **iWorks License Gate** better for everyone!
 
 ## How to prepare test environment?
 
-1. get `wordpress-tests-lib` repo `git clone git@github.com:ArcFramework/wordpress-tests-lib.git`
-2. set environment variable `WP_TESTS_DIR` to path to `wordpress-tests-lib` repo
-3. configure `wp-tests-config.php` to use `wordpress-tests-lib` repo
-4. install [PHPUnit Polyfills](https://github.com/Yoast/PHPUnit-Polyfills) - `composer require --dev yoast/phpunit-polyfills:"^4.0"`
-5. set environment variable `WP_TESTS_PHPUNIT_POLYFILLS_PATH` to path to `phpunit-polyfills` directory
-6. add some tests
-7. run `bun run test`
+1. `composer install` (installs PHPUnit 12 + Yoast PHPUnit Polyfills)
+2. install the WordPress test suite:
+   `bash install-wp-tests.sh wordpress_test <db-user> <db-pass> 127.0.0.1 latest`
+   (script: <https://raw.githubusercontent.com/wp-cli/sample-plugin/master/bin/install-wp-tests.sh>;
+   needs a local MySQL)
+3. set environment variables: `WP_TESTS_DIR=/tmp/wordpress-tests-lib`
+   and `WP_TESTS_PHPUNIT_POLYFILLS_PATH=$PWD/vendor/yoast/phpunit-polyfills`
+4. add tests as `tests/php/Test*.php` — the class name must end with the
+   file basename (PHPUnit 12 requirement), e.g. `TestPluginLoad.php`
+5. run `vendor/bin/phpunit --configuration tests/php/phpunit.xml`
+
+CI runs the same setup on PHP 8.3–8.6 — see
+[.github/workflows/tests.yml](.github/workflows/tests.yml).
 
 ## Changelog
 

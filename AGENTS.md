@@ -47,5 +47,5 @@ main file + PHP classes (`/includes/iworks`) + options config (`/etc/options.php
 - `bun run install-libs <https|git> <option|rate|all>` â add iWorks libraries as git submodules
 - `bun run update-libs` â git pull on the installed iWorks submodules
 - `bun run check` â coding standards (WPCS via phpcs)
-- `bun run test` â PHPUnit
+- `bun run test` — PHPUnit (composer: `vendor/bin/phpunit`; CI: `.github/workflows/tests.yml`, PHP 8.3–8.6)
 - `postinstall` â runs automatically on `bun install` (downloads wp-cli.phar)

@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-14T19:43:01+00:00\n"
+"POT-Creation-Date: 2026-12-14T20:25:31+00:00\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
@@ -95,94 +95,145 @@ msgid "Select the environment this license server runs in. Development is the de
 msgstr ""
 
 #: etc/options.php:150
-msgid "Create account"
-msgstr ""
-
-#: etc/options.php:151
-msgid "Create a WordPress account for the buyer when a license is issued. When disabled, licenses are delivered by email only."
-msgstr ""
-
-#: etc/options.php:159
 msgid "Default license validity (days)"
 msgstr ""
 
-#: etc/options.php:160
+#: etc/options.php:151
 msgid "Used for new licenses and subscription renewals when no explicit period is given."
 msgstr ""
 
-#: etc/options.php:169
+#: etc/options.php:160
 msgid "Update storage directory"
 msgstr ""
 
-#: etc/options.php:170
+#: etc/options.php:161
 msgid "Absolute path outside the document root where plugin ZIP packages are stored. Served only after license validation."
 msgstr ""
 
+#: etc/options.php:171
+msgid "Users"
+msgstr ""
+
 #: etc/options.php:178
-msgid "Allow registration on the portal"
+msgid "Create account"
 msgstr ""
 
 #: etc/options.php:179
-msgid "Show a registration form next to the login form on the [license-gate-portal] shortcode. New accounts get a password-set link by email and must confirm their address."
+msgid "Create a WordPress account for the buyer when a license is issued. When disabled, licenses are delivered by email only."
+msgstr ""
+
+#: etc/options.php:188
+msgid "Allow registration on the portal"
 msgstr ""
 
 #: etc/options.php:189
-msgid "Pages"
+msgid "Show a registration form next to the login form on the [license-gate-portal] shortcode. New accounts get a password-set link by email and must confirm their address."
 msgstr ""
 
-#: etc/options.php:199
-msgid "No portal page selected."
-msgstr ""
-
-#: etc/options.php:200
-msgid "The \"My Licenses\" page will not display any portal content until you select a page below."
+#: etc/options.php:202
+msgid "Account confirmation"
 msgstr ""
 
 #: etc/options.php:208
-msgid "Customer portal"
+msgid "Send confirmation reminders (days after registration)"
 msgstr ""
 
 #: etc/options.php:209
-msgid "Page containing the [license-gate-portal] shortcode. Used for portal redirects and links in emails."
+msgid "Comma-separated list, e.g. 7,10. Leave empty to disable."
 msgstr ""
 
-#: etc/options.php:220
-msgid "Stripe (WP Simple Pay)"
+#: etc/options.php:218
+msgid "Delete unconfirmed accounts after (days)"
 msgstr ""
 
-#: etc/options.php:233
-msgid "Emails"
+#: etc/options.php:219
+msgid "Licenses are kept and re-attach if the account is recreated with the same email. Use 0 to disable."
+msgstr ""
+
+#: etc/options.php:228
+msgid "Confirmation email subject"
+msgstr ""
+
+#: etc/options.php:231
+msgid "Please confirm your account"
+msgstr ""
+
+#: etc/options.php:237
+msgid "Confirmation email body"
 msgstr ""
 
 #: etc/options.php:238
+msgid "Placeholders: {confirm_url}, {email}, {site_name}"
+msgstr ""
+
+#: etc/options.php:241
+msgid ""
+"Hello!\n"
+"\n"
+"Please confirm your account by clicking this link:\n"
+"{confirm_url}\n"
+"\n"
+"Best,\n"
+"{site_name}"
+msgstr ""
+
+#: etc/options.php:250
+msgid "Pages"
+msgstr ""
+
+#: etc/options.php:260
+msgid "No portal page selected."
+msgstr ""
+
+#: etc/options.php:261
+msgid "The \"My Licenses\" page will not display any portal content until you select a page below."
+msgstr ""
+
+#: etc/options.php:269
+msgid "Customer portal"
+msgstr ""
+
+#: etc/options.php:270
+msgid "Page containing the [license-gate-portal] shortcode. Used for portal redirects and links in emails."
+msgstr ""
+
+#: etc/options.php:281
+msgid "Stripe (WP Simple Pay)"
+msgstr ""
+
+#: etc/options.php:294
+msgid "Emails"
+msgstr ""
+
+#: etc/options.php:299
 msgid "Renewal reminders"
 msgstr ""
 
-#: etc/options.php:244
+#: etc/options.php:305
 msgid "Send reminders (days before expiry)"
 msgstr ""
 
-#: etc/options.php:245
+#: etc/options.php:306
 msgid "Comma-separated list, e.g. 14,7,1. Leave empty to disable."
 msgstr ""
 
-#: etc/options.php:254
+#: etc/options.php:315
 msgid "Renewal reminder subject"
 msgstr ""
 
-#: etc/options.php:257
+#: etc/options.php:318
 msgid "Your license is expiring soon"
 msgstr ""
 
-#: etc/options.php:263
+#: etc/options.php:324
 msgid "Renewal reminder body"
 msgstr ""
 
-#: etc/options.php:264
+#: etc/options.php:325
 msgid "Placeholders: {key}, {email}, {expiry}, {days}, {site_name}, {portal_url}"
 msgstr ""
 
-#: etc/options.php:267
+#: etc/options.php:328
 msgid ""
 "Hello!\n"
 "\n"
@@ -194,74 +245,27 @@ msgid ""
 "{site_name}"
 msgstr ""
 
-#: etc/options.php:276
-msgid "Account confirmation"
-msgstr ""
-
-#: etc/options.php:282
-msgid "Send confirmation reminders (days after registration)"
-msgstr ""
-
-#: etc/options.php:283
-msgid "Comma-separated list, e.g. 7,10. Leave empty to disable."
-msgstr ""
-
-#: etc/options.php:292
-msgid "Delete unconfirmed accounts after (days)"
-msgstr ""
-
-#: etc/options.php:293
-msgid "Licenses are kept and re-attach if the account is recreated with the same email. Use 0 to disable."
-msgstr ""
-
-#: etc/options.php:302
-msgid "Confirmation email subject"
-msgstr ""
-
-#: etc/options.php:305
-msgid "Please confirm your account"
-msgstr ""
-
-#: etc/options.php:311
-msgid "Confirmation email body"
-msgstr ""
-
-#: etc/options.php:312
-msgid "Placeholders: {confirm_url}, {email}, {site_name}"
-msgstr ""
-
-#: etc/options.php:315
-msgid ""
-"Hello!\n"
-"\n"
-"Please confirm your account by clicking this link:\n"
-"{confirm_url}\n"
-"\n"
-"Best,\n"
-"{site_name}"
-msgstr ""
-
-#: etc/options.php:324
+#: etc/options.php:337
 msgid "License key delivery email"
 msgstr ""
 
-#: etc/options.php:330
+#: etc/options.php:343
 msgid "Key delivery subject"
 msgstr ""
 
-#: etc/options.php:333
+#: etc/options.php:346
 msgid "Your license key"
 msgstr ""
 
-#: etc/options.php:339
+#: etc/options.php:352
 msgid "Key delivery body"
 msgstr ""
 
-#: etc/options.php:340
+#: etc/options.php:353
 msgid "Placeholders: {key}, {email}, {expiry}, {site_name}, {portal_url}"
 msgstr ""
 
-#: etc/options.php:343
+#: etc/options.php:356
 msgid ""
 "Hello!\n"
 "\n"

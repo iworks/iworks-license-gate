@@ -299,8 +299,11 @@ async function check() {
  * PHPUnit (grunt `test` parity, jshint dropped).
  */
 async function test() {
+  const phpunit = existsSync(join(root, "vendor/bin/phpunit"))
+    ? join(root, "vendor/bin/phpunit")
+    : "phpunit";
   const result = await spawnAsync(
-    "phpunit",
+    phpunit,
     ["--configuration", "tests/php/phpunit.xml", "--colors=always"],
     "PHPUnit",
     false,
@@ -310,7 +313,7 @@ async function test() {
   }
   if (result.code !== 0) {
     log(
-      "If phpunit is not installed, set up a WordPress test environment (see tests/php/bootstrap.php).",
+      "If phpunit is not installed, run composer install or set up a WordPress test environment (see README.md).",
       "w",
     );
     process.exit(result.code);

@@ -4,15 +4,15 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: pl_PL\n"
 "Language-Team: Polski <pl_PL@li.org>\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Last-Translator: \n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-14T19:43:40+00:00\n"
+"PO-Revision-Date: 2026-12-14T20:25:45+00:00\n"
 "POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
-"X-Generator: WP-CLI 3.0.1\n"
+"X-Generator: Poedit 3.9\n"
 
 #. Plugin Name of the plugin
 #: iworks-license-gate.php:3
@@ -76,7 +76,7 @@ msgstr "Ogólne"
 
 #: etc/options.php:132
 msgid "Development"
-msgstr "Programowanie"
+msgstr "Tworzenie"
 
 #: etc/options.php:135
 msgid "Test"
@@ -100,7 +100,7 @@ msgstr "Tworzenie konta"
 
 #: etc/options.php:151
 msgid "Create a WordPress account for the buyer when a license is issued. When disabled, licenses are delivered by email only."
-msgstr "Utwórz konto WordPress dla kupującego w momencie wystawienia licencji. Gdy opcja jest wyłączona, licencje wysyłamy wyłącznie e-mailem."
+msgstr "Utwórz konto WordPress dla kupującego w momencie wystawienia licencji. Gdy opcja jest wyłączona, licencje wysyłamy wyłącznie wiadomością email."
 
 #: etc/options.php:159
 msgid "Default license validity (days)"
@@ -126,6 +126,10 @@ msgstr "Zezwól na rejestrację w portalu"
 msgid "Show a registration form next to the login form on the [license-gate-portal] shortcode. New accounts get a password-set link by email and must confirm their address."
 msgstr "Pokaż formularz rejestracji obok formularza logowania w skrócie [license-gate-portal]. Nowe konta otrzymują e-mailem odnośnik do ustawienia hasła i muszą potwierdzić adres."
 
+#: etc/options.php:171
+msgid "Users"
+msgstr "Użytkownicy"
+
 #: etc/options.php:189
 msgid "Pages"
 msgstr "Strony"
@@ -144,7 +148,7 @@ msgstr "Portal klienta"
 
 #: etc/options.php:209
 msgid "Page containing the [license-gate-portal] shortcode. Used for portal redirects and links in emails."
-msgstr "Strona ze skrótem [license-gate-portal]. Służy do przekierowań portalu i odnośników w e-mailach."
+msgstr "Strona ze skrótem [license-gate-portal]. Służy do przekierowań portalu i odnośników w wiadomościach email."
 
 #: etc/options.php:220
 msgid "Stripe (WP Simple Pay)"
@@ -152,7 +156,7 @@ msgstr "Stripe (WP Simple Pay)"
 
 #: etc/options.php:233
 msgid "Emails"
-msgstr "E-maile"
+msgstr "Adresy email"
 
 #: etc/options.php:238
 msgid "Renewal reminders"
@@ -224,7 +228,7 @@ msgstr "Licencje pozostają i znowu się dołączają, jeśli konto zostanie utw
 
 #: etc/options.php:302
 msgid "Confirmation email subject"
-msgstr "Temat e-maila z potwierdzeniem"
+msgstr "Temat wiadomości email z potwierdzeniem"
 
 #: etc/options.php:305
 msgid "Please confirm your account"
@@ -232,7 +236,7 @@ msgstr "Potwierdź swoje konto"
 
 #: etc/options.php:311
 msgid "Confirmation email body"
-msgstr "Treść e-maila z potwierdzeniem"
+msgstr "Treść wiadomości email z potwierdzeniem"
 
 #: etc/options.php:312
 msgid "Placeholders: {confirm_url}, {email}, {site_name}"
@@ -262,7 +266,7 @@ msgstr "E-mail z kluczem licencji"
 
 #: etc/options.php:330
 msgid "Key delivery subject"
-msgstr "Temat e-maila z kluczem"
+msgstr "Temat wiadomości email z kluczem"
 
 #: etc/options.php:333
 msgid "Your license key"
@@ -270,7 +274,7 @@ msgstr "Twój klucz licencji"
 
 #: etc/options.php:339
 msgid "Key delivery body"
-msgstr "Treść e-maila z kluczem"
+msgstr "Treść wiadomości email z kluczem"
 
 #: etc/options.php:340
 msgid "Placeholders: {key}, {email}, {expiry}, {site_name}, {portal_url}"
@@ -590,7 +594,7 @@ msgstr "Płatności"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1303
 msgid "Check your email — we have sent you a link to set your password and confirm your account."
-msgstr "Sprawdź e-mail — wysłaliśmy Ci odnośnik do ustawienia hasła i potwierdzenia konta."
+msgstr "Sprawdź skrzynkę email — wysłaliśmy odnośnik do ustawienia hasła i potwierdzenia konta."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1308
 msgid "Please enter a valid email address."
@@ -611,11 +615,11 @@ msgstr "Nie masz konta? Zarejestruj się"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1335
 msgid "Account creation is currently disabled. Licenses are delivered by email only — after your purchase you will receive your license key at the email address used for payment."
-msgstr "Tworzenie kont jest obecnie wyłączone. Licencje wysyłamy wyłącznie e-mailem — po zakupie otrzymasz klucz licencji na adres użyty do płatności."
+msgstr "Tworzenie kont jest obecnie wyłączone. Licencje wysyłamy wyłącznie w wiadomości email — po zakupie otrzymasz klucz licencji na adres użyty do płatności."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1346
 msgid "Email address"
-msgstr "Adres e-mail"
+msgstr "Adres email"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1349
 msgid "Register"
@@ -670,7 +674,7 @@ msgstr "Deaktywuj"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1524
 msgid "Resend key by email"
-msgstr "Wyślij klucz ponownie e-mailem"
+msgstr "Wyślij klucz ponownie w wiadomości email"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1556
 msgid "Website added and verified."
@@ -830,7 +834,7 @@ msgstr "Kraj"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1880
 msgid "Billing email"
-msgstr "E-mail do faktury"
+msgstr "Adres email do faktury"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1883
 msgid "Save"
@@ -842,7 +846,7 @@ msgstr "Nie zapisano jeszcze danych do faktury."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1995
 msgid "Delete this billing data?"
-msgstr "Usunąć te dane do faktury?"
+msgstr "Usunąć wybrane dane do faktury?"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2000
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:500
@@ -895,7 +899,7 @@ msgstr "Aktywowane witryny"
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-privacy.php:163
 #, php-format
 msgid "License %s was retained: billing records must be kept for legal reasons. Personal data (owner email, account link) was removed from it."
-msgstr "Licencja %s została zachowana: zapisy do faktur musimy przechowywać z powodów prawnych. Dane osobowe (e-mail właściciela, powiązanie z kontem) zostały z niej usunięte."
+msgstr "Licencja %s została zachowana: zapisy do faktur musimy przechowywać z powodów prawnych. Dane osobowe (adres email właściciela, powiązanie z kontem) zostały z niej usunięte."
 
 #. translators: %s: license key.
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-privacy.php:170
@@ -979,7 +983,7 @@ msgstr "— brak —"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:339
 msgid "Owner email"
-msgstr "E-mail właściciela"
+msgstr "Adres email właściciela"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:343
 msgid "Max activations"

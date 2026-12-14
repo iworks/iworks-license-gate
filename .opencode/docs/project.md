@@ -150,12 +150,14 @@ version lives only in `package.json`.
   filter (plus `.../metaboxes`, `.../pages`).
 - Read values with the base-class helper `get_option_value( $name )`
   (prefix + default fallback) — never raw `get_option()` in feature classes.
-- Groups (1.2.0): General (mode — radio development/test/production, default
-  development; create account — checkbox, default off; validity days, storage
-  path, portal allow registration), Pages (customer portal page — page
-  selector), Stripe (WP Simple Pay — info-only integration status, no
-  stored options), Emails (subheadings: Renewal reminders, Account
-  confirmation, Key delivery email; days CSVs + subject/body templates). Template
+- Groups (1.3.0): General (mode — radio development/test/production, default
+  development; validity days, storage path), Users (create account, portal
+  allow registration — both switch-button checkboxes; subheading Account
+  confirmation: reminders CSV, delete-after days, subject/body templates),
+  Pages (customer portal page — page selector), Stripe (WP Simple Pay —
+  info-only integration status, no stored options), Emails (subheadings:
+  Renewal reminders, Key delivery email; days CSVs + subject/body
+  templates). Template
   placeholders: `{key}`, `{email}`, `{expiry}`, `{days}`, `{site_name}`,
   `{portal_url}`, `{confirm_url}`. The settings submenu is labelled
   "Settings" (`menu_title`). Page-selector options use `options` (not
@@ -163,6 +165,9 @@ version lives only in `package.json`.
   Radio `options` values must be arrays with a `label` key (plain strings
   fatally break `iworks_options` rendering). The mode radio uses the
   main-class sanitizer `iworks_iworks_license_gate::sanitize_mode()`.
+  Checkboxes rendered as yes/no sliders use `'classes' => array(
+'switch-button' )` — the iWorks options class' jQuery switch-button
+  (convention from dev-fleet/etc/options.php).
 - When mode is development/test, administrators see a vivid badge in the
   admin bar (both front and admin) linking to the settings page
   (`admin_bar_mode_notice()`); production stays silent. Portal registration

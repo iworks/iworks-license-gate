@@ -97,7 +97,8 @@ replaced at build (grunt parity) — the scaffolding script bakes it in once.
   `.gitignore`, `.gitattributes`, `.gitmodules`, `.github/`, `.gitlab-ci.yml`,
   `.gitea/`, `.bitbucket/`, `*.orig`, `*.rej`, `.DS_Store`, `.editorconfig`,
   `phpcs.xml.dist`, `.opencode/`, `.playwright-mcp/`, `AGENTS.md`, `bundler/`,
-  lock files, `wp-cli.phar`, `package.json`, `README.md`, `LICENSE`,
+  lock files, `wp-cli.phar`, `package.json`, `composer.json`,
+  `composer.lock`, `vendor/`, `README.md`, `LICENSE`,
   `contributing.md`, tests, `release/`, `.sass-cache`, `**/*.map`), legacy
   asset sources (`**/img/src`, `**/js/src`, `**/css/{less,sass,src}`),
   `includes/pro`, and `readme.txt`. Asset sources (currently `assets/sass`,
@@ -109,8 +110,19 @@ replaced at build (grunt parity) — the scaffolding script bakes it in once.
 
 ## Tests
 
-- `bun run test` → `phpunit --configuration tests/php/phpunit.xml`
-  (bootstrap: `tests/php/bootstrap.php`). Needs a WordPress test environment.
+- CI: `.github/workflows/tests.yml` — PHP matrix 8.3–8.6 (security-supported
+  versions per php.net/supported-versions.php), MySQL 8 service, WP test
+  suite installed via wp-cli `install-wp-tests.sh`, PHPUnit 12 + Yoast
+  polyfills from `composer.json` (`vendor/` and `composer.lock` are not
+  tracked).
+- Locally: `composer install`, then install the WP test suite the same way
+  (`install-wp-tests.sh wordpress_test <user> <pass> 127.0.0.1 latest`),
+  set `WP_TESTS_DIR` and `WP_TESTS_PHPUNIT_POLYFILLS_PATH`, then
+  `vendor/bin/phpunit --configuration tests/php/phpunit.xml`.
+- PHPUnit 12 naming: a test class name must **end with the file basename**
+  (case-insensitive) — files are named `Test*.php` (phpunit.xml prefix
+  `Test`), e.g. `tests/php/TestPluginLoad.php` → class `TestPluginLoad`.
+  Hyphenated `test-*.php` file names do not work with PHPUnit 12.
 - Dropped with Grunt: jshint (dead tooling) and `checktextdomain` (no bun-era
   equivalent; gettext usage is covered by `make-pot` output review).
 

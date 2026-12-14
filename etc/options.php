@@ -145,15 +145,6 @@ function iworks_iworks_license_gate_options() {
 					'since'             => '1.3.0',
 				),
 				array(
-					'name'              => 'create_account',
-					'type'              => 'checkbox',
-					'th'                => __( 'Create account', 'iworks-license-gate' ),
-					'description'       => __( 'Create a WordPress account for the buyer when a license is issued. When disabled, licenses are delivered by email only.', 'iworks-license-gate' ),
-					'sanitize_callback' => 'absint',
-					'default'           => 0,
-					'since'             => '1.3.0',
-				),
-				array(
 					'name'              => 'license_validity_days',
 					'type'              => 'number',
 					'th'                => __( 'Default license validity (days)', 'iworks-license-gate' ),
@@ -172,14 +163,84 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'sanitize_text_field',
 					'since'             => '1.1.0',
 				),
+				/**
+				 * Users.
+				 */
+				array(
+					'type'  => 'heading',
+					'label' => __( 'Users', 'iworks-license-gate' ),
+					'since' => '1.3.0',
+				),
+				array(
+					'name'              => 'create_account',
+					'type'              => 'checkbox',
+					'classes'           => array( 'switch-button' ),
+					'th'                => __( 'Create account', 'iworks-license-gate' ),
+					'description'       => __( 'Create a WordPress account for the buyer when a license is issued. When disabled, licenses are delivered by email only.', 'iworks-license-gate' ),
+					'sanitize_callback' => 'absint',
+					'default'           => 0,
+					'since'             => '1.3.0',
+				),
 				array(
 					'name'              => 'portal_allow_registration',
 					'type'              => 'checkbox',
+					'classes'           => array( 'switch-button' ),
 					'th'                => __( 'Allow registration on the portal', 'iworks-license-gate' ),
 					'description'       => __( 'Show a registration form next to the login form on the [license-gate-portal] shortcode. New accounts get a password-set link by email and must confirm their address.', 'iworks-license-gate' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 1,
 					'since'             => '1.2.0',
+				),
+				/**
+				 * Account confirmation.
+				 */
+				/**
+				 * Account confirmation.
+				 */
+				array(
+					'type'  => 'subheading',
+					'label' => __( 'Account confirmation', 'iworks-license-gate' ),
+					'since' => '1.1.0',
+				),
+				array(
+					'name'              => 'confirm_reminder_days',
+					'type'              => 'text',
+					'th'                => __( 'Send confirmation reminders (days after registration)', 'iworks-license-gate' ),
+					'description'       => __( 'Comma-separated list, e.g. 7,10. Leave empty to disable.', 'iworks-license-gate' ),
+					'classes'           => array( 'small-text' ),
+					'sanitize_callback' => 'sanitize_text_field',
+					'default'           => '7',
+					'since'             => '1.1.0',
+				),
+				array(
+					'name'              => 'confirm_delete_days',
+					'type'              => 'number',
+					'th'                => __( 'Delete unconfirmed accounts after (days)', 'iworks-license-gate' ),
+					'description'       => __( 'Licenses are kept and re-attach if the account is recreated with the same email. Use 0 to disable.', 'iworks-license-gate' ),
+					'classes'           => array( 'small-text' ),
+					'sanitize_callback' => 'absint',
+					'default'           => 14,
+					'since'             => '1.1.0',
+				),
+				array(
+					'name'              => 'confirm_subject',
+					'type'              => 'text',
+					'th'                => __( 'Confirmation email subject', 'iworks-license-gate' ),
+					'classes'           => array( 'large-text' ),
+					'sanitize_callback' => 'sanitize_text_field',
+					'default'           => __( 'Please confirm your account', 'iworks-license-gate' ),
+					'since'             => '1.1.0',
+				),
+				array(
+					'name'              => 'confirm_body',
+					'type'              => 'textarea',
+					'th'                => __( 'Confirmation email body', 'iworks-license-gate' ),
+					'description'       => __( 'Placeholders: {confirm_url}, {email}, {site_name}', 'iworks-license-gate' ),
+					'classes'           => array( 'code', 'large-text' ),
+					'sanitize_callback' => 'wp_kses_post',
+					'default'           => __( "Hello!\n\nPlease confirm your account by clicking this link:\n{confirm_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
+					'rows'              => 6,
+					'since'             => '1.1.0',
 				),
 				/**
 				 * Pages.
@@ -266,54 +327,6 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'wp_kses_post',
 					'default'           => __( "Hello!\n\nYour license key {key} expires on {expiry} (in {days} days).\n\nRenew it here: {portal_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 8,
-					'since'             => '1.1.0',
-				),
-				/**
-				 * Account confirmation.
-				 */
-				array(
-					'type'  => 'subheading',
-					'label' => __( 'Account confirmation', 'iworks-license-gate' ),
-					'since' => '1.1.0',
-				),
-				array(
-					'name'              => 'confirm_reminder_days',
-					'type'              => 'text',
-					'th'                => __( 'Send confirmation reminders (days after registration)', 'iworks-license-gate' ),
-					'description'       => __( 'Comma-separated list, e.g. 7,10. Leave empty to disable.', 'iworks-license-gate' ),
-					'classes'           => array( 'small-text' ),
-					'sanitize_callback' => 'sanitize_text_field',
-					'default'           => '7',
-					'since'             => '1.1.0',
-				),
-				array(
-					'name'              => 'confirm_delete_days',
-					'type'              => 'number',
-					'th'                => __( 'Delete unconfirmed accounts after (days)', 'iworks-license-gate' ),
-					'description'       => __( 'Licenses are kept and re-attach if the account is recreated with the same email. Use 0 to disable.', 'iworks-license-gate' ),
-					'classes'           => array( 'small-text' ),
-					'sanitize_callback' => 'absint',
-					'default'           => 14,
-					'since'             => '1.1.0',
-				),
-				array(
-					'name'              => 'confirm_subject',
-					'type'              => 'text',
-					'th'                => __( 'Confirmation email subject', 'iworks-license-gate' ),
-					'classes'           => array( 'large-text' ),
-					'sanitize_callback' => 'sanitize_text_field',
-					'default'           => __( 'Please confirm your account', 'iworks-license-gate' ),
-					'since'             => '1.1.0',
-				),
-				array(
-					'name'              => 'confirm_body',
-					'type'              => 'textarea',
-					'th'                => __( 'Confirmation email body', 'iworks-license-gate' ),
-					'description'       => __( 'Placeholders: {confirm_url}, {email}, {site_name}', 'iworks-license-gate' ),
-					'classes'           => array( 'code', 'large-text' ),
-					'sanitize_callback' => 'wp_kses_post',
-					'default'           => __( "Hello!\n\nPlease confirm your account by clicking this link:\n{confirm_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
-					'rows'              => 6,
 					'since'             => '1.1.0',
 				),
 				/**

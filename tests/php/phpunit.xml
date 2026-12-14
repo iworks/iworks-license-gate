@@ -1,15 +1,15 @@
 <?xml version="1.0"?>
 <phpunit
-    bootstrap="tests/php/bootstrap.php"
+    bootstrap="bootstrap.php"
 	backupGlobals="false"
 	colors="true"
-	convertErrorsToExceptions="true"
-	convertNoticesToExceptions="true"
-	convertWarningsToExceptions="true"
+	displayDetailsOnTestsThatTriggerDeprecations="true"
 	>
 	<testsuites>
 		<testsuite name="testing">
-            <directory prefix="test-" suffix=".php">.</directory>
+            <!-- PHPUnit 12: test class name must end with the file basename
+                 (case-insensitive), so files are named Test*.php. -->
+            <directory prefix="Test" suffix=".php">.</directory>
             <exclude>./tests/php/test-sample.php</exclude>
 		</testsuite>
 	</testsuites>

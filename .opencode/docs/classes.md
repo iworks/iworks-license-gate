@@ -75,7 +75,7 @@ instantiated once in `iworks-license-gate.php`.
     ```
 
     Loads: `licenses` (which creates the `db` instance itself), `api`,
-    `update-server`, `integrations/class-iworks-iworks-license-gate-integrations-simpay`,
+    `update-server`, `integrations/class-iworks-iworks-license-gate-integrations-simpay.php`,
     `accounts`, `portal`, `cron`, `privacy`;
     `wp-admin` only
     inside `is_admin()`. Do **not** add `db` to the list — `licenses`
