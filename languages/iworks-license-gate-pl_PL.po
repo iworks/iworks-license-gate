@@ -1,22 +1,21 @@
 msgid ""
 msgstr ""
-"Content-Transfer-Encoding: 8bit\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Language: pl_PL\n"
-"Language-Team: Polski <pl_PL@li.org>\n"
-"Last-Translator: \n"
-"MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-14T20:42:30+00:00\n"
-"POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
-"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
+"POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
+"PO-Revision-Date: 2026-12-15 08:20+0100\n"
+"Last-Translator: \n"
+"Language-Team: Polski <pl_PL@li.org>\n"
+"Language: pl_PL\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "X-Domain: iworks-license-gate\n"
 "X-Generator: Poedit 3.9\n"
 
 #. Plugin Name of the plugin
-#: iworks-license-gate.php:3
-#: etc/options.php:107
+#: iworks-license-gate.php:3 etc/options.php:107
 msgid "iWorks License Gate"
 msgstr "iWorks License Gate"
 
@@ -262,7 +261,7 @@ msgstr ""
 
 #: etc/options.php:324
 msgid "License key delivery email"
-msgstr "E-mail z kluczem licencji"
+msgstr "Wiadomość email z kluczem licencji"
 
 #: etc/options.php:330
 msgid "Key delivery subject"
@@ -615,7 +614,7 @@ msgstr "Nie masz konta? Zarejestruj się"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1335
 msgid "Account creation is currently disabled. Licenses are delivered by email only — after your purchase you will receive your license key at the email address used for payment."
-msgstr "Tworzenie kont jest obecnie wyłączone. Licencje dostarczamy wyłącznie e-mailem — po zakupie otrzymasz klucz licencyjny na adres e-mail podany przy płatności."
+msgstr "Tworzenie kont jest obecnie wyłączone. Licencje dostarczamy wyłącznie wiadomością email — po zakupie otrzymasz klucz licencyjny na adres email podany przy płatności."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1344
 msgid "Registration on the portal is currently disabled. Please contact us if you need an account."

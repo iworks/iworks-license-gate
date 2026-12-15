@@ -108,13 +108,10 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 		}
 		$args['metadata'][ IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'plugin_key' ] = (string) $product['unique_key'];
 		/**
-		 * Tag the payment with the current user (when logged in), so the
-		 * purchase can be matched to an existing account.
+		 * Always tag the payment with the current user id (0 when not
+		 * logged in), so the purchase can be matched to an account.
 		 */
-		$user_id = get_current_user_id();
-		if ( 0 < $user_id ) {
-			$args['metadata'][ IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'user_id' ] = (string) $user_id;
-		}
+		$args['metadata'][ IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'user_id' ] = (string) get_current_user_id();
 		return $args;
 	}
 

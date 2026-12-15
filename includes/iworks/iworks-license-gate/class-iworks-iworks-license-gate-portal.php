@@ -197,7 +197,17 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		if ( intval( $this->get_option_value( 'portal_page_id' ) ) > 0 ) {
 			return;
 		}
-		$screen = get_current_screen();
+		$screen    = get_current_screen();
+		$screen_id = $screen ? (string) $screen->id : '';
+		/**
+		 * Keep it quiet everywhere except the dashboard and the plugin's
+		 * own admin pages; the settings page has its own inline notice.
+		 */
+		$allowed = 'dashboard' === $screen_id
+			|| str_contains( $screen_id, 'iworks-license-gate' );
+		if ( ! $allowed ) {
+			return;
+		}
 		if ( $screen && str_contains( (string) $screen->id, 'iworks-license-gate' ) === true ) {
 			/**
 			 * The settings page has its own inline notice.
