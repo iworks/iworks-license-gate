@@ -148,6 +148,62 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	public function admin_enqueue_scripts() {
 		$file = 'assets/styles/iworks-license-gate-admin' . $this->dev . '.css';
 		wp_enqueue_style( 'iworks-license-gate-admin', $this->url . '/' . $file, array(), $this->get_version( $file ) );
+		// License add/edit form: keep the submit button disabled until the
+		// required fields (product, future expiry date) are filled in.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only page detection.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$edit = isset( $_GET['edit'] );
+		// phpcs:enable
+		if ( 'iworks-license-gate' !== $page || ! $edit ) {
+			return;
+		}
+		wp_register_script( 'iworks-license-gate-license-form', false, array(), $this->get_version(), true );
+		wp_enqueue_script( 'iworks-license-gate-license-form' );
+		wp_add_inline_script(
+			'iworks-license-gate-license-form',
+			"(function(){var p=document.querySelector('#iwl-product'),e=document.querySelector('#iwl-expiry'),b=document.querySelector('#submit');if(!p||!e||!b){return;}e.min=new Date().toISOString().slice(0,10);function u(){b.disabled=!((p.value&&p.value!=='0')&&e.value!=='');}p.addEventListener('change',u);e.addEventListener('change',u);e.addEventListener('input',u);u();})();"
+		);
+	}
+
+	/**
+	 * Validate license form data before insert.
+	 *
+	 * Checks that a product is selected and the expiry date is present,
+	 * parseable and in the future.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int    $product_id  Selected product ID.
+	 * @param string $expiry_date Raw expiry date string (YYYY-MM-DD).
+	 * @return true|WP_Error True when valid, WP_Error otherwise.
+	 */
+	public function validate_license_data( int $product_id, string $expiry_date ) {
+		if ( $product_id < 1 ) {
+			return new WP_Error(
+				'iworks-license-gate/missing-product',
+				__( 'Product is required.', 'iworks-license-gate' )
+			);
+		}
+		if ( '' === $expiry_date ) {
+			return new WP_Error(
+				'iworks-license-gate/missing-expiry',
+				__( 'Expiry date is required.', 'iworks-license-gate' )
+			);
+		}
+		$timestamp = strtotime( $expiry_date );
+		if ( false === $timestamp ) {
+			return new WP_Error(
+				'iworks-license-gate/invalid-expiry',
+				__( 'Expiry date is invalid.', 'iworks-license-gate' )
+			);
+		}
+		if ( strtotime( gmdate( 'Y-m-d 23:59:59', $timestamp ) ) <= time() ) {
+			return new WP_Error(
+				'iworks-license-gate/expiry-in-past',
+				__( 'Expiry date must be in the future.', 'iworks-license-gate' )
+			);
+		}
+		return true;
 	}
 
 	/**
@@ -262,6 +318,27 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			</a>
 			<hr class="wp-header-end" />
 			<?php
+			// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only feedback messages.
+			$added_key = isset( $_GET['added'] ) ? sanitize_text_field( wp_unslash( $_GET['added'] ) ) : '';
+			$error_msg = isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : '';
+			// phpcs:enable
+			if ( '' !== $added_key ) {
+				?>
+				<div class="notice notice-success is-dismissible"><p>
+					<?php
+					printf(
+						/* translators: %s: license key. */
+						esc_html__( 'License %s has been added.', 'iworks-license-gate' ),
+						'<code>' . esc_html( $added_key ) . '</code>'
+					);
+					?>
+				</p></div>
+				<?php
+			} elseif ( '' !== $error_msg ) {
+				?>
+				<div class="notice notice-error is-dismissible"><p><?php echo esc_html( $error_msg ); ?></p></div>
+				<?php
+			}
 			if ( '' !== $view ) {
 				$this->render_license_detail( $licenses, $view );
 				return;
@@ -272,6 +349,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			}
 			$this->require_list_table();
 			$table = new iworks_license_gate_licenses_list_table( $licenses );
+			$table->prepare_items();
 			$table->views();
 			?>
 			<form method="get">
@@ -327,7 +405,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				<tr>
 					<th><label for="iwl-product"><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></label></th>
 					<td>
-						<select name="product_id" id="iwl-product">
+						<select name="product_id" id="iwl-product" required>
 							<option value="0"><?php esc_html_e( '— none —', 'iworks-license-gate' ); ?></option>
 							<?php foreach ( $products as $product ) : ?>
 								<option value="<?php echo esc_attr( $product['id'] ); ?>" <?php selected( $license ? intval( $license['product_id'] ) : 0, intval( $product['id'] ) ); ?>><?php echo esc_html( $product['name'] ); ?></option>
@@ -340,12 +418,8 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 					<td><input type="email" name="owner_email" id="iwl-email" value="<?php echo esc_attr( $license['owner_email'] ?? '' ); ?>" class="regular-text" /></td>
 				</tr>
 				<tr>
-					<th><label for="iwl-activations"><?php esc_html_e( 'Max activations', 'iworks-license-gate' ); ?></label></th>
-					<td><input type="number" min="1" name="max_activations" id="iwl-activations" value="<?php echo esc_attr( $license['max_activations'] ?? 1 ); ?>" class="small-text" /></td>
-				</tr>
-				<tr>
 					<th><label for="iwl-expiry"><?php esc_html_e( 'Expiry date', 'iworks-license-gate' ); ?></label></th>
-					<td><input type="date" name="expiry_date" id="iwl-expiry" value="<?php echo esc_attr( $license ? substr( $license['expiry_date'], 0, 10 ) : '' ); ?>" /></td>
+					<td><input type="date" name="expiry_date" id="iwl-expiry" value="<?php echo esc_attr( $license ? substr( $license['expiry_date'], 0, 10 ) : '' ); ?>" required /></td>
 				</tr>
 			</table>
 			<?php submit_button( $license ? __( 'Save license', 'iworks-license-gate' ) : __( 'Create license', 'iworks-license-gate' ) ); ?>
@@ -732,29 +806,59 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				$updates['expiry_date'] = gmdate( 'Y-m-d 23:59:59', $timestamp );
 			}
 		}
-		$updates['product_id']      = isset( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
-		$updates['owner_email']     = isset( $_POST['owner_email'] ) ? sanitize_email( wp_unslash( $_POST['owner_email'] ) ) : '';
-		$updates['max_activations'] = isset( $_POST['max_activations'] ) ? max( 1, absint( wp_unslash( $_POST['max_activations'] ) ) ) : 1;
+		$updates['product_id']  = isset( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
+		$updates['owner_email'] = isset( $_POST['owner_email'] ) ? sanitize_email( wp_unslash( $_POST['owner_email'] ) ) : '';
 		// phpcs:enable
 		if ( $id > 0 ) {
 			$licenses->update_license( $id, $updates );
-		} else {
-			$email = $updates['owner_email'];
-			$user  = get_user_by( 'email', $email );
-			if ( $user ) {
-				iworks_iworks_license_gate_accounts::assign_role( intval( $user->ID ), iworks_iworks_license_gate_accounts::ROLE_CUSTOMER );
-			}
-			$licenses->create_license(
-				array(
-					'product_id'      => intval( $updates['product_id'] ),
-					'user_id'         => $user ? intval( $user->ID ) : 0,
-					'owner_email'     => $email,
-					'max_activations' => intval( $updates['max_activations'] ),
-					'expiry_date'     => $updates['expiry_date'] ?? '',
+			wp_safe_redirect( admin_url( 'admin.php?page=iworks-license-gate' ) );
+			exit;
+		}
+		$email = $updates['owner_email'];
+		$valid = $this->validate_license_data( intval( $updates['product_id'] ), $updates['expiry_date'] ?? '' );
+		if ( is_wp_error( $valid ) ) {
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'error' => rawurlencode( $valid->get_error_message() ),
+					),
+					admin_url( 'admin.php?page=iworks-license-gate' )
 				)
 			);
+			exit;
 		}
-		wp_safe_redirect( admin_url( 'admin.php?page=iworks-license-gate' ) );
+		$user = get_user_by( 'email', $email );
+		if ( $user ) {
+			iworks_iworks_license_gate_accounts::assign_role( intval( $user->ID ), iworks_iworks_license_gate_accounts::ROLE_CUSTOMER );
+		}
+		$created = $licenses->create_license(
+			array(
+				'product_id'      => intval( $updates['product_id'] ),
+				'user_id'         => $user ? intval( $user->ID ) : 0,
+				'owner_email'     => $email,
+				'max_activations' => 1,
+				'expiry_date'     => $updates['expiry_date'] ?? '',
+			)
+		);
+		if ( is_wp_error( $created ) ) {
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'error' => rawurlencode( $created->get_error_message() ),
+					),
+					admin_url( 'admin.php?page=iworks-license-gate' )
+				)
+			);
+			exit;
+		}
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'added' => rawurlencode( $created['license_key'] ),
+				),
+				admin_url( 'admin.php?page=iworks-license-gate' )
+			)
+		);
 		exit;
 	}
 }

@@ -4,7 +4,7 @@
     "tagline": "iWorks License Gate",
     "uri": "http://iworks.pl/iw_plugin/iworks-license-gate/",
     "description": "iWorks License Gate",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "repository": {
         "type": "git",
         "url": "git@github.com:iworks/iworks-license-gate.git",

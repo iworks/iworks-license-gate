@@ -43,7 +43,6 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 	 */
 	public function __construct() {
 		parent::__construct();
-		$this->version = 'PLUGIN_VERSION';
 		/**
 		 * WordPress Hooks
 		 */

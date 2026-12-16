@@ -670,3 +670,39 @@
 		}
 	}
 }
+
+/*
+ * WP Simple Pay checkout buttons render outside the block system, so
+ * they miss the theme's button styles. Give them the native look;
+ * the theme's color presets provide the values. The visual styles go
+ * on the inner span, which is what Simple Pay paints.
+ */
+.wp-block-simpay-payment-form .simpay-form-control .simpay-payment-btn {
+	width: 100%;
+	cursor: pointer;
+	background: none;
+	border: none;
+	padding: 0;
+}
+
+.wp-block-simpay-payment-form .simpay-form-control .simpay-payment-btn span {
+	display: block;
+	background-color: var(--wp--preset--color--contrast, rgba(0, 0, 0, 0.75));
+	color: var(--wp--preset--color--base, #fcfcfc);
+	border: 1px solid var(--wp--preset--color--contrast, rgba(0, 0, 0, 0.75));
+	border-radius: 10px;
+	padding: 16px 32px;
+	font-family: var(--wp--preset--font-family--manrope, inherit);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.2;
+
+	&:hover,
+	&:focus {
+		background-color: var(
+			--wp--preset--color--accent-3,
+			rgba(0, 0, 0, 0.85)
+		);
+		border-color: var(--wp--preset--color--accent-3, rgba(0, 0, 0, 0.85));
+	}
+}
