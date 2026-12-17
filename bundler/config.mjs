@@ -172,6 +172,7 @@ export function copyRules() {
     { glob: "**/CHANGELOG.md", include: false },
     { glob: "assets/sass/**", include: false },
     { glob: "assets/scripts/src/**", include: false },
+    { glob: "assets/license-gate-client/**", include: false },
     { glob: "**/bitbucket-pipelines.yml", include: false },
     { glob: "**/css/less/**", include: false },
     { glob: "**/css/sass/**", include: false },

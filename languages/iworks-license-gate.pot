@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-17T11:09:22+00:00\n"
+"POT-Creation-Date: 2026-12-17T14:59:55+00:00\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
@@ -380,7 +380,14 @@ msgstr ""
 msgid "Awaiting"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:242
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:170
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:982
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1400
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1524
+msgid "Unknown product."
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:300
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:332
 msgid "Too many requests."
 msgstr ""
@@ -477,12 +484,6 @@ msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:963
 msgid "Invalid product type."
-msgstr ""
-
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:982
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1400
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1524
-msgid "Unknown product."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1019

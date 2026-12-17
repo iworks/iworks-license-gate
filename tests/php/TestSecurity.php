@@ -191,6 +191,18 @@ class TestSecurity extends WP_UnitTestCase {
 	}
 
 	/**
+	 * GET request to the /version route.
+	 *
+	 * @param string $slug Product slug.
+	 * @return WP_REST_Request
+	 */
+	private function version_request( string $slug ): WP_REST_Request {
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/version' );
+		$request->set_param( 'slug', $slug );
+		return $request;
+	}
+
+	/**
 	 * Invoke a private portal method by name.
 	 *
 	 * @param string $name Method name.
@@ -317,6 +329,48 @@ class TestSecurity extends WP_UnitTestCase {
 		// No placeholders: content untouched.
 		$this->assertSame( 'Hello world', $method->invoke( $portal, $licenses, 'Hello world' ) );
 		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * GET /version returns the latest published version, date and
+	 * changelog; drafts are not exposed.
+	 */
+	public function test_rest_version_endpoint_returns_published_version_and_changelog() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'verapi', 'name' => 'Ver API', 'type' => 'plugin', 'changelog' => '## 1.0.0' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.0.0', 'publish_date' => '2026-12-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '2.0.0', 'publish_date' => '2026-12-15', 'status' => 'draft', 'price_type' => 'paid' ) );
+		$request  = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/version' );
+		$request->set_param( 'slug', 'verapi' );
+		$response = $this->server->dispatch( $request );
+		$data     = $response->get_data();
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( '1.0.0', $data['version'], 'Draft versions must not be served' );
+		$this->assertSame( '2026-12-01', $data['last_update'] );
+		$this->assertSame( '## 1.0.0', $data['changelog'] );
+		$this->assertSame( 'Ver API', $data['name'] );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * GET /version for an unknown slug answers a generic 404 that
+	 * leaks nothing about the database.
+	 */
+	public function test_rest_version_unknown_slug_is_generic_404() {
+		$response = $this->server->dispatch( $this->version_request( 'no-such-product' ) );
+		$data     = $response->get_data();
+		$this->assertSame( 404, $response->get_status() );
+		$this->assertSame( 'iworks-license-gate/unknown-product', $data['code'] );
+		$this->assertStringNotContainsString( 'SQL', wp_json_encode( $data ) );
+		$this->assertStringNotContainsString( 'wpdb', wp_json_encode( $data ) );
+	}
+
+	/**
+	 * GET /version without a slug is rejected with 400.
+	 */
+	public function test_rest_version_missing_slug_is_400() {
+		$response = $this->server->dispatch( new WP_REST_Request( 'GET', '/iworks-license-gate/v1/version' ) );
+		$this->assertSame( 400, $response->get_status() );
 	}
 
 	/**

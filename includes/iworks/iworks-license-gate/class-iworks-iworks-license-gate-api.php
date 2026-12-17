@@ -127,6 +127,64 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 				),
 			)
 		);
+		register_rest_route(
+			self::NAMESPACE_NAME,
+			'/version',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'route_version' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'slug' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_key',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Route: GET /version.
+	 *
+	 * Public check of the latest published version of a product,
+	 * including its changelog. Unknown slugs answer a generic 404;
+	 * draft versions are never exposed.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function route_version( WP_REST_Request $request ) {
+		$slug = (string) $request->get_param( 'slug' );
+		$rate = $this->check_rate_limit( 'version:' . $slug );
+		if ( is_wp_error( $rate ) ) {
+			return $rate;
+		}
+		$product = $this->licenses->get_product_by_slug( $slug );
+		if ( ! $product ) {
+			return new WP_Error(
+				'iworks-license-gate/unknown-product',
+				__( 'Unknown product.', 'iworks-license-gate' ),
+				array( 'status' => 404 )
+			);
+		}
+		$latest = $this->licenses->get_latest_published_version( intval( $product['id'] ) );
+		$data   = array(
+			'slug'  => (string) $product['slug'],
+			'name'  => (string) $product['name'],
+		);
+		if ( $latest ) {
+			$data['version']     = (string) $latest['version'];
+			$data['last_update'] = (string) $latest['publish_date'];
+		}
+		$changelog = trim( (string) $product['changelog'] );
+		if ( '' !== $changelog ) {
+			$data['changelog'] = $changelog;
+		}
+		return rest_ensure_response( $data );
 	}
 
 	/**
