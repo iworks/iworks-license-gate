@@ -69,6 +69,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		parent::__construct();
 		add_action( 'init', array( $this, 'register_shortcode' ) );
 		add_action( 'init', array( $this, 'handle_actions' ) );
+		add_filter( 'the_content', array( $this, 'append_changelog_to_content' ), 20 );
 		add_filter( 'login_form_bottom', array( $this, 'login_form_marker' ), 10, 2 );
 		add_action( 'iworks-license-gate/cron/daily/run', array( $this, 'recheck_unverified_sites' ) );
 		add_action( 'wp_ajax_iwlg_fetch_vat', array( $this, 'ajax_fetch_vat' ) );
@@ -264,7 +265,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		$table = $licenses->get_db()->get_table( 'licenses' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return (array) $wpdb->get_results(
-			$wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d OR ( user_id = 0 AND owner_email = %s ) ORDER BY created_at DESC", $user->ID, $user->user_email ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d OR owner_email = %s ORDER BY created_at DESC", $user->ID, $user->user_email ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
 	}
@@ -291,6 +292,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		$action = sanitize_key( wp_unslash( $_POST['iworks_license_gate_action'] ) );
 		$valid  = array(
 			'deactivate_site',
+			'delete_site',
 			'resend_key',
 			'add_website',
 			'edit_website',
@@ -308,6 +310,9 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		switch ( $action ) {
 			case 'deactivate_site':
 				$this->action_deactivate_site();
+				break;
+			case 'delete_site':
+				$this->action_delete_site();
 				break;
 			case 'resend_key':
 				$this->action_resend_key();
@@ -396,7 +401,45 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			);
 		}
 		$this->simple_history_logger_helper( 'Site deactivated from portal', array( 'site_url' => $site['site_url'] ), 'notice' );
-		$this->redirect_to_section();
+		$this->redirect_to_section( array( 'iwlg-msg' => 'site_deactivated' ) );
+	}
+
+	/**
+	 * Permanently delete a website from the portal.
+	 *
+	 * Only allowed when no license (product) is attached to the site;
+	 * the caller is expected to hide the button otherwise, and this is
+	 * re-checked server-side.
+	 *
+	 * @since 1.3.1
+	 * @return void
+	 */
+	private function action_delete_site() {
+		global $wpdb;
+		$licenses = $this->get_licenses();
+		$site_id  = isset( $_POST['site_id'] ) ? absint( wp_unslash( $_POST['site_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$site     = $site_id ? $this->get_site_row( $site_id ) : null;
+		if ( ! $site || ! $licenses || intval( $site['user_id'] ) !== get_current_user_id() ) {
+			$this->redirect_to_section();
+		}
+		$db      = $licenses->get_db();
+		$c_table = $db->get_table( 'license_sites' );
+		$s_table = $db->get_table( 'sites' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$license_id = intval(
+			$wpdb->get_var(
+				$wpdb->prepare( "SELECT license_id FROM {$c_table} WHERE site_id = %d", $site_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			)
+		);
+		if ( $license_id ) {
+			$this->redirect_to_section( array( 'iwlg-msg' => 'site_delete_attached' ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( $c_table, array( 'site_id' => $site_id ), array( '%d' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( $s_table, array( 'id' => $site_id ), array( '%d' ) );
+		$this->simple_history_logger_helper( 'Site deleted from portal', array( 'site_url' => $site['site_url'] ), 'notice' );
+		$this->redirect_to_section( array( 'iwlg-msg' => 'site_deleted' ) );
 	}
 
 	/**
@@ -408,14 +451,30 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	private function action_resend_key() {
 		$licenses = $this->get_licenses();
 		$license  = $this->get_license_for_user( $licenses, get_current_user_id(), isset( $_POST['license_id'] ) ? absint( wp_unslash( $_POST['license_id'] ) ) : 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$sent     = false;
 		if ( $license ) {
-			wp_mail(
-				$license['owner_email'],
-				sprintf( /* translators: %s: blog name */ __( 'Your license key - %s', 'iworks-license-gate' ), get_bloginfo( 'name' ) ),
-				sprintf( /* translators: %s: license key */ __( 'Your license key: %s', 'iworks-license-gate' ), $license['license_key'] )
-			);
+			$subject = (string) $this->get_option_value( 'resend_subject' );
+			$body    = (string) $this->get_option_value( 'resend_body' );
+			$portal  = $this->get_portal_permalink();
+			if ( '' !== $subject && '' !== $body ) {
+				$placeholders = array(
+					'{key}'        => (string) $license['license_key'],
+					'{email}'      => (string) $license['owner_email'],
+					'{expiry}'     => (string) $license['expiry_date'],
+					'{site_name}'  => get_bloginfo( 'name' ),
+					'{portal_url}' => $portal ? $portal : home_url( '/' ),
+				);
+				$subject = strtr( $subject, $placeholders );
+				$body    = strtr( $body, $placeholders );
+				$sent    = wp_mail(
+					$license['owner_email'],
+					$subject,
+					$this->build_email_html( $body, $placeholders, array( '{portal_url}' ) ),
+					$this->get_email_headers()
+				);
+			}
 		}
-		$this->redirect_to_section();
+		$this->redirect_to_section( array( 'iwlg-msg' => $sent ? 'resend_ok' : 'resend_err' ) );
 	}
 
 	/**
@@ -518,7 +577,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$license = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT l.* FROM {$l_table} l WHERE l.status = 'active' AND ( l.user_id = %d OR ( l.user_id = 0 AND l.owner_email = %s ) ) AND NOT EXISTS ( SELECT 1 FROM {$c_table} c WHERE c.license_id = l.id ) ORDER BY l.created_at ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT l.* FROM {$l_table} l WHERE l.status = 'active' AND ( l.user_id = %d OR l.owner_email = %s ) AND NOT EXISTS ( SELECT 1 FROM {$c_table} c WHERE c.license_id = l.id ) ORDER BY l.created_at ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$user->ID,
 				$user->user_email
 			),
@@ -1189,6 +1248,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 */
 	public function render_portal(): string {
 		ob_start();
+		wp_enqueue_script( 'wp-util' );
 		echo '<div class="iworks-license-gate-portal" id="iwlg-portal">';
 		if ( ! is_user_logged_in() ) {
 			echo $this->render_logged_out(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
@@ -1218,11 +1278,402 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		echo '<p class="iworks-license-gate-account-logout"><a href="' . esc_url( wp_logout_url( $this->get_portal_permalink() ) ) . '">' . esc_html__( 'Log out', 'iworks-license-gate' ) . '</a></p>';
 		echo '</div>';
 		echo '<div class="iworks-license-gate-account-content">';
+		echo $this->render_flash_notice(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
 		echo $this->render_section( $section ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
 		echo '</div>';
 		echo '</div>';
 		echo '</div>';
+		echo $this->render_busy_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
+		echo $this->render_confirm_modal_template(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Confirmation modal template for destructive actions.
+	 *
+	 * Rendered with wp.template (wp-util) when the user clicks a
+	 * delete button; the template receives the message and the
+	 * button labels.
+	 *
+	 * @since 1.3.1
+	 * @return string
+	 */
+	private function render_confirm_modal_template(): string {
+		?>
+		<script type="text/template" id="tmpl-iwlg-confirm">
+			<div class="iwlg-confirm-overlay" role="presentation"></div>
+			<div class="iwlg-confirm" role="alertdialog" aria-modal="true" aria-labelledby="iwlg-confirm-title">
+				<h3 id="iwlg-confirm-title">{{ data.title }}</h3>
+				<p>{{ data.message }}</p>
+				<div class="iwlg-confirm-buttons">
+					<button type="button" class="iwlg-confirm-cancel">{{ data.cancel }}</button>
+					<button type="button" class="iwlg-confirm-ok">{{ data.ok }}</button>
+				</div>
+			</div>
+		</script>
+		<?php
+		return '';
+	}
+
+	/**
+	 * Append the cached changelog on the page selected as changelog page.
+	 *
+	 * Matches the post ID exactly against the products table
+	 * (changelog_page_id) and appends the cached changelog text to the
+	 * page content.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param string $content Post content.
+	 * @return string
+	 */
+	public function append_changelog_to_content( string $content ): string {
+		$post_id = get_the_ID();
+		if ( ! $post_id || ! is_main_query() || ! in_the_loop() ) {
+			return $content;
+		}
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return $content;
+		}
+		/**
+		 * Slug placeholders ("%omnibus:LAST_VERSION%") work on any
+		 * single page; check the content before touching the database.
+		 */
+		$content = $this->replace_slug_placeholders( $licenses, $content );
+		/**
+		 * Changelog page: placeholders plus the cached changelog.
+		 */
+		$product = $licenses->get_product_by_changelog_page( $post_id );
+		if ( $product && '' !== trim( (string) $product['changelog'] ) ) {
+			$content = $this->replace_version_placeholders( $licenses, $content, $product );
+			return $content
+				. '<div class="iworks-license-gate-changelog">'
+				. $this->get_changelog_html( $product )
+				. '</div>';
+		}
+		/**
+		 * Product description page (post_id match): placeholders only.
+		 */
+		$product = $licenses->get_product_by_description_post( $post_id );
+		if ( $product ) {
+			return $this->replace_version_placeholders( $licenses, $content, $product );
+		}
+		return $content;
+	}
+
+	/**
+	 * Replace version placeholders in page content.
+	 *
+	 * "%LAST_VERSION%" becomes the newest published version and
+	 * "%LAST_UPDATE%" its publish date. Unknown placeholders are left
+	 * as-is when the product has no published versions.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param object $licenses Licenses service.
+	 * @param string $content Page content.
+	 * @param array  $product Product row.
+	 * @return string
+	 */
+	private function replace_version_placeholders( $licenses, string $content, array $product ): string {
+		$latest = $licenses->get_latest_published_version( intval( $product['id'] ) );
+		if ( ! $latest ) {
+			return $content;
+		}
+		return str_replace(
+			array( '%LAST_VERSION%', '%LAST_UPDATE%' ),
+			array( $latest['version'], (string) $latest['publish_date'] ),
+			$content
+		);
+	}
+
+	/**
+	 * Replace slug-based version placeholders anywhere in the content.
+	 *
+	 * "%omnibus:LAST_VERSION%" becomes the newest published version of
+	 * the product "omnibus" and "%omnibus:LAST_UPDATE%" its publish
+	 * date. The slug is case-insensitive; unknown slugs, missing
+	 * products and products without published versions are left as-is.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param object $licenses Licenses service.
+	 * @param string $content Page content.
+	 * @return string
+	 */
+	private function replace_slug_placeholders( $licenses, string $content ): string {
+		if ( false === strpos( $content, '%' ) ) {
+			return $content;
+		}
+		if ( ! preg_match_all( '/%([a-zA-Z0-9_-]+):(LAST_VERSION|LAST_UPDATE)%/', $content, $matches, PREG_SET_ORDER ) ) {
+			return $content;
+		}
+		$done = array();
+		foreach ( $matches as $match ) {
+			$slug = strtolower( sanitize_key( $match[1] ) );
+			if ( isset( $done[ $slug ] ) ) {
+				continue;
+			}
+			$product = $licenses->get_product_by_slug( $slug );
+			$latest  = $product ? $licenses->get_latest_published_version( intval( $product['id'] ) ) : null;
+			$done[ $slug ] = true;
+			if ( ! $latest ) {
+				continue;
+			}
+			$content = str_ireplace(
+				array(
+					'%' . $match[1] . ':LAST_VERSION%',
+					'%' . $match[1] . ':LAST_UPDATE%',
+				),
+				array( (string) $latest['version'], (string) $latest['publish_date'] ),
+				$content
+			);
+			$done[ $slug ] = true;
+		}
+		return $content;
+	}
+
+	/**
+	 * Get the cached block markup for a product changelog.
+	 *
+	 * The rendered HTML is cached for 7 days; the cache is deleted
+	 * whenever the product is saved.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param array $product Product row.
+	 * @return string
+	 */
+	private function get_changelog_html( array $product ): string {
+		$key    = 'iwlg_changelog_html_' . intval( $product['id'] );
+		$cached = get_transient( $key );
+		if ( false !== $cached && is_string( $cached ) ) {
+			return $cached;
+		}
+		$html = $this->render_changelog_blocks( (string) $product['changelog'] );
+		/**
+		 * Defense-in-depth: strip everything except the tags we generate.
+		 */
+		$allowed = array(
+			'h2'     => array(),
+			'h3'     => array(),
+			'h4'     => array(),
+			'h5'     => array(),
+			'h6'     => array(),
+			'p'      => array(),
+			'ul'     => array(),
+			'li'     => array(),
+			'a'      => array(
+				'href'   => true,
+				'target' => true,
+				'rel'    => true,
+			),
+		);
+		$html    = wp_kses( $html, $allowed );
+		set_transient( $key, $html, 7 * DAY_IN_SECONDS );
+		return $html;
+	}
+
+	/**
+	 * Convert cached changelog markdown into Gutenberg block markup.
+	 *
+	 * Supports headings (#, ##, ###), bullet lists (-, *) and plain
+	 * paragraphs — enough for typical CHANGELOG files.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param string $markdown Cached changelog text.
+	 * @return string Gutenberg block markup.
+	 */
+	private function render_changelog_blocks( string $markdown ): string {
+		$blocks = array();
+		$list   = array();
+		$flush  = function () use ( &$list, &$blocks ) {
+			if ( empty( $list ) ) {
+				return;
+			}
+			$items   = implode( '', array_map( fn( $item ) => '<li>' . $this->render_changelog_inline( $item ) . '</li>', $list ) );
+			$blocks[] = "<!-- wp:list -->\n<ul>{$items}</ul>\n<!-- /wp:list -->";
+			$list     = array();
+		};
+		// Drop a leading "# Title" line — the page already has its title.
+		$markdown = preg_replace( '/^\s*#\s+[^\n]*\n?/', '', $markdown, 1 );
+		foreach ( preg_split( '/\r\n|\r|\n/', $markdown ) as $line ) {
+			$line = rtrim( $line );
+			if ( preg_match( '/^(#{1,6})\s+(.*)$/', $line, $m ) ) {
+				$flush();
+				$level   = min( 6, strlen( $m[1] ) + 1 );
+				$blocks[] = sprintf(
+					"<!-- wp:heading {\"level\":%1\$d} -->\n<h%1\$d>%2\$s</h%1\$d>\n<!-- /wp:heading -->",
+					$level,
+					$this->render_changelog_inline( trim( $m[2] ) )
+				);
+				continue;
+			}
+			if ( preg_match( '/^[-*+]\s+(.*)$/', $line, $m ) ) {
+				$list[] = trim( $m[1] );
+				continue;
+			}
+			if ( '' === trim( $line ) ) {
+				$flush();
+				continue;
+			}
+			$flush();
+			$blocks[] = "<!-- wp:paragraph -->\n<p>" . $this->render_changelog_inline( trim( $line ) ) . "</p>\n<!-- /wp:paragraph -->";
+		}
+		$flush();
+		return implode( "\n", $blocks );
+	}
+
+	/**
+	 * Escape changelog text, converting markdown links to anchors.
+	 *
+	 * "[label](url)" becomes a link opening in a new tab with
+	 * rel="nofollow noopener"; everything else is escaped.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param string $text Raw changelog line fragment.
+	 * @return string Safe HTML.
+	 */
+	private function render_changelog_inline( string $text ): string {
+		$parts = preg_split( '/(\[[^\]]+\]\([^)\s]+\))/', $text, -1, PREG_SPLIT_DELIM_CAPTURE );
+		$html  = '';
+		foreach ( (array) $parts as $part ) {
+			if ( preg_match( '/^\[([^\]]+)\]\(([^)\s]+)\)$/', (string) $part, $m ) ) {
+				$html .= '<a href="' . esc_url( $m[2] ) . '" target="_blank" rel="nofollow noopener">' . esc_html( $m[1] ) . '</a>';
+				continue;
+			}
+			$html .= esc_html( (string) $part );
+		}
+		return $html;
+	}
+
+	/**
+	 * Busy-state script for portal forms.
+	 *
+	 * On submit the clicked button is disabled and shows a spinner, so
+	 * the user sees the action is in progress (add website fetches the
+	 * remote page title and can take a few seconds).
+	 *
+	 * @since 1.3.1
+	 * @return string
+	 */
+	private function render_busy_script(): string {
+		$working = esc_js( __( 'Working…', 'iworks-license-gate' ) );
+		$copied  = esc_js( __( 'Copied!', 'iworks-license-gate' ) );
+		return <<<HTML
+<script>
+(function() {
+	var forms = document.querySelectorAll('#iwlg-portal form');
+	for (var i = 0; i < forms.length; i++) {
+		forms[i].addEventListener('submit', function() {
+			var button = this.querySelector('.wp-block-button__link[type="submit"], button[type="submit"]');
+			if (!button || button.dataset.busy) {
+				return;
+			}
+			button.dataset.busy = '1';
+			button.classList.add('is-busy');
+			button.setAttribute('aria-busy', 'true');
+			if (!button.dataset.label) {
+				button.dataset.label = button.textContent;
+			}
+			button.textContent = '{$working}';
+			button.disabled = true;
+		});
+	}
+	document.querySelectorAll('#iwlg-portal form button[data-confirm]').forEach(function(button) {
+		button.addEventListener('click', function(event) {
+			event.preventDefault();
+			if (typeof wp === 'undefined' || !wp.template) {
+				if (window.confirm(button.dataset.confirm)) {
+					button.form.submit();
+				}
+				return;
+			}
+			var modal = document.createElement('div');
+			modal.className = 'iwlg-confirm-wrap';
+			modal.innerHTML = wp.template('iwlg-confirm')({
+				title: button.dataset.title || '',
+				message: (button.dataset.site ? '\u201E' + button.dataset.site + '\u201D — ' : '') + button.dataset.confirm,
+				cancel: button.dataset.cancel || 'Cancel',
+				ok: button.dataset.ok || 'OK'
+			});
+			document.body.appendChild(modal);
+			var close = function() { modal.remove(); };
+			modal.querySelector('.iwlg-confirm-cancel').addEventListener('click', close);
+			modal.querySelector('.iwlg-confirm-overlay').addEventListener('click', close);
+			modal.querySelector('.iwlg-confirm-ok').addEventListener('click', function() {
+				close();
+				button.form.submit();
+			});
+			document.addEventListener('keydown', function onKey(e) {
+				if ('Escape' === e.key) {
+					close();
+					document.removeEventListener('keydown', onKey);
+				}
+			});
+		});
+	});
+	document.querySelectorAll('#iwlg-portal .iworks-license-gate-copy').forEach(function(button) {
+		button.addEventListener('click', function() {
+			var text = button.dataset.copy || '';
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text);
+			} else {
+				var area = document.createElement('textarea');
+				area.value = text;
+				area.style.position = 'fixed';
+				area.style.opacity = '0';
+				document.body.appendChild(area);
+				area.select();
+				document.execCommand('copy');
+				document.body.removeChild(area);
+			}
+			button.classList.add('is-copied');
+			button.title = '{$copied}';
+			setTimeout(function() {
+				button.classList.remove('is-copied');
+			}, 1500);
+		});
+	});
+})();
+</script>
+HTML;
+	}
+
+	/**
+	 * Render a flash notice after a portal action.
+	 *
+	 * Actions redirect back with an `iwlg-msg` query arg; this turns the
+	 * code into a short confirmation (or error) so the user can see the
+	 * result of what they did.
+	 *
+	 * @since 1.3.1
+	 * @return string HTML output, empty when there is no message.
+	 */
+	private function render_flash_notice(): string {
+		$code = isset( $_GET['iwlg-msg'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-msg'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only message.
+		if ( '' === $code ) {
+			return '';
+		}
+		$messages = array(
+			'resend_ok'        => __( 'The license key has been sent to your email address. If you do not see it, check the spam folder.', 'iworks-license-gate' ),
+			'resend_err'       => __( 'The email could not be sent. Please try again later or contact support.', 'iworks-license-gate' ),
+			'site_deactivated'     => __( 'The website has been disconnected from the license.', 'iworks-license-gate' ),
+			'site_deleted'         => __( 'The website has been deleted.', 'iworks-license-gate' ),
+			'site_delete_attached' => __( 'This website is connected to a product. Disconnect it first if you want to delete it.', 'iworks-license-gate' ),
+		);
+		if ( ! isset( $messages[ $code ] ) ) {
+			return '';
+		}
+		$class = in_array( $code, array( 'resend_err', 'site_delete_attached' ), true ) ? 'iworks-license-gate-error' : 'iworks-license-gate-notice';
+		return sprintf(
+			'<p class="%1$s">%2$s</p>',
+			esc_attr( $class ),
+			esc_html( $messages[ $code ] )
+		);
 	}
 
 	/**
@@ -1487,7 +1938,12 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		<div class="iworks-license-gate-license">
 			<h3><?php echo esc_html( $product ? $product['name'] : __( 'License', 'iworks-license-gate' ) ); ?></h3>
 			<p>
-				<code><?php echo esc_html( $license['license_key'] ); ?></code><br />
+				<span class="iworks-license-gate-key">
+					<code><?php echo esc_html( $license['license_key'] ); ?></code>
+					<button type="button" class="iworks-license-gate-copy" data-copy="<?php echo esc_attr( $license['license_key'] ); ?>" aria-label="<?php esc_attr_e( 'Copy license key to clipboard', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Copy to clipboard', 'iworks-license-gate' ); ?>">
+						<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V11a1.5 1.5 0 0 0 1.5 1.5h2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+					</button>
+				</span><br />
 				<span class="iworks-license-gate-status iworks-license-gate-status-<?php echo esc_attr( $license['status'] ); ?>">
 					<?php echo esc_html( $license['status'] ); ?>
 				</span>
@@ -1521,7 +1977,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 								<td><a href="<?php echo esc_url( (string) $item['site_url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $item['site_url'] ); ?></a></td>
 								<td><?php echo esc_html( $item['status'] ); ?></td>
 								<td><?php echo esc_html( (string) $item['last_check'] ); ?></td>
-								<td>
+								<td class="iworks-license-gate-actions">
 									<?php if ( in_array( $item['status'], array( 'active', 'unverified' ), true ) ) : ?>
 										<form method="post">
 											<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
@@ -1614,6 +2070,23 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			return (string) ob_get_clean();
 		}
 		?>
+		<?php
+		// Group by website so each site appears once, with all its attached products.
+		$grouped = array();
+		foreach ( $sites as $site ) {
+			$id = intval( $site['id'] );
+			if ( ! isset( $grouped[ $id ] ) ) {
+				$site['products'] = array();
+				$grouped[ $id ]   = $site;
+			}
+			if ( ! empty( $site['license_id'] ) ) {
+				$product = $licenses->get_product( intval( $site['product_id'] ) );
+				if ( $product ) {
+					$grouped[ $id ]['products'][ intval( $site['license_id'] ) ] = $product['name'];
+				}
+			}
+		}
+		?>
 		<table class="iworks-license-gate-sites">
 			<thead>
 				<tr>
@@ -1625,29 +2098,32 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				</tr>
 			</thead>
 			<tbody>
-				<?php foreach ( $sites as $site ) : ?>
-					<?php $product = $licenses->get_product( intval( $site['product_id'] ) ); ?>
+				<?php foreach ( $grouped as $site ) : ?>
 					<tr>
 						<td><?php echo esc_html( '' !== (string) $site['title'] ? $site['title'] : '—' ); ?></td>
 						<td><a href="<?php echo esc_url( (string) $site['site_url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $site['site_url'] ); ?></a></td>
-						<td><?php echo esc_html( $product ? $product['name'] : '—' ); ?></td>
+						<td><?php echo esc_html( ! empty( $site['products'] ) ? implode( ', ', $site['products'] ) : '—' ); ?></td>
 						<td>
 							<span class="iworks-license-gate-status iworks-license-gate-status-<?php echo esc_attr( $site['status'] ); ?>">
 								<?php echo esc_html( 'unverified' === $site['status'] ? __( 'unverified', 'iworks-license-gate' ) : $site['status'] ); ?>
 							</span>
 						</td>
-						<td>
-							<?php if ( ! empty( $site['license_id'] ) ) : ?>
-								<form method="post" class="iworks-license-gate-site-deactivate">
+						<td class="iworks-license-gate-actions">
+							<?php if ( empty( $site['products'] ) ) : ?>
+								<form method="post" class="iworks-license-gate-site-delete">
 									<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
-									<input type="hidden" name="iworks_license_gate_action" value="deactivate_site" />
+									<input type="hidden" name="iworks_license_gate_action" value="delete_site" />
 									<input type="hidden" name="site_id" value="<?php echo esc_attr( $site['id'] ); ?>" />
 									<input type="hidden" name="iwlg_section" value="websites" />
-								<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Deactivate', 'iworks-license-gate' ); ?></button></div>
+									<button type="submit" class="iworks-license-gate-icon" data-title="<?php esc_attr_e( 'Delete website', 'iworks-license-gate' ); ?>" data-confirm="<?php esc_attr_e( 'Delete this website permanently?', 'iworks-license-gate' ); ?>" data-cancel="<?php esc_attr_e( 'Cancel', 'iworks-license-gate' ); ?>" data-ok="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>" data-site="<?php echo esc_attr( '' !== (string) $site['title'] ? $site['title'] : $site['site_url'] ); ?>" aria-label="<?php esc_attr_e( 'Delete website', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>">
+										<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2.5 4.5h11M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5M4 4.5l.8 9a1.5 1.5 0 0 0 1.5 1.4h3.4a1.5 1.5 0 0 0 1.5-1.4l.8-9M6.7 7.5v4.5M9.3 7.5v4.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+									</button>
 								</form>
 							<?php endif; ?>
-							<details class="wp-block-button is-style-outline is-style-outline--2 iworks-license-gate-edit-website">
-								<summary class="wp-block-button__link wp-element-button iworks-license-gate-button"><?php esc_html_e( 'Edit', 'iworks-license-gate' ); ?></summary>
+							<details class="iworks-license-gate-edit-website">
+								<summary class="iworks-license-gate-icon iworks-license-gate-button" role="button" aria-label="<?php esc_attr_e( 'Edit website', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Edit', 'iworks-license-gate' ); ?>">
+									<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M11.3 2.2a1.5 1.5 0 0 1 2.1 2.1L5.6 12.1l-3 .9.9-3 7.8-7.8ZM9.9 3.6l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+								</summary>
 								<form method="post" class="iworks-license-gate-form">
 									<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
 									<input type="hidden" name="iworks_license_gate_action" value="edit_website" />
@@ -2049,6 +2525,11 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		}
 		?>
 		<h2><?php esc_html_e( 'Profile', 'iworks-license-gate' ); ?></h2>
+		<p class="iworks-license-gate-profile-email">
+			<span class="iworks-license-gate-profile-email-label"><?php esc_html_e( 'Email', 'iworks-license-gate' ); ?></span>
+			<span class="iworks-license-gate-profile-email-value"><?php echo esc_html( $user->user_email ); ?></span>
+			<span class="iworks-license-gate-profile-email-note"><?php esc_html_e( 'Your email is your login and license contact — to change it, contact support.', 'iworks-license-gate' ); ?></span>
+		</p>
 		<form method="post" class="iworks-license-gate-form">
 			<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
 			<input type="hidden" name="iworks_license_gate_action" value="save_settings" />

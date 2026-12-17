@@ -335,6 +335,17 @@ function iworks_iworks_license_gate_options() {
 					'since' => '1.1.0',
 				),
 				array(
+					'name'              => 'email_footer',
+					'type'              => 'textarea',
+					'th'                => __( 'Email footer', 'iworks-license-gate' ),
+					'description'       => __( 'Appended to every email sent by the plugin. Placeholders: {site_name}, {portal_url}, {email}', 'iworks-license-gate' ),
+					'classes'           => array( 'code', 'large-text' ),
+					'sanitize_callback' => 'wp_kses_post',
+					'default'           => __( 'This email was sent to {email} by {site_name}.<br />Manage your licenses in the <a href="{portal_url}">customer portal</a>.', 'iworks-license-gate' ),
+					'rows'              => 4,
+					'since'             => '1.3.1',
+				),
+				array(
 					'name'              => 'key_delivery_subject',
 					'type'              => 'text',
 					'th'                => __( 'Key delivery subject', 'iworks-license-gate' ),
@@ -353,6 +364,34 @@ function iworks_iworks_license_gate_options() {
 					'default'           => __( "Hello!\n\nThank you for your purchase. Your license key:\n\n{key}\n\nManage your license here: {portal_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 8,
 					'since'             => '1.1.0',
+				),
+				/**
+				 * Key resend email.
+				 */
+				array(
+					'type'  => 'subheading',
+					'label' => __( 'License key resend email', 'iworks-license-gate' ),
+					'since' => '1.3.1',
+				),
+				array(
+					'name'              => 'resend_subject',
+					'type'              => 'text',
+					'th'                => __( 'Key resend subject', 'iworks-license-gate' ),
+					'classes'           => array( 'large-text' ),
+					'sanitize_callback' => 'sanitize_text_field',
+					'default'           => __( 'Your license key (reminder)', 'iworks-license-gate' ),
+					'since'             => '1.3.1',
+				),
+				array(
+					'name'              => 'resend_body',
+					'type'              => 'textarea',
+					'th'                => __( 'Key resend body', 'iworks-license-gate' ),
+					'description'       => __( 'Placeholders: {key}, {email}, {expiry}, {site_name}, {portal_url}', 'iworks-license-gate' ),
+					'classes'           => array( 'code', 'large-text' ),
+					'sanitize_callback' => 'wp_kses_post',
+					'default'           => __( "Hello!\n\nAs requested, here is your license key again:\n\n{key}\n\nManage your license here: {portal_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
+					'rows'              => 8,
+					'since'             => '1.3.1',
 				),
 			)
 		),

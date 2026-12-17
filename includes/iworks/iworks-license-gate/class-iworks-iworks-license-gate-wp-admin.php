@@ -52,47 +52,48 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ), 0 );
 		add_action( 'wp_loaded', array( $this, 'action_wp_loaded' ) );
 		add_action( 'admin_post_iworks_license_gate_save_product', array( $this, 'save_product' ) );
+		add_action( 'admin_post_iworks_license_gate_save_product_version', array( $this, 'save_product_version' ) );
+		add_action( 'admin_post_iworks_license_gate_delete_product_version', array( $this, 'delete_product_version' ) );
+		add_action( 'admin_post_iworks_license_gate_import_versions', array( $this, 'import_versions_from_changelog' ) );
+		add_action( 'wp_ajax_iwlg_fetch_changelog', array( $this, 'ajax_fetch_changelog' ) );
 		add_action( 'admin_post_iworks_license_gate_save_license', array( $this, 'save_license' ) );
 		add_filter( 'manage_users_columns', array( $this, 'users_columns' ) );
 		add_filter( 'manage_users_custom_column', array( $this, 'users_custom_column' ), 10, 3 );
-		add_filter( 'manage_pages_columns', array( $this, 'pages_columns' ) );
-		add_action( 'manage_pages_custom_column', array( $this, 'pages_custom_column' ), 10, 2 );
+		add_filter( 'display_post_states', array( $this, 'display_post_states' ), 10, 2 );
 	}
 
 	/**
-	 * Add a "License Gate" column to the pages list.
+	 * Mark pages used by the plugin in the pages list.
 	 *
-	 * @since 1.2.0
+	 * Uses the core post-states mechanism (the same one that renders
+	 * "Core" or "Posts page" next to a page title) instead of an extra
+	 * column. Labels: portal page, changelog page and product page.
 	 *
-	 * @param string[] $columns Columns.
+	 * @since 1.3.1
+	 *
+	 * @param string[] $states Post states.
+	 * @param WP_Post  $post   Post object.
 	 * @return string[]
 	 */
-	public function pages_columns( array $columns ): array {
-		$columns['iworks-license-gate-page'] = __( 'License Gate', 'iworks-license-gate' );
-		return $columns;
-	}
-
-	/**
-	 * Render the "License Gate" column: role of the page in the plugin.
-	 *
-	 * Echoes the label for the portal page (action hook, not a filter).
-	 *
-	 * @since 1.2.0
-	 *
-	 * @param string $column_name Column name.
-	 * @param int    $post_id     Post ID.
-	 * @return void
-	 */
-	public function pages_custom_column( string $column_name, int $post_id ) {
-		if ( 'iworks-license-gate-page' !== $column_name ) {
-			return;
+	public function display_post_states( array $states, $post ): array {
+		if ( ! in_array( $post->post_type, array( 'page', 'post' ), true ) ) {
+			return $states;
 		}
+		$post_id = intval( $post->ID );
 		if ( intval( $this->get_option_value( 'portal_page_id' ) ) === $post_id ) {
-			printf(
-				'<span class="iworks-license-gate-page-role">%s</span>',
-				esc_html__( 'My Account (portal)', 'iworks-license-gate' )
-			);
+			$states['iworks-license-gate-portal'] = __( 'My Account (portal)', 'iworks-license-gate' );
 		}
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return $states;
+		}
+		if ( $licenses->get_product_by_changelog_page( $post_id ) ) {
+			$states['iworks-license-gate-changelog'] = __( 'Changelog', 'iworks-license-gate' );
+		}
+		if ( $licenses->get_product_by_description_post( $post_id ) ) {
+			$states['iworks-license-gate-product'] = __( 'Product page', 'iworks-license-gate' );
+		}
+		return $states;
 	}
 
 	/**
@@ -130,7 +131,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		$table = $this->get_licenses()->get_db()->get_table( 'licenses' );
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal, placeholders used.
 		$sql   = $wpdb->prepare(
-			"SELECT COUNT(*) FROM {$table} WHERE status = 'active' AND ( user_id = %d OR ( user_id = 0 AND owner_email = %s ) )",
+			"SELECT COUNT(*) FROM {$table} WHERE status = 'active' AND ( user_id = %d OR owner_email = %s )",
 			$user_id,
 			$user->user_email
 		);
@@ -517,7 +518,6 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<th><?php esc_html_e( 'Name', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Slug', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Type', 'iworks-license-gate' ); ?></th>
-						<th><?php esc_html_e( 'Version', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Description', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Payment Form', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th>
@@ -530,7 +530,6 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 							<td><?php echo esc_html( $product['name'] ); ?></td>
 							<td><code><?php echo esc_html( $product['slug'] ); ?></code></td>
 							<td><?php echo esc_html( $product['type'] ?? 'plugin' ); ?></td>
-							<td><?php echo esc_html( $product['version'] ); ?></td>
 							<td>
 								<?php
 								if ( ! empty( $product['post_id'] ) && get_post( intval( $product['post_id'] ) ) ) {
@@ -619,10 +618,6 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						</td>
 					</tr>
 					<tr>
-						<th><label for="iwp-version"><?php esc_html_e( 'Version', 'iworks-license-gate' ); ?></label></th>
-						<td><input type="text" name="version" id="iwp-version" value="<?php echo esc_attr( $product['version'] ?? '' ); ?>" class="regular-text" /></td>
-					</tr>
-					<tr>
 						<th><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th>
 						<td>
 							<?php
@@ -631,7 +626,6 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 								$hint_product = is_array( $product ) ? $product : array(
 									'type'    => sanitize_key( wp_unslash( $_POST['type'] ?? 'plugin' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only form hint.
 									'slug'    => sanitize_key( wp_unslash( $_POST['slug'] ?? '' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing
-									'version' => sanitize_text_field( wp_unslash( $_POST['version'] ?? '' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing
 								);
 								$path         = $licenses->get_product_file_path( $hint_product );
 								if ( ! is_wp_error( $path ) ) {
@@ -720,10 +714,33 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 					</tr>
 					<?php endif; ?>
 					<tr>
+						<th><label for="iwp-changelog-page"><?php esc_html_e( 'Changelog page', 'iworks-license-gate' ); ?></label></th>
+						<td>
+							<?php
+							wp_dropdown_pages(
+								array(
+									'id'                => 'iwp-changelog-page',
+									'name'              => 'changelog_page',
+									'show_option_none'  => __( '— select a page —', 'iworks-license-gate' ),
+									'option_none_value' => '0',
+									'selected'          => intval( $product['changelog_page_id'] ?? 0 ),
+									'post_status'       => array( 'publish', 'private' ),
+								)
+							);
+							?>
+							<p class="description"><?php esc_html_e( 'Pick a WordPress page where the cached changelog is displayed. The page does not change the Changelog URL — that stays a separate file.', 'iworks-license-gate' ); ?></p>
+						</td>
+					</tr>
+					<tr id="changelog-row">
 						<th><label for="iwp-changelog-url"><?php esc_html_e( 'Changelog URL', 'iworks-license-gate' ); ?></label></th>
 						<td>
-							<input type="url" name="changelog_url" id="iwp-changelog-url" value="<?php echo esc_attr( $product['changelog_url'] ?? '' ); ?>" class="large-text code" placeholder="https://github.com/user/repo/blob/master/CHANGELOG.md" />
-							<p class="description"><?php esc_html_e( 'Remote CHANGELOG file (markdown). Fetched when saving and refreshed once a day. GitHub blob URLs are converted to raw automatically. Leave empty to maintain the changelog manually below.', 'iworks-license-gate' ); ?></p>
+							<input type="url" name="changelog_url" id="iwp-changelog-url" value="<?php echo esc_attr( $product['changelog_url'] ?? '' ); ?>" class="large-text code" placeholder="https://raw.githubusercontent.com/user/repo/master/CHANGELOG.md" />
+							<p>
+								<button type="button" id="iwp-fetch-changelog" class="button" data-nonce="<?php echo esc_attr( wp_create_nonce( 'iwlg-fetch-changelog' ) ); ?>"><?php esc_html_e( 'Fetch', 'iworks-license-gate' ); ?></button>
+								<span class="description" style="display:inline-block;"><?php esc_html_e( 'Fetch the file now and put its content in the textarea below.', 'iworks-license-gate' ); ?></span>
+								<span id="iwp-fetch-changelog-msg" class="description" style="display:none;"></span>
+							</p>
+							<p class="description"><?php esc_html_e( 'URL of a separate changelog file (raw markdown). Fetched when saving and refreshed once a day. GitHub blob URLs are converted to raw automatically. Leave empty to maintain the changelog manually below.', 'iworks-license-gate' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -735,8 +752,354 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				</table>
 				<?php submit_button(); ?>
 			</form>
+			<?php wp_enqueue_script( 'wp-util' ); ?>
+			<script>
+			(function() {
+				var button = document.getElementById('iwp-fetch-changelog');
+				if (!button) { return; }
+				var msg = document.getElementById('iwp-fetch-changelog-msg');
+				var label = button.textContent;
+				function showMsg(text) {
+					msg.textContent = text;
+					msg.style.display = 'inline-block';
+				}
+				button.addEventListener('click', function() {
+					var url = document.getElementById('iwp-changelog-url').value;
+					if (!url) {
+						showMsg(<?php echo wp_json_encode( __( 'Enter a changelog URL first.', 'iworks-license-gate' ) ); ?>);
+						return;
+					}
+					button.disabled = true;
+					msg.style.display = 'none';
+					button.textContent = <?php echo wp_json_encode( __( 'Fetching…', 'iworks-license-gate' ) ); ?>;
+					wp.ajax.post('iwlg_fetch_changelog', {
+						url: url,
+						nonce: button.dataset.nonce
+					}).done(function(response) {
+						document.getElementById('iwp-changelog').value = response.changelog;
+						showMsg(<?php echo wp_json_encode( __( 'Changelog fetched. Click "Save" to store it.', 'iworks-license-gate' ) ); ?>);
+					}).fail(function(message) {
+						showMsg(message);
+					}).always(function() {
+						button.disabled = false;
+						button.textContent = label;
+					});
+				});
+			})();
+			</script>
+			<?php
+			if ( $id > 0 ) {
+				$this->render_product_versions( $licenses, $id );
+			}
+			?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Versions CRUD section at the bottom of the product edit screen.
+	 *
+	 * Lists all versions of the product (newest first) and provides
+	 * add / edit / delete handling.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param object $licenses Licenses service.
+	 * @param int    $product_id Product ID.
+	 * @return void
+	 */
+	private function render_product_versions( $licenses, int $product_id ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only feedback messages.
+		$msg       = isset( $_GET['ver-msg'] ) ? sanitize_key( wp_unslash( $_GET['ver-msg'] ) ) : '';
+		$ver_error = isset( $_GET['ver-error'] ) ? sanitize_text_field( wp_unslash( $_GET['ver-error'] ) ) : '';
+		// phpcs:enable
+		$versions = $licenses->get_product_versions( $product_id );
+		if ( in_array( $msg, array( 'added', 'updated', 'deleted' ), true ) || 0 === strpos( (string) $msg, 'imported_' ) ) {
+			$messages = array(
+				'added'   => __( 'Version has been added.', 'iworks-license-gate' ),
+				'updated' => __( 'Version has been updated.', 'iworks-license-gate' ),
+				'deleted' => __( 'Version has been deleted.', 'iworks-license-gate' ),
+			);
+			$text     = $messages[ $msg ] ?? '';
+			if ( 0 === strpos( (string) $msg, 'imported_' ) ) {
+				$parts = explode( '_', (string) $msg );
+				$text  = sprintf(
+					/* translators: 1: number of imported versions, 2: number of updated versions. */
+					_n(
+						'Imported %1$s version from the changelog (%2$s updated).',
+						'Imported %1$s versions from the changelog (%2$s updated).',
+						intval( $parts[1] ),
+						'iworks-license-gate'
+					),
+					intval( $parts[1] ?? 0 ),
+					intval( $parts[2] ?? 0 )
+				);
+			}
+			printf( '<div class="notice notice-success is-dismissible"><p>%s</p></div>', esc_html( $text ) );
+		} elseif ( '' !== $ver_error ) {
+			printf( '<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html( $ver_error ) );
+		}
+		?>
+		<hr id="versions" />
+		<h2><?php esc_html_e( 'Versions', 'iworks-license-gate' ); ?>
+			<a class="button button-secondary" style="vertical-align:middle;" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=iworks_license_gate_import_versions&product_id=' . $product_id ), 'iworks-license-gate-import-versions' ) ); ?>" onclick="return confirm('<?php esc_attr_e( 'Import versions from the changelog?', 'iworks-license-gate' ); ?>');"><?php esc_html_e( 'Import from changelog', 'iworks-license-gate' ); ?></a>
+			<button type="button" class="button button-primary iwlg-version-add" style="vertical-align:middle;"><?php esc_html_e( 'Add version', 'iworks-license-gate' ); ?></button>
+		</h2>
+		<table class="widefat striped iwlg-versions-table" style="max-width:700px;">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Version', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Publish date', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Price', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Actions', 'iworks-license-gate' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php if ( empty( $versions ) ) : ?>
+					<tr><td colspan="5"><?php esc_html_e( 'No versions added yet.', 'iworks-license-gate' ); ?></td></tr>
+				<?php else : ?>
+					<?php foreach ( $versions as $row ) : ?>
+						<tr>
+							<td><code><?php echo esc_html( $row['version'] ); ?></code></td>
+							<td><?php echo esc_html( (string) $row['publish_date'] ); ?></td>
+							<td><span class="iworks-license-gate-version-status iworks-license-gate-version-status-<?php echo esc_attr( $row['status'] ); ?>"><?php echo esc_html( 'draft' === $row['status'] ? __( 'Draft', 'iworks-license-gate' ) : __( 'Published', 'iworks-license-gate' ) ); ?></span></td>
+							<td><?php echo esc_html( 'free' === $row['price_type'] ? __( 'Free', 'iworks-license-gate' ) : __( 'Paid', 'iworks-license-gate' ) ); ?></td>
+							<td>
+								<button type="button" class="button-link iwlg-version-edit" data-id="<?php echo esc_attr( $row['id'] ); ?>" data-version="<?php echo esc_attr( $row['version'] ); ?>" data-publish-date="<?php echo esc_attr( (string) $row['publish_date'] ); ?>" data-status="<?php echo esc_attr( $row['status'] ); ?>" data-price-type="<?php echo esc_attr( $row['price_type'] ); ?>"><?php esc_html_e( 'Edit', 'iworks-license-gate' ); ?></button>
+								|
+								<button type="button" class="button-link iwlg-version-delete" data-url="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=iworks_license_gate_delete_product_version&id=' . intval( $row['id'] ) . '&product_id=' . $product_id ), 'iworks-license-gate-delete-product-version-' . $row['id'] ) ); ?>" data-confirm="<?php esc_attr_e( 'Delete this version?', 'iworks-license-gate' ); ?>"><?php esc_html_e( 'Delete', 'iworks-license-gate' ); ?></button>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				<?php endif; ?>
+			</tbody>
+		</table>
+		<?php
+		$this->render_version_modal( $product_id );
+	}
+
+	/**
+	 * Modal template and script for versions CRUD (wp.template).
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $product_id Product ID.
+	 * @return void
+	 */
+	private function render_version_modal( int $product_id ) {
+		wp_enqueue_script( 'wp-util' );
+		?>
+		<script type="text/template" id="tmpl-iwlg-version-modal">
+			<div class="iwlg-modal-overlay" role="presentation"></div>
+			<div class="iwlg-modal" role="dialog" aria-modal="true" aria-labelledby="iwlg-version-modal-title">
+				<h2 id="iwlg-version-modal-title">{{ data.title }}</h2>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<?php wp_nonce_field( 'iworks-license-gate-save-product-version' ); ?>
+					<input type="hidden" name="action" value="iworks_license_gate_save_product_version" />
+					<input type="hidden" name="product_id" value="<?php echo esc_attr( $product_id ); ?>" />
+					<input type="hidden" name="id" value="{{ data.id }}" />
+					<table class="form-table">
+						<tr>
+							<th><label for="iwlg-modal-version"><?php esc_html_e( 'Version number', 'iworks-license-gate' ); ?></label></th>
+							<td><input type="text" name="version" id="iwlg-modal-version" value="{{ data.version }}" placeholder="1.2.3" required /></td>
+						</tr>
+						<tr>
+							<th><label for="iwlg-modal-date"><?php esc_html_e( 'Publish date', 'iworks-license-gate' ); ?></label></th>
+							<td><input type="date" name="publish_date" id="iwlg-modal-date" value="{{ data.publishDate }}" required /></td>
+						</tr>
+						<tr>
+							<th><label for="iwlg-modal-status"><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></label></th>
+							<td>
+								<select name="status" id="iwlg-modal-status">
+									<?php foreach ( iworks_iworks_license_gate_licenses::VERSION_STATUSES as $status ) : ?>
+										<option value="<?php echo esc_attr( $status ); ?>"><?php echo esc_html( 'draft' === $status ? __( 'Draft', 'iworks-license-gate' ) : __( 'Published', 'iworks-license-gate' ) ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</td>
+						</tr>
+						<tr>
+							<th><?php esc_html_e( 'Price type', 'iworks-license-gate' ); ?></th>
+							<td>
+								<?php foreach ( iworks_iworks_license_gate_licenses::VERSION_PRICE_TYPES as $price_type ) : ?>
+									<label style="margin-inline-end:1rem;">
+										<input type="radio" name="price_type" value="<?php echo esc_attr( $price_type ); ?>" />
+										<?php echo esc_html( 'free' === $price_type ? __( 'Free', 'iworks-license-gate' ) : __( 'Paid', 'iworks-license-gate' ) ); ?>
+									</label>
+								<?php endforeach; ?>
+							</td>
+						</tr>
+					</table>
+					<p class="submit">
+						<button type="button" class="button iwlg-modal-cancel"><?php esc_html_e( 'Cancel', 'iworks-license-gate' ); ?></button>
+						<button type="submit" class="button button-primary iwlg-modal-submit"></button>
+					</p>
+				</form>
+			</div>
+		</script>
+		<script>
+		(function() {
+			var deleteUrl = '';
+			function closeModal() {
+				var wrap = document.querySelector('.iwlg-modal-wrap');
+				if (wrap) { wrap.remove(); }
+			}
+			function openModal(data) {
+				closeModal();
+				var wrap = document.createElement('div');
+				wrap.className = 'iwlg-modal-wrap';
+				wrap.innerHTML = wp.template('iwlg-version-modal')(data);
+				document.body.appendChild(wrap);
+				var form = wrap.querySelector('form');
+				form.querySelector('select[name="status"]').value = data.status;
+				var radio = form.querySelector('input[name="price_type"][value="' + data.priceType + '"]');
+				if (radio) { radio.checked = true; }
+				form.querySelector('.iwlg-modal-submit').textContent = data.submitLabel;
+				wrap.querySelector('.iwlg-modal-cancel').addEventListener('click', closeModal);
+				wrap.querySelector('.iwlg-modal-overlay').addEventListener('click', closeModal);
+				form.querySelector('input[name="version"]').focus();
+			}
+			document.querySelectorAll('.iwlg-version-add').forEach(function(button) {
+				button.addEventListener('click', function() {
+					openModal({
+						title: <?php echo wp_json_encode( __( 'Add version', 'iworks-license-gate' ) ); ?>,
+						id: '',
+						version: '',
+						publishDate: new Date().toISOString().slice(0, 10),
+						status: 'published',
+						priceType: 'paid',
+						submitLabel: <?php echo wp_json_encode( __( 'Add version', 'iworks-license-gate' ) ); ?>
+					});
+				});
+			});
+			document.querySelectorAll('.iwlg-version-edit').forEach(function(button) {
+				button.addEventListener('click', function() {
+					openModal({
+						title: <?php echo wp_json_encode( __( 'Edit version', 'iworks-license-gate' ) ); ?>,
+						id: button.dataset.id,
+						version: button.dataset.version,
+						publishDate: button.dataset.publishDate,
+						status: button.dataset.status,
+						priceType: button.dataset.priceType,
+						submitLabel: <?php echo wp_json_encode( __( 'Update version', 'iworks-license-gate' ) ); ?>
+					});
+				});
+			});
+			document.querySelectorAll('.iwlg-version-delete').forEach(function(button) {
+				button.addEventListener('click', function() {
+					var wrap = document.createElement('div');
+					wrap.className = 'iwlg-modal-wrap';
+					wrap.innerHTML = '<div class="iwlg-modal-overlay"></div><div class="iwlg-modal" role="alertdialog" aria-modal="true"><h2><?php esc_html_e( 'Delete version', 'iworks-license-gate' ); ?></h2><p>' + button.dataset.confirm.replace(/</g, '&lt;') + '</p><p class="submit"><button type="button" class="button iwlg-modal-cancel"><?php esc_html_e( 'Cancel', 'iworks-license-gate' ); ?></button> <button type="button" class="button button-primary iwlg-modal-ok"><?php esc_html_e( 'Delete', 'iworks-license-gate' ); ?></button></p></div>';
+					document.body.appendChild(wrap);
+					wrap.querySelector('.iwlg-modal-cancel').addEventListener('click', closeModal);
+					wrap.querySelector('.iwlg-modal-overlay').addEventListener('click', closeModal);
+					wrap.querySelector('.iwlg-modal-ok').addEventListener('click', function() { location.href = button.dataset.url; });
+				});
+			});
+			document.addEventListener('keydown', function(e) {
+				if ('Escape' === e.key) { closeModal(); }
+			});
+		})();
+		</script>
+		<?php
+	}
+
+	/**
+	 * Handle the product version form submission (admin-post).
+	 *
+	 * @since 1.3.1
+	 * @return void
+	 */
+	public function save_product_version() {
+		if ( ! current_user_can( $this->get_this_capability() ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'iworks-license-gate' ) );
+		}
+		check_admin_referer( 'iworks-license-gate-save-product-version' );
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified above.
+		$product_id = isset( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
+		$ver_id     = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
+		$result     = $licenses->save_product_version(
+			array(
+				'id'           => $ver_id,
+				'product_id'   => $product_id,
+				'version'      => isset( $_POST['version'] ) ? sanitize_text_field( wp_unslash( $_POST['version'] ) ) : '',
+				'publish_date' => isset( $_POST['publish_date'] ) ? sanitize_text_field( wp_unslash( $_POST['publish_date'] ) ) : '',
+				'status'       => isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'published',
+				'price_type'   => isset( $_POST['price_type'] ) ? sanitize_key( wp_unslash( $_POST['price_type'] ) ) : 'paid',
+			)
+		);
+		// phpcs:enable
+		$redirect = admin_url( 'admin.php?page=iworks-license-gate-products&edit=' . $product_id . '#versions' );
+		if ( is_wp_error( $result ) ) {
+			$redirect = add_query_arg( 'ver-error', rawurlencode( $result->get_error_message() ), $redirect );
+		} else {
+			$redirect = add_query_arg( 'ver-msg', $ver_id > 0 ? 'updated' : 'added', $redirect );
+		}
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Handle the versions import from changelog (admin-post via nonce link).
+	 *
+	 * @since 1.3.1
+	 * @return void
+	 */
+	public function import_versions_from_changelog() {
+		if ( ! current_user_can( $this->get_this_capability() ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'iworks-license-gate' ) );
+		}
+		$product_id = isset( $_GET['product_id'] ) ? absint( wp_unslash( $_GET['product_id'] ) ) : 0;
+		check_admin_referer( 'iworks-license-gate-import-versions' );
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return;
+		}
+		$result   = $licenses->import_versions_from_changelog( $product_id );
+		$redirect = admin_url( 'admin.php?page=iworks-license-gate-products&edit=' . $product_id . '#versions' );
+		if ( is_wp_error( $result ) ) {
+			$redirect = add_query_arg( 'ver-error', rawurlencode( $result->get_error_message() ), $redirect );
+		} else {
+			$redirect = add_query_arg(
+				'ver-msg',
+				'imported_' . $result['imported'] . '_' . $result['updated'],
+				$redirect
+			);
+		}
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Handle the product version deletion (admin-post via nonce link).
+	 *
+	 * @since 1.3.1
+	 * @return void
+	 */
+	public function delete_product_version() {
+		if ( ! current_user_can( $this->get_this_capability() ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'iworks-license-gate' ) );
+		}
+		$id         = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+		$product_id = isset( $_GET['product_id'] ) ? absint( wp_unslash( $_GET['product_id'] ) ) : 0;
+		check_admin_referer( 'iworks-license-gate-delete-product-version-' . $id );
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return;
+		}
+		$licenses->delete_product_version( $id );
+		wp_safe_redirect(
+			add_query_arg(
+				'ver-msg',
+				'deleted',
+				admin_url( 'admin.php?page=iworks-license-gate-products&edit=' . $product_id . '#versions' )
+			)
+		);
+		exit;
 	}
 
 	/**
@@ -755,17 +1118,26 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			return;
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified above.
+		/**
+		 * The Changelog URL points to a separate changelog file; the
+		 * page select only marks where the cached changelog is shown.
+		 */
+		$changelog_page = isset( $_POST['changelog_page'] ) ? absint( wp_unslash( $_POST['changelog_page'] ) ) : 0;
+		if ( $changelog_page && ! get_post_status( $changelog_page ) ) {
+			$changelog_page = 0;
+		}
+		$changelog_url = isset( $_POST['changelog_url'] ) ? sanitize_text_field( wp_unslash( $_POST['changelog_url'] ) ) : '';
 		$result = $licenses->save_product(
 			array(
-				'id'             => isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0,
-				'name'           => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
-				'slug'           => isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '',
-				'version'        => isset( $_POST['version'] ) ? sanitize_text_field( wp_unslash( $_POST['version'] ) ) : '',
-				'type'           => isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'plugin',
-				'changelog_url'  => isset( $_POST['changelog_url'] ) ? sanitize_text_field( wp_unslash( $_POST['changelog_url'] ) ) : '',
-				'changelog'      => isset( $_POST['changelog'] ) ? wp_kses_post( wp_unslash( $_POST['changelog'] ) ) : '',
-				'post_id'        => isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0,
-				'simpay_form_id' => isset( $_POST['simpay_form_id'] ) ? absint( wp_unslash( $_POST['simpay_form_id'] ) ) : 0,
+				'id'                => isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0,
+				'name'              => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+				'slug'              => isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '',
+				'type'              => isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'plugin',
+				'changelog_url'     => $changelog_url,
+				'changelog'         => isset( $_POST['changelog'] ) ? wp_kses_post( wp_unslash( $_POST['changelog'] ) ) : '',
+				'post_id'           => isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0,
+				'simpay_form_id'    => isset( $_POST['simpay_form_id'] ) ? absint( wp_unslash( $_POST['simpay_form_id'] ) ) : 0,
+				'changelog_page_id' => $changelog_page,
 			)
 		);
 		// phpcs:enable
@@ -775,6 +1147,38 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		}
 		wp_safe_redirect( $redirect );
 		exit;
+	}
+
+	/**
+	 * AJAX handler for the "Fetch" button on the changelog URL.
+	 *
+	 * Fetches the changelog file and returns its content so the
+	 * textarea can be filled without a page reload. The content is
+	 * stored with the product when the form is submitted.
+	 *
+	 * @since 1.3.1
+	 * @return void
+	 */
+	public function ajax_fetch_changelog() {
+		check_ajax_referer( 'iwlg-fetch-changelog', 'nonce' );
+		if ( ! current_user_can( $this->get_this_capability() ) ) {
+			wp_send_json_error( __( 'You are not allowed to do this.', 'iworks-license-gate' ) );
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified above.
+		$url = isset( $_POST['url'] ) ? sanitize_text_field( wp_unslash( $_POST['url'] ) ) : '';
+		// phpcs:enable
+		if ( '' === $url ) {
+			wp_send_json_error( __( 'Enter a changelog URL first.', 'iworks-license-gate' ) );
+		}
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			wp_send_json_error( __( 'Something went wrong.', 'iworks-license-gate' ) );
+		}
+		$body = $licenses->fetch_changelog( $url );
+		if ( is_wp_error( $body ) ) {
+			wp_send_json_error( $body->get_error_message() );
+		}
+		wp_send_json_success( array( 'changelog' => $body ) );
 	}
 
 	/**

@@ -45,11 +45,12 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 * @var string[]
 	 */
 	private array $table_names = array(
-		'products'      => 'iworks_license_gate_products',
-		'licenses'      => 'iworks_license_gate_licenses',
-		'activations'   => 'iworks_license_gate_activations',
-		'sites'         => 'iworks_license_gate_sites',
-		'license_sites' => 'iworks_license_gate_license_sites',
+		'products'         => 'iworks_license_gate_products',
+		'product_versions' => 'iworks_license_gate_product_versions',
+		'licenses'         => 'iworks_license_gate_licenses',
+		'activations'      => 'iworks_license_gate_activations',
+		'sites'            => 'iworks_license_gate_sites',
+		'license_sites'    => 'iworks_license_gate_license_sites',
 	);
 
 	/**
@@ -477,6 +478,117 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			if ( empty( $index ) ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( "ALTER TABLE {$table} ADD UNIQUE KEY unique_key (unique_key)" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 9: link products to a WordPress page used as the
+		 * changelog source (selected in the product form).
+		 */
+		$version_to_update = 9;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'products' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				slug varchar(190) NOT NULL,
+				name varchar(190) NOT NULL DEFAULT '',
+				version varchar(64) NOT NULL DEFAULT '',
+				type varchar(20) NOT NULL DEFAULT 'plugin',
+				changelog_url varchar(190) NOT NULL DEFAULT '',
+				changelog longtext NULL,
+				post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				simpay_form_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				unique_key varchar(32) NOT NULL DEFAULT '',
+				changelog_page_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY slug (slug)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 10: per-product versions (version number + publish
+		 * date), managed at the bottom of the product edit screen.
+		 */
+		$version_to_update = 10;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'product_versions' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				version varchar(64) NOT NULL DEFAULT '',
+				publish_date date NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY product_version (product_id, version),
+				KEY product_id (product_id)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 11: status for product versions (draft / published).
+		 */
+		$version_to_update = 11;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'product_versions' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				version varchar(64) NOT NULL DEFAULT '',
+				publish_date date NULL,
+				status varchar(20) NOT NULL DEFAULT 'published',
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY product_version (product_id, version),
+				KEY product_id (product_id)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 12: pricing type for product versions (free / paid).
+		 */
+		$version_to_update = 12;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'product_versions' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				version varchar(64) NOT NULL DEFAULT '',
+				publish_date date NULL,
+				status varchar(20) NOT NULL DEFAULT 'published',
+				price_type varchar(20) NOT NULL DEFAULT 'paid',
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY product_version (product_id, version),
+				KEY product_id (product_id)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 13: drop the products.version column — the current
+		 * version is now derived from the product_versions table.
+		 */
+		$version_to_update = 13;
+		if ( $db_version < $version_to_update ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$column = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $this->get_table( 'products' ), 'version' )
+			);
+			if ( ! empty( $column ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( 'ALTER TABLE ' . $this->get_table( 'products' ) . ' DROP COLUMN version' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			}
 			update_option( $this->_db_version, $version_to_update );
 		}

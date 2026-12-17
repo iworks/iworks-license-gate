@@ -441,6 +441,67 @@ class iworks_iworks_license_gate_base {
 	}
 
 	/**
+	 * Build a friendly HTML email around a plain-text body.
+	 *
+	 * The body is escaped, URLs in {portal_url}-style placeholders are
+	 * turned into links, and the editable footer (email_footer option)
+	 * is appended. Used by every email the plugin sends.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param string                $body         Plain-text body with placeholders.
+	 * @param array<string, string> $placeholders Placeholder replacements; URL values become links.
+	 * @param array<string, string> $url_placeholders Placeholders that should render as links.
+	 * @return string HTML email content.
+	 */
+	protected function build_email_html( string $body, array $placeholders = array(), array $url_placeholders = array() ): string {
+		$site_name = get_bloginfo( 'name' );
+		// Escape first, then inject placeholder values as HTML links.
+		$html = nl2br( esc_html( $body ) );
+		foreach ( $placeholders as $name => $value ) {
+			if ( in_array( $name, $url_placeholders, true ) && esc_url( $value ) ) {
+				$html = str_replace(
+					esc_html( $name ),
+					'<a href="' . esc_url( $value ) . '">' . esc_html( $value ) . '</a>',
+					$html
+				);
+			} else {
+				$html = str_replace( esc_html( $name ), esc_html( $value ), $html );
+			}
+		}
+		$footer = (string) $this->get_option_value( 'email_footer' );
+		if ( '' !== $footer ) {
+			$footer = str_replace(
+				array( '{site_name}', '{portal_url}', '{email}' ),
+				array(
+					esc_html( $site_name ),
+					esc_url( (string) ( $placeholders['{portal_url}'] ?? home_url( '/' ) ) ),
+					esc_html( (string) ( $placeholders['{email}'] ?? '' ) ),
+				),
+				$footer
+			);
+		}
+		$out  = '<div style="max-width:560px;margin:0 auto;padding:24px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.6;color:#1e1e1e;background:#ffffff;border:1px solid #e2e4e7;border-radius:8px;">';
+		$out .= $html;
+		if ( '' !== $footer ) {
+			$out .= '<hr style="margin:20px 0;border:none;border-top:1px solid #e2e4e7;" />';
+			$out .= '<p style="margin:0;font-size:12px;line-height:1.5;color:#757575;">' . wp_kses_post( $footer ) . '</p>';
+		}
+		$out .= '</div>';
+		return $out;
+	}
+
+	/**
+	 * wp_mail headers declaring an HTML email.
+	 *
+	 * @since 1.3.1
+	 * @return string[]
+	 */
+	protected function get_email_headers(): array {
+		return array( 'Content-Type: text/html; charset=UTF-8' );
+	}
+
+	/**
 	 * Log message using Simple History.
 	 *
 	 * Logs a message using the Simple History plugin if available,

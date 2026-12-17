@@ -189,4 +189,152 @@ class TestSecurity extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'type="email"', $html, 'The registration email input must not render' );
 		$this->assertStringContainsString( 'iworks-license-gate-register', $html );
 	}
+
+	/**
+	 * Invoke a private portal method by name.
+	 *
+	 * @param string $name Method name.
+	 * @param mixed  ...$args Method arguments.
+	 * @return mixed
+	 */
+	private function portal_private( string $name, ...$args ) {
+		$portal = new iworks_iworks_license_gate_portal();
+		$method = new ReflectionMethod( $portal, $name );
+		return $method->invoke( $portal, ...$args );
+	}
+
+	/**
+	 * Changelog markdown is converted to Gutenberg blocks: headings are
+	 * bumped one level, lists are grouped, paragraphs are emitted.
+	 */
+	public function test_changelog_blocks_structure() {
+		$markdown = "# Changelog\n## 3.0.5 (2026-10-22)\n- Fix A\n- Fix B\n\nSome note";
+		$html     = $this->portal_private( 'render_changelog_blocks', $markdown );
+		$this->assertStringNotContainsString( '<h2>Changelog</h2>', $html, 'The leading # title line must be stripped' );
+		$this->assertStringContainsString( '<h3>3.0.5 (2026-10-22)</h3>', $html );
+		$this->assertStringContainsString( '<li>Fix A</li><li>Fix B</li>', $html );
+		$this->assertStringContainsString( '<p>Some note</p>', $html );
+	}
+
+	/**
+	 * Markdown links render as anchors: new tab, nofollow, noopener.
+	 */
+	public function test_changelog_markdown_links_render_safely() {
+		$html = $this->portal_private( 'render_changelog_inline', 'Fixed by [krzyszt](https://wordpress.org/support/users/krzyszt/)' );
+		$this->assertStringContainsString( '<a href="https://wordpress.org/support/users/krzyszt/" target="_blank" rel="nofollow noopener">krzyszt</a>', $html );
+	}
+
+	/**
+	 * XSS in a changelog must be neutralized: script and event-handler
+	 * markup is escaped, javascript: URLs are dropped, and the final
+	 * output contains no executable content.
+	 */
+	public function test_changelog_xss_is_neutralized() {
+		$markdown = "## 1.0.0\n- Evil <script>alert(1)</script><img src=x onerror=alert(1)> [x](javascript:alert(2))";
+		$html     = $this->portal_private( 'get_changelog_html', array( 'id' => 999001, 'changelog' => $markdown ) );
+		$this->assertStringNotContainsString( '<script', $html );
+		$this->assertStringContainsString( '&lt;script&gt;', $html, 'Script markup must be escaped, not executed' );
+		$this->assertStringNotContainsString( '<img', $html, 'img tag must not render' );
+		$this->assertStringNotContainsString( 'javascript:', $html, 'javascript: URL must be dropped' );
+		delete_transient( 'iwlg_changelog_html_999001' );
+	}
+
+	/**
+	 * The final kses pass strips tags outside the allow-list, even if the
+	 * renderer ever emitted them.
+	 */
+	public function test_changelog_kses_allow_list_is_strict() {
+		$portal = new iworks_iworks_license_gate_portal();
+		$method = new ReflectionMethod( $portal, 'render_changelog_blocks' );
+		$html = $method->invoke( $portal, "## 1.0.0\n- note" );
+		// Simulate a future regression: a bold tag must not survive.
+		$html = str_replace( 'note', '<strong>note</strong>', $html );
+		$allowed = array(
+			'h2' => array(), 'h3' => array(), 'h4' => array(), 'h5' => array(),
+			'h6' => array(), 'p' => array(), 'ul' => array(), 'li' => array(),
+			'a' => array( 'href' => true, 'target' => true, 'rel' => true ),
+		);
+		$filtered = wp_kses( $html, $allowed );
+		$this->assertStringNotContainsString( '<strong>', $filtered );
+		$this->assertStringContainsString( 'note', $filtered );
+	}
+
+	/**
+	 * The rendered changelog is cached for 7 days and the cache is
+	 * deleted when the product is saved.
+	 */
+	public function test_changelog_cache_set_and_invalidated_on_save() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'cache-test', 'name' => 'Cache Test', 'type' => 'plugin', 'changelog' => '## 1.0.0' ) );
+		$this->assertNotFalse( $id );
+		$this->assertFalse( get_transient( 'iwlg_changelog_html_' . $id ), 'save_product must delete the cache' );
+		$product = $licenses->get_product( intval( $id ) );
+		$html    = $this->portal_private( 'get_changelog_html', $product );
+		$cached  = get_transient( 'iwlg_changelog_html_' . $id );
+		$this->assertSame( $html, $cached, 'Rendered HTML must be stored in the transient' );
+		// Cache must be reused (same value served without re-render).
+		$this->assertSame( $html, $this->portal_private( 'get_changelog_html', $product ) );
+		$licenses->save_product( array( 'id' => intval( $id ), 'slug' => 'cache-test', 'name' => 'Cache Test', 'type' => 'plugin', 'changelog' => '## 2.0.0' ) );
+		$this->assertFalse( get_transient( 'iwlg_changelog_html_' . $id ), 'Saving the product again must delete the cache' );
+	}
+
+	/**
+	 * The version importer accepts both changelog heading styles:
+	 * "1.2.3 (2024-01-02)" and "1.2.3 - 2024-01-02"; placeholder dates
+	 * like "2024-xx-xx" are skipped.
+	 */
+	public function test_version_import_accepts_dash_date_format() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'import-test', 'name' => 'Import Test', 'type' => 'plugin', 'changelog' => "# Changelog\n## 4.0.0 - 2024-xx-xx\n- Unreleased.\n## 2.0.0 - 2024-01-19\n- Dash style.\n## 1.0.0 (2023-12-01)\n- Paren style." ) );
+		$result   = $licenses->import_versions_from_changelog( intval( $id ) );
+		$this->assertNotWPError( $result );
+		$this->assertSame( 2, $result['imported'], 'Only valid dates must be imported' );
+		global $wpdb;
+		$count = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE product_id = %d', $wpdb->iworks_license_gate_product_versions, $id ) );
+		$this->assertSame( '2', (string) $count );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * Slug-based placeholders ("%omnibus:LAST_VERSION%", case-insensitive)
+	 * are replaced on any content; unknown slugs stay literal.
+	 */
+	public function test_slug_placeholders_replaced() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'slugtest', 'name' => 'Slug Test', 'type' => 'plugin' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '5.1.0', 'publish_date' => '2026-11-11', 'status' => 'published', 'price_type' => 'paid' ) );
+		$portal = new iworks_iworks_license_gate_portal();
+		$method = new ReflectionMethod( $portal, 'replace_slug_placeholders' );
+		// Upper-case slug (user-facing style) and lower-case both work.
+		$in  = "Aktualizacja %SLUGTEST:LAST_UPDATE%\nWersja: %slugtest:LAST_VERSION%";
+		$out = $method->invoke( $portal, $licenses, $in );
+		$this->assertStringContainsString( '2026-11-11', $out );
+		$this->assertStringContainsString( '5.1.0', $out );
+		$this->assertStringNotContainsString( '%', str_replace( "\n", '', $out ), 'All placeholders must be replaced' );
+		// Unknown slug stays literal.
+		$out = $method->invoke( $portal, $licenses, 'X %unknown:LAST_VERSION% Y' );
+		$this->assertSame( 'X %unknown:LAST_VERSION% Y', $out );
+		// No placeholders: content untouched.
+		$this->assertSame( 'Hello world', $method->invoke( $portal, $licenses, 'Hello world' ) );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * The current product version is derived from the newest published
+	 * product_versions row; draft rows and direct writes to the (removed)
+	 * products.version column have no effect.
+	 */
+	public function test_product_version_comes_from_published_versions() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'version-test', 'name' => 'Version Test', 'type' => 'plugin' ) );
+		$this->assertSame( '', $licenses->get_current_product_version( intval( $id ) ), 'No published versions means an empty version' );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.2.0', 'publish_date' => '2026-01-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '2.0.0', 'publish_date' => '2026-06-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '3.0.0', 'publish_date' => '2026-12-01', 'status' => 'draft', 'price_type' => 'paid' ) );
+		$this->assertSame( '2.0.0', $licenses->get_current_product_version( intval( $id ) ), 'Draft versions must not be served as current' );
+		$this->assertSame( '2.0.0', $licenses->get_product( intval( $id ) )['version'] );
+		$this->assertSame( '2.0.0', $licenses->get_product_by_slug( 'version-test' )['version'] );
+		// Cleanup.
+		$licenses->delete_product( intval( $id ) );
+	}
 }

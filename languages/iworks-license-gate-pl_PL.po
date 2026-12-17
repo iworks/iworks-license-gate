@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Polski <pl_PL@li.org>\n"
 "Last-Translator: \n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-16T07:05:35+00:00\n"
+"PO-Revision-Date: 2026-12-17T11:09:22+00:00\n"
 "POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
@@ -353,6 +353,10 @@ msgstr "Rodzaj: %s"
 msgid "Changelog"
 msgstr "Dziennik zmian"
 
+#, fuzzy
+msgid "Product page"
+msgstr "Strona produktu"
+
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:127
 msgid "Customer"
 msgstr "Klient"
@@ -521,6 +525,243 @@ msgstr "Twój klucz licencji – %s"
 #, php-format
 msgid "Your license key: %s"
 msgstr "Twój klucz licencji: %s"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "The license key has been sent to your email address. If you do not see it, check the spam folder."
+msgstr "Klucz licencji został wysłany na Twój adres e-mail. Jeśli go nie widzisz, sprawdź folder spam."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "The email could not be sent. Please try again later or contact support."
+msgstr "Nie udało się wysłać wiadomości e-mail. Spróbuj ponownie później lub skontaktuj się z pomocą techniczną."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "The website has been disconnected from the license."
+msgstr "Witryna została odłączona od licencji."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "Your email is your login and license contact — to change it, contact support."
+msgstr "Twój e-mail służy jako login i kontakt licencyjny — aby go zmienić, skontaktuj się z pomocą techniczną."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "Working…"
+msgstr "Przetwarzanie…"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgctxt "button label"
+msgid "Copy to clipboard"
+msgstr "Kopiuj do schowka"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "Copy license key to clipboard"
+msgstr "Skopiuj klucz licencji do schowka"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "Copied!"
+msgstr "Skopiowano!"
+
+#: etc/options.php
+#, fuzzy
+msgid "License key resend email"
+msgstr "Ponowna wysyłka klucza licencji"
+
+#: etc/options.php
+#, fuzzy
+msgid "Key resend subject"
+msgstr "Temat ponownej wysyłki klucza"
+
+#: etc/options.php
+#, fuzzy
+msgid "Your license key (reminder)"
+msgstr "Twój klucz licencji (przypomnienie)"
+
+#: etc/options.php
+#, fuzzy
+msgid "Key resend body"
+msgstr "Treść ponownej wysyłki klucza"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "The website has been deleted."
+msgstr "Witryna została usunięta."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "This website is connected to a product. Disconnect it first if you want to delete it."
+msgstr "Ta witryna jest połączona z produktem. Aby ją usunąć, najpierw odłącz ją od licencji."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "Delete this website permanently?"
+msgstr "Usunąć tę witrynę na stałe?"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "Delete website"
+msgstr "Usuń witrynę"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgctxt "action"
+msgid "Delete"
+msgstr "Usuń"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Changelog page"
+msgstr "Strona changelogu"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "— select a page —"
+msgstr "— wybierz stronę —"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Pick a WordPress page to use as the changelog. Selecting one fills the Changelog URL with the page permalink when the product is saved."
+msgstr "Wybierz stronę WordPressa jako changelog. Wybranie strony uzupełni adres URL changelogu linkiem do strony przy zapisie produktu."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Versions"
+msgstr "Wersje"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Publish date"
+msgstr "Data publikacji"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "No versions added yet."
+msgstr "Nie dodano jeszcze żadnych wersji."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Delete this version?"
+msgstr "Usunąć tę wersję?"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Edit version"
+msgstr "Edytuj wersję"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Version number"
+msgstr "Numer wersji"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Update version"
+msgstr "Zapisz wersję"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Add version"
+msgstr "Dodaj wersję"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Version has been added."
+msgstr "Wersja została dodana."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Version has been updated."
+msgstr "Wersja została zapisana."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Version has been deleted."
+msgstr "Wersja została usunięta."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php
+#, fuzzy
+msgid "Version number must look like 1.2.3."
+msgstr "Numer wersji musi mieć format 1.2.3."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php
+#, fuzzy
+msgid "Publish date is invalid."
+msgstr "Data publikacji jest nieprawidłowa."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php
+#, fuzzy
+msgid "This version already exists for this product."
+msgstr "Ta wersja już istnieje dla tego produktu."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgctxt "version status"
+msgid "Draft"
+msgstr "Szkic"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgctxt "version status"
+msgid "Published"
+msgstr "Opublikowana"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Import from changelog"
+msgstr "Importuj z changelogu"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Import versions from the changelog?"
+msgstr "Zaimportować wersje z changelogu?"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Imported %1$s version from the changelog (%2$s updated)."
+msgid_plural "Imported %1$s versions from the changelog (%2$s updated)."
+msgstr[0] "Zaimportowano %1$s wersję z changelogu (zaktualizowano %2$s)."
+msgstr[1] "Zaimportowano %1$s wersje z changelogu (zaktualizowano %2$s)."
+msgstr[2] "Zaimportowano %1$s wersji z changelogu (zaktualizowano %2$s)."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php
+#, fuzzy
+msgid "There is no cached changelog to import from."
+msgstr "Brak zapisanego changelogu do importu."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Price type"
+msgstr "Typ ceny"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Free"
+msgstr "Darmowa"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Paid"
+msgstr "Płatna"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+#, fuzzy
+msgid "Price"
+msgstr "Cena"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
+#, fuzzy
+msgid "Edit website"
+msgstr "Edytuj witrynę"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:691
 msgid "Please log in first."
@@ -761,6 +1002,19 @@ msgstr "Wersja"
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1704
 msgid "Download"
 msgstr "Pobierz"
+
+#. translators: button state while the changelog file is being downloaded.
+#, fuzzy
+msgid "Fetching…"
+msgstr "Pobieranie…"
+
+#, fuzzy
+msgid "Enter a changelog URL first."
+msgstr "Najpierw podaj adres pliku dziennika zmian."
+
+#, fuzzy
+msgid "Changelog fetched. Click \"Save\" to store it."
+msgstr "Dziennik zmian pobrany. Kliknij „Zapisz”, aby go zachować."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1730
 msgid "No orders yet."

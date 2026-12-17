@@ -46,6 +46,22 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	const PRODUCT_TYPES = array( 'plugin', 'theme' );
 
 	/**
+	 * Allowed statuses for product versions.
+	 *
+	 * @since 1.3.1
+	 * @var string[]
+	 */
+	const VERSION_STATUSES = array( 'draft', 'published' );
+
+	/**
+	 * Allowed pricing types for product versions.
+	 *
+	 * @since 1.3.1
+	 * @var string[]
+	 */
+	const VERSION_PRICE_TYPES = array( 'free', 'paid' );
+
+	/**
 	 * License key prefix.
 	 *
 	 * @since 1.1.0
@@ -797,7 +813,32 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	public function get_product( int $id ) {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $wpdb->iworks_license_gate_products, $id ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $wpdb->iworks_license_gate_products, $id ), ARRAY_A );
+		if ( $row ) {
+			/**
+			 * The current version comes from the versions table (the
+			 * newest published row by version number).
+			 */
+			$row['version'] = $this->get_current_product_version( $id );
+		}
+		return $row;
+	}
+
+	/**
+	 * Get a product by changelog page ID (exact match).
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $page_id Page (post) ID.
+	 * @return array|null Product row or null.
+	 */
+	public function get_product_by_changelog_page( int $page_id ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return $wpdb->get_row(
+			$wpdb->prepare( 'SELECT * FROM %i WHERE changelog_page_id = %d LIMIT 1', $wpdb->iworks_license_gate_products, $page_id ),
+			ARRAY_A
+		);
 	}
 
 	/**
@@ -811,7 +852,69 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	public function get_product_by_slug( string $slug ) {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE slug = %s', $wpdb->iworks_license_gate_products, sanitize_key( $slug ) ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE slug = %s', $wpdb->iworks_license_gate_products, sanitize_key( $slug ) ), ARRAY_A );
+		if ( $row ) {
+			$row['version'] = $this->get_current_product_version( intval( $row['id'] ) );
+		}
+		return $row;
+	}
+
+	/**
+	 * Get the current (newest published) version of a product.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $product_id Product ID.
+	 * @return string Version string or empty when no published version exists.
+	 */
+	public function get_current_product_version( int $product_id ): string {
+		$row = $this->get_latest_published_version( $product_id );
+		return $row ? (string) $row['version'] : '';
+	}
+
+	/**
+	 * Delete the cached latest-version data for a product.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $product_id Product ID.
+	 * @return void
+	 */
+	private function delete_latest_version_cache( int $product_id ): void {
+		delete_transient( 'iwlg_latest_version_' . $product_id );
+	}
+
+	/**
+	 * Get the newest published version row of a product.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $product_id Product ID.
+	 * @return array|null Version row (version, publish_date) or null.
+	 */
+	public function get_latest_published_version( int $product_id ) {
+		global $wpdb;
+		/**
+		 * Cached like the changelog HTML: 7 days, invalidated whenever
+		 * the product or any of its versions is saved or deleted.
+		 */
+		$key    = 'iwlg_latest_version_' . $product_id;		$cached = get_transient( $key );
+		if ( false !== $cached && is_array( $cached ) ) {
+			return $cached;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT version, publish_date FROM %i WHERE product_id = %d AND status = %s ORDER BY LPAD(SUBSTRING_INDEX(version, ".", 1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(SUBSTRING_INDEX(version, ".", 2), ".", -1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(version, ".", -1), 5, "0") DESC LIMIT 1',
+				$wpdb->iworks_license_gate_product_versions,
+				$product_id,
+				'published'
+			),
+			ARRAY_A
+		);
+		$row = $row ? (array) $row : array();
+		set_transient( $key, $row, 7 * DAY_IN_SECONDS );
+		return $row ? $row : null;
 	}
 
 	/**
@@ -862,15 +965,15 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$changelog_url = $this->normalize_changelog_url( sanitize_text_field( (string) ( $args['changelog_url'] ?? '' ) ) );
 		$now           = current_time( 'mysql' );
 		$data          = array(
-			'slug'           => $slug,
-			'name'           => sanitize_text_field( $args['name'] ?? $slug ),
-			'version'        => sanitize_text_field( $args['version'] ?? '' ),
-			'type'           => $type,
-			'changelog_url'  => $changelog_url,
-			'changelog'      => wp_kses_post( $args['changelog'] ?? '' ),
-			'post_id'        => absint( $args['post_id'] ?? 0 ),
-			'simpay_form_id' => absint( $args['simpay_form_id'] ?? 0 ),
-			'updated_at'     => $now,
+			'slug'              => $slug,
+			'name'              => sanitize_text_field( $args['name'] ?? $slug ),
+			'type'              => $type,
+			'changelog_url'     => $changelog_url,
+			'changelog'         => wp_kses_post( $args['changelog'] ?? '' ),
+			'post_id'           => absint( $args['post_id'] ?? 0 ),
+			'simpay_form_id'    => absint( $args['simpay_form_id'] ?? 0 ),
+			'changelog_page_id' => absint( $args['changelog_page_id'] ?? 0 ),
+			'updated_at'        => $now,
 		);
 		$id            = intval( $args['id'] ?? 0 );
 		if ( $id > 0 ) {
@@ -896,6 +999,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( $id > 0 ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->update( $wpdb->iworks_license_gate_products, $data, array( 'id' => $id ) );
+			delete_transient( 'iwlg_changelog_html_' . $id );
+			$this->delete_latest_version_cache( $id );
 			return $id;
 		}
 		/**
@@ -908,7 +1013,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$inserted = $wpdb->insert(
 			$wpdb->iworks_license_gate_products,
 			$data,
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
+			array( '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to save the product.', 'iworks-license-gate' ) );
@@ -1229,7 +1334,243 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	public function delete_product( int $id ): bool {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( $wpdb->iworks_license_gate_product_versions, array( 'product_id' => $id ), array( '%d' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return false !== $wpdb->delete( $wpdb->iworks_license_gate_products, array( 'id' => $id ), array( '%d' ) );
+	}
+
+	/**
+	 * Get all versions of a product, newest first.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $product_id Product ID.
+	 * @return array[] Version rows.
+	 */
+	public function get_product_versions( int $product_id ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE product_id = %d ORDER BY LPAD(SUBSTRING_INDEX(version, ".", 1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(SUBSTRING_INDEX(version, ".", 2), ".", -1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(version, ".", -1), 5, "0") DESC, id DESC',
+				$wpdb->iworks_license_gate_product_versions,
+				$product_id
+			),
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * Get a single product version row.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $id Version row ID.
+	 * @return array|null Version row or null.
+	 */
+	public function get_product_version( int $id ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return $wpdb->get_row(
+			$wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $wpdb->iworks_license_gate_product_versions, $id ),
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * Save a product version (create or update).
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param array $args {
+	 *     Version data.
+	 *
+	 *     @type int    $id           Version row ID (0 to create).
+	 *     @type int    $product_id   Product ID.
+	 *     @type string $version      Version number.
+	 *     @type string $publish_date Publish date (Y-m-d).
+	 * }
+	 * @return int|WP_Error Version row ID or error.
+	 */
+	public function save_product_version( array $args ) {
+		global $wpdb;
+		$product_id = absint( $args['product_id'] ?? 0 );
+		$version    = sanitize_text_field( (string) ( $args['version'] ?? '' ) );
+		if ( 0 === $product_id || ! $this->get_product( $product_id ) ) {
+			return new WP_Error( 'iworks-license-gate/unknown-product', __( 'Unknown product.', 'iworks-license-gate' ) );
+		}
+		if ( '' === $version || ! preg_match( '/^\d+\.\d+\.\d+/', $version ) ) {
+			return new WP_Error( 'iworks-license-gate/invalid-version', __( 'Version number must look like 1.2.3.', 'iworks-license-gate' ) );
+		}
+		$publish_date = sanitize_text_field( (string) ( $args['publish_date'] ?? '' ) );
+		$date         = DateTimeImmutable::createFromFormat( 'Y-m-d', $publish_date );
+		if ( ! $date || $date->format( 'Y-m-d' ) !== $publish_date ) {
+			return new WP_Error( 'iworks-license-gate/invalid-date', __( 'Publish date is invalid.', 'iworks-license-gate' ) );
+		}
+		$status = sanitize_key( (string) ( $args['status'] ?? 'published' ) );
+		if ( ! in_array( $status, self::VERSION_STATUSES, true ) ) {
+			$status = 'published';
+		}
+		$price_type = sanitize_key( (string) ( $args['price_type'] ?? 'paid' ) );
+		if ( ! in_array( $price_type, self::VERSION_PRICE_TYPES, true ) ) {
+			$price_type = 'paid';
+		}
+		$now  = current_time( 'mysql' );
+		$data = array(
+			'product_id'   => $product_id,
+			'version'      => $version,
+			'publish_date' => $date->format( 'Y-m-d' ),
+			'status'       => $status,
+			'price_type'   => $price_type,
+			'updated_at'   => $now,
+		);
+		$id   = absint( $args['id'] ?? 0 );
+		// Block duplicates of (product_id, version) on other rows.
+		$duplicate = $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE product_id = %d AND version = %s AND id <> %d',
+				$wpdb->iworks_license_gate_product_versions,
+				$product_id,
+				$version,
+				$id
+			)
+		);
+		if ( $duplicate ) {
+			return new WP_Error( 'iworks-license-gate/duplicate-version', __( 'This version already exists for this product.', 'iworks-license-gate' ) );
+		}
+		$this->delete_latest_version_cache( $product_id );
+		if ( $id > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$updated = $wpdb->update( $wpdb->iworks_license_gate_product_versions, $data, array( 'id' => $id ), array( '%d', '%s', '%s', '%s', '%s', '%s' ), array( '%d' ) );
+			if ( false === $updated ) {
+				return new WP_Error( 'iworks-license-gate/db-error', __( 'Database error.', 'iworks-license-gate' ) );
+			}
+			return $id;
+		}
+		$data['created_at'] = $now;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$inserted = $wpdb->insert( $wpdb->iworks_license_gate_product_versions, $data, array( '%d', '%s', '%s', '%s', '%s', '%s', '%s' ) );
+		if ( false === $inserted ) {
+			return new WP_Error( 'iworks-license-gate/db-error', __( 'Database error.', 'iworks-license-gate' ) );
+		}
+		return intval( $wpdb->insert_id );
+	}
+
+	/**
+	 * Import versions from cached changelogs for all products.
+	 *
+	 * Runs once a day after changelog refresh; errors for single
+	 * products (e.g. empty changelog) are skipped.
+	 *
+	 * @since 1.3.1
+	 * @return void
+	 */
+	public function import_versions_from_changelog_all(): void {
+		foreach ( $this->get_products() as $product ) {
+			$result = $this->import_versions_from_changelog( intval( $product['id'] ) );
+			if ( ! is_wp_error( $result ) && ( $result['imported'] || $result['updated'] ) ) {
+				$this->simple_history_logger_helper(
+					'Versions imported from changelog',
+					array(
+						'product'  => (string) $product['slug'],
+						'imported' => $result['imported'],
+						'updated'  => $result['updated'],
+					),
+					'debug'
+				);
+			}
+		}
+	}
+
+	/**
+	 * Delete a product version row.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $id Version row ID.
+	 * @return bool
+	 */
+	public function delete_product_version( int $id ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $wpdb->iworks_license_gate_product_versions, $id ), ARRAY_A );
+		if ( ! $row ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$deleted = $wpdb->delete( $wpdb->iworks_license_gate_product_versions, array( 'id' => $id ), array( '%d' ) );
+		if ( false !== $deleted ) {
+			$this->delete_latest_version_cache( intval( $row['product_id'] ) );
+		}
+		return false !== $deleted;
+	}
+
+	/**
+	 * Import versions from the cached changelog text.
+	 *
+	 * Recognizes lines like "3.0.5 (2026-10-22) - description" (leading
+	 * markdown characters are ignored). Existing versions of the product
+	 * are updated with the parsed publish date; missing ones are added.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param int $product_id Product ID.
+	 * @return array{imported:int,updated:int}|WP_Error
+	 */
+	public function import_versions_from_changelog( int $product_id ) {
+		global $wpdb;
+		$product = $this->get_product( $product_id );
+		if ( ! $product ) {
+			return new WP_Error( 'iworks-license-gate/unknown-product', __( 'Unknown product.', 'iworks-license-gate' ) );
+		}
+		$changelog = (string) $product['changelog'];
+		if ( '' === trim( $changelog ) ) {
+			return new WP_Error( 'iworks-license-gate/empty-changelog', __( 'There is no cached changelog to import from.', 'iworks-license-gate' ) );
+		}
+		$imported = 0;
+		$updated  = 0;
+		foreach ( preg_split( '/\r\n|\r|\n/', $changelog ) as $line ) {
+			$line = ltrim( $line, " \t#*-+" );
+			/**
+			 * Accepts both "1.2.3 (2024-01-02)" and "1.2.3 - 2024-01-02"
+			 * heading styles; placeholder dates like "2024-xx-xx" are
+			 * skipped by the digit-only pattern.
+			 */
+			if ( ! preg_match( '/^(\d+(?:\.\d+)+)\s*[(-]\s*(\d{4}-\d{2}-\d{2})\)?/', $line, $matches ) ) {
+				continue;
+			}
+			$existing = $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT id FROM %i WHERE product_id = %d AND version = %s',
+					$wpdb->iworks_license_gate_product_versions,
+					$product_id,
+					$matches[1]
+				)
+			);
+			$existing_row = $existing ? $this->get_product_version( intval( $existing ) ) : null;
+			$result       = $this->save_product_version(
+				array(
+					'id'         => $existing ? intval( $existing ) : 0,
+					'product_id' => $product_id,
+					'version'    => $matches[1],
+					'publish_date' => $matches[2],
+					'status'     => 'published',
+					'price_type' => $existing_row ? (string) $existing_row['price_type'] : 'paid',
+				)
+			);
+			if ( is_wp_error( $result ) ) {
+				continue;
+			}
+			if ( $existing ) {
+				$updated++;
+			} else {
+				$imported++;
+			}
+		}
+		return array(
+			'imported' => $imported,
+			'updated'  => $updated,
+		);
 	}
 
 	/**

@@ -141,6 +141,7 @@ class iworks_iworks_license_gate_cron extends iworks_iworks_license_gate_base {
 		$licenses->expire_overdue();
 		$this->send_renewal_reminders( $licenses );
 		$licenses->refresh_changelogs();
+		$licenses->import_versions_from_changelog_all();
 	}
 
 	/**

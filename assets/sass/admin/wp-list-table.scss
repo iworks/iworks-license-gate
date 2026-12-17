@@ -12,3 +12,73 @@
 		}
 	}
 }
+// Product versions status badge.
+.iworks-license-gate-version-status {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 3px;
+	background: #e7f7e7;
+
+	&.iworks-license-gate-version-status-draft {
+		background: #fff8e5;
+	}
+}
+
+// Admin modal (versions CRUD).
+.iwlg-modal-wrap {
+	position: fixed;
+	inset: 0;
+	z-index: 100050;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1.5rem;
+}
+
+.iwlg-modal-overlay {
+	position: absolute;
+	inset: 0;
+	background: rgb(0 0 0 / 45%);
+}
+
+.iwlg-modal {
+	position: relative;
+	width: 420px;
+	max-width: 100%;
+	max-height: 90vh;
+	overflow: auto;
+	padding: 1.25rem 1.5rem;
+	background: #fff;
+	border-radius: 8px;
+	box-shadow: 0 10px 40px rgb(0 0 0 / 30%);
+
+	h2 {
+		margin: 0 0 0.75rem;
+		padding: 0;
+	}
+
+	.form-table {
+		margin: 0;
+
+		th,
+		td {
+			padding: 0.4rem 0;
+		}
+
+		th {
+			width: 130px;
+		}
+
+		input[type="text"],
+		input[type="date"],
+		select {
+			width: 100%;
+			max-width: 220px;
+		}
+	}
+
+	.submit {
+		margin: 0.75rem 0 0;
+		padding: 0;
+	}
+}

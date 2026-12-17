@@ -502,7 +502,20 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 				'{portal_url}' => $this->get_portal_url(),
 			)
 		);
-		return wp_mail( $to, $subject, $body );
+		return wp_mail(
+			$to,
+			$subject,
+			$this->build_email_html(
+				$body,
+				array(
+					'{key}'        => $license['license_key'],
+					'{email}'      => $to,
+					'{portal_url}' => $this->get_portal_url(),
+				),
+				array( '{portal_url}' )
+			),
+			$this->get_email_headers()
+		);
 	}
 
 	/**
