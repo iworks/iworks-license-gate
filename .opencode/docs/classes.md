@@ -210,7 +210,16 @@ Key facts:
 
 REST namespace `iworks-license-gate/v1`:
 `POST /activate` (key + site_url), `POST /check` (token), `POST /deactivate`
-(token). Transient-based rate limiting (60 req/key/hour). Error mapping:
+(token). Public GET endpoints (no license required, rate-limited, drafts never
+exposed, unknown slug → generic 404, missing slug → 400): `GET /version`
+(latest published version) and `GET /plugin` (full public data:
+slug, name, type, version, last_update, homepage, changelog_url —
+no download_url, packages stay license-gated). Both serve `changelog`
+as only the current version's section, extracted by
+`get_changelog_section()` (heading `X.Y.Z - date` / `X.Y.Z (date)`,
+body until the next heading of the same or higher level); the key is
+omitted when the changelog has no section for that version. Transient-based rate limiting
+(60 req/key/hour). Error mapping:
 `unknown*` → 404, `db-insert` → 500, else 403, rate limit → 429.
 
 ### class-iworks-iworks-license-gate-update-server.php

@@ -336,8 +336,9 @@ class TestSecurity extends WP_UnitTestCase {
 	 * changelog; drafts are not exposed.
 	 */
 	public function test_rest_version_endpoint_returns_published_version_and_changelog() {
-		$licenses = new iworks_iworks_license_gate_licenses();
-		$id       = $licenses->save_product( array( 'slug' => 'verapi', 'name' => 'Ver API', 'type' => 'plugin', 'changelog' => '## 1.0.0' ) );
+		$licenses  = new iworks_iworks_license_gate_licenses();
+		$changelog = "## 1.0.0 - 2026-12-01\n- change A\n- change B\n\n## 0.9.0 - 2026-11-01\n- old change";
+		$id        = $licenses->save_product( array( 'slug' => 'verapi', 'name' => 'Ver API', 'type' => 'plugin', 'changelog' => $changelog ) );
 		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.0.0', 'publish_date' => '2026-12-01', 'status' => 'published', 'price_type' => 'paid' ) );
 		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '2.0.0', 'publish_date' => '2026-12-15', 'status' => 'draft', 'price_type' => 'paid' ) );
 		$request  = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/version' );
@@ -347,7 +348,8 @@ class TestSecurity extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( '1.0.0', $data['version'], 'Draft versions must not be served' );
 		$this->assertSame( '2026-12-01', $data['last_update'] );
-		$this->assertSame( '## 1.0.0', $data['changelog'] );
+		$this->assertSame( "- change A\n- change B", $data['changelog'], 'Only the current version section is served' );
+		$this->assertStringNotContainsString( 'old change', $data['changelog'] );
 		$this->assertSame( 'Ver API', $data['name'] );
 		$licenses->delete_product( intval( $id ) );
 	}
@@ -371,6 +373,43 @@ class TestSecurity extends WP_UnitTestCase {
 	public function test_rest_version_missing_slug_is_400() {
 		$response = $this->server->dispatch( new WP_REST_Request( 'GET', '/iworks-license-gate/v1/version' ) );
 		$this->assertSame( 400, $response->get_status() );
+	}
+
+	/**
+	 * GET /plugin returns the full public plugin data (name, type,
+	 * latest published version, changelog URL); drafts are not exposed.
+	 */
+	public function test_rest_plugin_endpoint_returns_public_data() {
+		$licenses  = new iworks_iworks_license_gate_licenses();
+		$changelog = "## 1.0.0 (2026-12-01)\n- new feature\n\n## 0.9.0 (2026-11-01)\n- old stuff";
+		$id        = $licenses->save_product( array( 'slug' => 'plugapi', 'name' => 'Plug API', 'type' => 'plugin', 'changelog_url' => 'https://example.com/CHANGELOG.md', 'changelog' => $changelog ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.0.0', 'publish_date' => '2026-12-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '2.0.0', 'publish_date' => '2026-12-15', 'status' => 'draft', 'price_type' => 'paid' ) );
+		$request  = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/plugin' );
+		$request->set_param( 'slug', 'plugapi' );
+		$response = $this->server->dispatch( $request );
+		$data     = $response->get_data();
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'Plug API', $data['name'] );
+		$this->assertSame( 'plugin', $data['type'] );
+		$this->assertSame( '1.0.0', $data['version'], 'Draft versions must not be served' );
+		$this->assertSame( '2026-12-01', $data['last_update'] );
+		$this->assertSame( 'https://example.com/CHANGELOG.md', $data['changelog_url'] );
+		$this->assertSame( '- new feature', $data['changelog'], 'Only the current version section is served' );
+		$this->assertStringNotContainsString( 'old stuff', $data['changelog'] );
+		$this->assertArrayNotHasKey( 'download_url', $data, 'Package downloads stay license-gated' );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * GET /plugin for an unknown slug answers a generic 404, missing
+	 * slug is a 400.
+	 */
+	public function test_rest_plugin_endpoint_errors() {
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/plugin' );
+		$request->set_param( 'slug', 'no-such-product' );
+		$this->assertSame( 404, $this->server->dispatch( $request )->get_status() );
+		$this->assertSame( 400, $this->server->dispatch( new WP_REST_Request( 'GET', '/iworks-license-gate/v1/plugin' ) )->get_status() );
 	}
 
 	/**

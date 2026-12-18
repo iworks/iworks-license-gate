@@ -48,6 +48,11 @@
 	max-height: 90vh;
 	overflow: auto;
 	padding: 1.25rem 1.5rem;
+
+	// Product preview needs more room for its data table.
+	&.iwlg-product-preview-modal {
+		width: 680px;
+	}
 	background: #fff;
 	border-radius: 8px;
 	box-shadow: 0 10px 40px rgb(0 0 0 / 30%);

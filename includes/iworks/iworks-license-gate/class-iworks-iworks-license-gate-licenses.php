@@ -1574,6 +1574,48 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Extract the changelog section of one version.
+	 *
+	 * Matches a heading that starts with the version (accepting the
+	 * "1.2.3 - 2024-01-02" and "1.2.3 (2024-01-02)" styles used by the
+	 * importer) and collects the body until the next heading of the same
+	 * or higher level. The heading line itself is not part of the result.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param string $changelog Full markdown changelog.
+	 * @param string $version   Version to extract.
+	 * @return string Section body, or '' when the version has no section.
+	 */
+	public function get_changelog_section( string $changelog, string $version ): string {
+		$version = trim( $version );
+		if ( '' === $version ) {
+			return '';
+		}
+		$lines   = preg_split( '/\r\n|\r|\n/', $changelog );
+		$capture = false;
+		$level   = 0;
+		$out     = array();
+		foreach ( (array) $lines as $line ) {
+			if ( preg_match( '/^(#{1,6})\s*(.+?)\s*$/', $line, $heading ) ) {
+				$text = $heading[2];
+				if ( 1 === preg_match( '/^' . preg_quote( $version, '/' ) . '(?:\s|$|\s*[(-])/', $text ) ) {
+					$capture = true;
+					$level   = strlen( $heading[1] );
+					continue;
+				}
+				if ( $capture && strlen( $heading[1] ) <= $level ) {
+					break;
+				}
+			}
+			if ( $capture ) {
+				$out[] = $line;
+			}
+		}
+		return trim( implode( "\n", $out ) );
+	}
+
+	/**
 	 * Validate that a file path stays inside the configured storage directory.
 	 *
 	 * @since 1.1.0

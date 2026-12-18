@@ -1,6 +1,6 @@
 <?php
 /**
- * iWorks License Gate - REST API Class
+ * The iWorks License Gate - REST API Class
  *
  * Site-facing REST endpoints for license activation, checks and
  * deactivation.
@@ -143,6 +143,79 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 				),
 			)
 		);
+		register_rest_route(
+			self::NAMESPACE_NAME,
+			'/plugin',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'route_plugin' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'slug' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_key',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Route: GET /plugin.
+	 *
+	 * Public JSON with the full public data of a plugin: name, slug,
+	 * type, latest published version, last update, homepage, changelog
+	 * URL and changelog. Unknown slugs answer a generic 404; draft
+	 * versions are never exposed.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function route_plugin( WP_REST_Request $request ) {
+		$slug = (string) $request->get_param( 'slug' );
+		$rate = $this->check_rate_limit( 'plugin:' . $slug );
+		if ( is_wp_error( $rate ) ) {
+			return $rate;
+		}
+		$product = $this->licenses->get_product_by_slug( $slug );
+		if ( ! $product ) {
+			return new WP_Error(
+				'iworks-license-gate/unknown-product',
+				__( 'Unknown product.', 'iworks-license-gate' ),
+				array( 'status' => 404 )
+			);
+		}
+		$product_id = intval( $product['id'] );
+		$type       = in_array( (string) ( $product['type'] ?? '' ), iworks_iworks_license_gate_licenses::PRODUCT_TYPES, true ) ? (string) $product['type'] : 'plugin';
+		$data       = array(
+			'slug' => (string) $product['slug'],
+			'name' => (string) $product['name'],
+			'type' => $type,
+		);
+		$latest     = $this->licenses->get_latest_published_version( $product_id );
+		if ( $latest ) {
+			$data['version']     = (string) $latest['version'];
+			$data['last_update'] = (string) $latest['publish_date'];
+		}
+		$post_id = intval( $product['post_id'] ?? 0 );
+		if ( $post_id > 0 && get_post( $post_id ) ) {
+			$data['homepage'] = (string) get_permalink( $post_id );
+		}
+		$changelog_url = trim( (string) ( $product['changelog_url'] ?? '' ) );
+		if ( '' !== $changelog_url ) {
+			$data['changelog_url'] = esc_url_raw( $changelog_url );
+		}
+		$changelog = '';
+		if ( $latest ) {
+			$changelog = $this->licenses->get_changelog_section( (string) $product['changelog'], (string) $latest['version'] );
+		}
+		if ( '' !== $changelog ) {
+			$data['changelog'] = $changelog;
+		}
+		return rest_ensure_response( $data );
 	}
 
 	/**
@@ -173,14 +246,17 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		}
 		$latest = $this->licenses->get_latest_published_version( intval( $product['id'] ) );
 		$data   = array(
-			'slug'  => (string) $product['slug'],
-			'name'  => (string) $product['name'],
+			'slug' => (string) $product['slug'],
+			'name' => (string) $product['name'],
 		);
 		if ( $latest ) {
 			$data['version']     = (string) $latest['version'];
 			$data['last_update'] = (string) $latest['publish_date'];
 		}
-		$changelog = trim( (string) $product['changelog'] );
+		$changelog = '';
+		if ( $latest ) {
+			$changelog = $this->licenses->get_changelog_section( (string) $product['changelog'], (string) $latest['version'] );
+		}
 		if ( '' !== $changelog ) {
 			$data['changelog'] = $changelog;
 		}
