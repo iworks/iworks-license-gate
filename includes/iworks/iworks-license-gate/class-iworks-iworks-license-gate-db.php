@@ -39,6 +39,13 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	private string $_db_version = 'iworks_license_gate_db_version';
 
 	/**
+	 * Current database schema version. Bump with every migration.
+	 *
+	 * @var int
+	 */
+	const DB_VERSION = 13;
+
+	/**
 	 * Array of database table names without prefix.
 	 *
 	 * @since 1.0.0
@@ -68,8 +75,17 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 		add_action( 'init', array( $this, 'register_tables' ), 0 );
 		/**
 		 * WordPress hooks.
+		 *
+		 * The install runs immediately when the stored schema version
+		 * is behind (fresh install without the activation hook, e.g.
+		 * the PHPUnit suite) and on shutdown otherwise, so regular
+		 * page renders are never blocked by a schema check.
 		 */
-		add_action( 'shutdown', array( $this, 'db_install' ) );
+		if ( intval( get_option( $this->_db_version ) ) < self::DB_VERSION ) {
+			$this->db_install();
+		} else {
+			add_action( 'shutdown', array( $this, 'db_install' ) );
+		}
 		/**
 		 * iWorks License Gate hooks.
 		 */
