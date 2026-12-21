@@ -151,10 +151,10 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( '' === $url ) {
 			return '';
 		}
-		$parsed = wp_parse_url( str_replace( array( 'http://', 'https://' ), '', strtolower( $url ) ) );
-		$host   = $parsed['path'] ?? $parsed['host'] ?? '';
-		$host   = preg_replace( '/^www\./', '', $host );
-		return trim( $host, '/' );
+		$parsed = wp_parse_url( '//' . str_replace( array( 'http://', 'https://' ), '', strtolower( $url ) ) );
+		$host   = preg_replace( '/^www\./', '', (string) ( $parsed['host'] ?? '' ) );
+		$path   = isset( $parsed['path'] ) ? trim( (string) $parsed['path'], '/' ) : '';
+		return '' !== $path ? $host . '/' . $path : $host;
 	}
 
 	/**
@@ -168,7 +168,6 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 *     @type int    $product_id        Product ID.
 	 *     @type int    $user_id           Owner user ID.
 	 *     @type string $owner_email       Owner email.
-	 *     @type int    $max_activations   Maximum activations. Default from options.
 	 *     @type string $expiry_date       Expiry date (Y-m-d H:i:s) or days offset via $validity_days.
 	 *     @type int    $validity_days     Validity in days, used when $expiry_date empty.
 	 *     @type string $subscription_id   Payment subscription reference.
@@ -183,7 +182,6 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			'product_id'        => 0,
 			'user_id'           => 0,
 			'owner_email'       => '',
-			'max_activations'   => 0,
 			'expiry_date'       => '',
 			'validity_days'     => 0,
 			'subscription_id'   => '',
@@ -191,9 +189,6 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		);
 		$args     = wp_parse_args( $args, $defaults );
 
-		if ( $args['max_activations'] < 1 ) {
-			$args['max_activations'] = 1;
-		}
 		$now = current_time( 'mysql' );
 		if ( empty( $args['expiry_date'] ) ) {
 			$days = intval( $args['validity_days'] );
@@ -211,7 +206,6 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			'product_id'        => intval( $args['product_id'] ),
 			'user_id'           => intval( $args['user_id'] ),
 			'owner_email'       => sanitize_email( $args['owner_email'] ),
-			'max_activations'   => intval( $args['max_activations'] ),
 			'expiry_date'       => $args['expiry_date'],
 			'subscription_id'   => sanitize_text_field( $args['subscription_id'] ),
 			'payment_reference' => sanitize_text_field( $args['payment_reference'] ),
@@ -222,7 +216,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$inserted = $wpdb->insert(
 			$this->db->get_table( 'licenses' ),
 			$license,
-			array( '%s', '%s', '%d', '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
+			array( '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to create the license.', 'iworks-license-gate' ) );
@@ -283,6 +277,27 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Bind a site to a license by ID (admin/registration entry point).
+	 *
+	 * Records the first registration date and request data; later calls
+	 * never overwrite them.
+	 *
+	 * @since 1.3.2
+	 *
+	 * @param int    $license_id License ID.
+	 * @param string $site_url   Site URL to bind.
+	 * @return bool True on success, false when the license is unknown.
+	 */
+	public function bind_site( int $license_id, string $site_url ): bool {
+		$license = $this->get_license( $license_id );
+		if ( ! $license ) {
+			return false;
+		}
+		$this->attach_check_site( $license, $site_url );
+		return true;
+	}
+
+	/**
 	 * Get all activations of a license.
 	 *
 	 * @since 1.1.0
@@ -319,6 +334,65 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Whether the license already has an active, registered activation on
+	 * a different site (registration transfers are not allowed).
+	 *
+	 * @since 1.3.2
+	 *
+	 * @param int    $license_id License ID.
+	 * @param string $site       Normalized site URL of the incoming request.
+	 * @return bool
+	 */
+	public function has_registered_activation( int $license_id, string $site ): bool {
+		global $wpdb;
+		$table = $this->db->get_table( 'activations' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$count = intval(
+			$wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$table} WHERE license_id = %d AND status = 'active' AND registered_at IS NOT NULL AND registered_at != '0000-00-00 00:00:00' AND site_url != %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$license_id,
+					$site
+				)
+			)
+		);
+		return $count > 0;
+	}
+
+	/**
+	 * Collect request data captured at registration time.
+	 *
+	 * @since 1.3.2
+	 * @return array{ip:string,browser:string,metadata:array}
+	 */
+	public function collect_registration_data(): array {
+		$server   = isset( $_SERVER ) ? wp_unslash( $_SERVER ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized per-field below.
+		$ip       = isset( $server['REMOTE_ADDR'] ) ? sanitize_text_field( (string) $server['REMOTE_ADDR'] ) : '';
+		$ip       = filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+		$browser  = isset( $server['HTTP_USER_AGENT'] ) ? sanitize_text_field( (string) $server['HTTP_USER_AGENT'] ) : '';
+		$metadata = array();
+		foreach ( array( 'HTTP_ACCEPT', 'HTTP_ACCEPT_LANGUAGE', 'HTTP_REFERER', 'REQUEST_METHOD', 'REQUEST_TIME' ) as $key ) {
+			if ( isset( $server[ $key ] ) ) {
+				$metadata[ strtolower( (string) str_replace( 'HTTP_', '', $key ) ) ] = sanitize_text_field( (string) $server[ $key ] );
+			}
+		}
+		/**
+		 * Filters the registration data stored with an activation.
+		 *
+		 * @param array $data {ip, browser, metadata}.
+		 * @since 1.3.2
+		 */
+		return (array) apply_filters(
+			'iworks/license-gate/registration-data',
+			array(
+				'ip'       => $ip,
+				'browser'  => $browser,
+				'metadata' => $metadata,
+			)
+		);
+	}
+
+	/**
 	 * Count active activations of a license.
 	 *
 	 * @since 1.1.0
@@ -352,11 +426,36 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			return $valid;
 		}
 		$site    = $this->normalize_site( $site_url );
+		/**
+		 * A license already bound to a site accepts registration only for
+		 * that site (URL comparison ignores the scheme and the www
+		 * prefix: stored/sent with or without www are all equivalent).
+		 */
+		$bound = $this->normalize_site( (string) ( $license['site_url'] ?? '' ) );
+		if ( '' !== $bound && $bound !== $site ) {
+			return new WP_Error(
+				'iworks-license-gate/license-in-use',
+				__( 'This license is already in use on another site and cannot be transferred.', 'iworks-license-gate' ),
+				array( 'status' => 409 )
+			);
+		}
 		$running = $this->find_activation( $license['id'], $site );
 		if ( $running ) {
 			if ( 'active' === $running['status'] ) {
 				// Already active: refresh the token timestamp and return it.
 				$this->touch_activation( $running );
+				if ( empty( $running['registered_at'] ) ) {
+					// Backfill the registration date for rows created
+					// before registration tracking existed.
+					$this->update_activation(
+						$running['id'],
+						array(
+							'registered_at'   => current_time( 'mysql' ),
+							'registered_data' => wp_json_encode( $this->collect_registration_data() ),
+						)
+					);
+					$running['registered_at'] = current_time( 'mysql' );
+				}
 				return $this->prepare_activation_response( $license, $running );
 			}
 			// Reactivate a previously deactivated site on the same slot.
@@ -370,29 +469,53 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			$running['status'] = 'active';
 			return $this->prepare_activation_response( $license, $running );
 		}
-		if ( $this->count_activations( intval( $license['id'] ) ) >= intval( $license['max_activations'] ) ) {
-			return new WP_Error( 'iworks-license-gate/activation-limit', __( 'The activation limit for this license has been reached.', 'iworks-license-gate' ) );
+		/**
+		 * A license with a registered activation is already in use and
+		 * cannot be transferred to another site.
+		 */
+		if ( $this->has_registered_activation( intval( $license['id'] ), $site ) ) {
+			return new WP_Error(
+				'iworks-license-gate/license-in-use',
+				__( 'This license is already in use on another site and cannot be transferred.', 'iworks-license-gate' ),
+				array( 'status' => 409 )
+			);
 		}
 		global $wpdb;
 		$now        = current_time( 'mysql' );
 		$activation = array(
-			'license_id' => intval( $license['id'] ),
-			'site_url'   => $site,
-			'token'      => wp_generate_password( 40, false, false ),
-			'status'     => 'active',
-			'created_at' => $now,
-			'updated_at' => $now,
+			'license_id'      => intval( $license['id'] ),
+			'site_url'        => $site,
+			'token'           => wp_generate_password( 40, false, false ),
+			'status'          => 'active',
+			'registered_at'   => $now,
+			'registered_data' => wp_json_encode( $this->collect_registration_data() ),
+			'created_at'      => $now,
+			'updated_at'      => $now,
 		);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$inserted = $wpdb->insert(
 			$this->db->get_table( 'activations' ),
 			$activation,
-			array( '%d', '%s', '%s', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to activate the site.', 'iworks-license-gate' ) );
 		}
 		$activation['id'] = $wpdb->insert_id;
+		if ( empty( $license['registered_at'] ) ) {
+			// First activation registers the license itself.
+			$this->update_license(
+				intval( $license['id'] ),
+				array(
+					'site_url'        => $site,
+					'registered_at'   => $now,
+					'registered_data' => $activation['registered_data'],
+					'updated_at'      => $now,
+				)
+			);
+			$license['registered_at'] = $now;
+			$license['site_url']      = $site;
+		}
 		$this->log(
 			'License activated on a site',
 			array(
@@ -456,20 +579,26 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$now = current_time( 'mysql' );
 		// Bind the site to the license when the slot is free.
 		if ( '' === (string) ( $license['site_url'] ?? '' ) ) {
+			$data = array(
+				'site_url'   => $site,
+				'updated_at' => $now,
+			);
+			if ( empty( $license['registered_at'] ) ) {
+				// First registration of this license.
+				$data['registered_at']   = $now;
+				$data['registered_data'] = wp_json_encode( $this->collect_registration_data() );
+			}
 			$this->update_license(
 				intval( $license['id'] ),
-				array(
-					'site_url'   => $site,
-					'updated_at' => $now,
-				)
+				$data
 			);
 			$license['site_url'] = $site;
 		}
 		// Register the site and attach it to the license owner.
-		$user_id    = intval( $license['user_id'] ?? 0 );
-		$sites      = $this->db->get_table( 'sites' );
+		$user_id = intval( $license['user_id'] ?? 0 );
+		$sites   = $this->db->get_table( 'sites' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$existing   = $wpdb->get_row(
+		$existing = $wpdb->get_row(
 			$wpdb->prepare( "SELECT * FROM {$sites} WHERE site_url = %s", $site ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
@@ -625,13 +754,13 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	public function prepare_activation_response( array $license, array $activation ): array {
 		$product = $this->get_product( intval( $license['product_id'] ) );
 		return array(
-			'token'           => $activation['token'],
-			'license_key'     => $license['license_key'],
-			'status'          => $license['status'],
-			'expiry_date'     => $license['expiry_date'],
-			'max_activations' => intval( $license['max_activations'] ),
-			'activations'     => $this->count_activations( intval( $license['id'] ) ),
-			'product'         => $product ? array(
+			'token'         => $activation['token'],
+			'license_key'   => $license['license_key'],
+			'status'        => $license['status'],
+			'expiry_date'   => $license['expiry_date'],
+			'registered_at' => (string) ( $activation['registered_at'] ?? '' ),
+			'activations'   => $this->count_activations( intval( $license['id'] ) ),
+			'product'       => $product ? array(
 				'slug'    => $product['slug'],
 				'name'    => $product['name'],
 				'version' => $product['version'],
@@ -968,7 +1097,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		 * Cached like the changelog HTML: 7 days, invalidated whenever
 		 * the product or any of its versions is saved or deleted.
 		 */
-		$key    = 'iwlg_latest_version_' . $product_id;		$cached = get_transient( $key );
+		$key    = 'iwlg_latest_version_' . $product_id;
+		$cached = get_transient( $key );
 		if ( false !== $cached && is_array( $cached ) ) {
 			return $cached;
 		}
@@ -1600,16 +1730,17 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$imported = 0;
 		$updated  = 0;
 		foreach ( preg_split( '/\r\n|\r|\n/', $changelog ) as $line ) {
-			$line = ltrim( $line, " \t#*-+" );
+			$line = ltrim( $line, " \t#*-+[" );
 			/**
-			 * Accepts both "1.2.3 (2024-01-02)" and "1.2.3 - 2024-01-02"
-			 * heading styles; placeholder dates like "2024-xx-xx" are
-			 * skipped by the digit-only pattern.
+			 * Accepts "1.2.3 (2024-01-02)", "1.2.3 - 2024-01-02" and the
+			 * Keep a Changelog "[1.2.3] - 2024-01-02" heading styles;
+			 * placeholder dates like "2024-xx-xx" are skipped by the
+			 * digit-only pattern.
 			 */
-			if ( ! preg_match( '/^(\d+(?:\.\d+)+)\s*[(-]\s*(\d{4}-\d{2}-\d{2})\)?/', $line, $matches ) ) {
+			if ( ! preg_match( '/^(\d+(?:\.\d+)+)\]?\s*[(-]\s*(\d{4}-\d{2}-\d{2})\)?/', $line, $matches ) ) {
 				continue;
 			}
-			$existing = $wpdb->get_var(
+			$existing     = $wpdb->get_var(
 				$wpdb->prepare(
 					'SELECT id FROM %i WHERE product_id = %d AND version = %s',
 					$wpdb->iworks_license_gate_product_versions,
@@ -1620,21 +1751,21 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			$existing_row = $existing ? $this->get_product_version( intval( $existing ) ) : null;
 			$result       = $this->save_product_version(
 				array(
-					'id'         => $existing ? intval( $existing ) : 0,
-					'product_id' => $product_id,
-					'version'    => $matches[1],
+					'id'           => $existing ? intval( $existing ) : 0,
+					'product_id'   => $product_id,
+					'version'      => $matches[1],
 					'publish_date' => $matches[2],
-					'status'     => 'published',
-					'price_type' => $existing_row ? (string) $existing_row['price_type'] : 'paid',
+					'status'       => 'published',
+					'price_type'   => $existing_row ? (string) $existing_row['price_type'] : 'paid',
 				)
 			);
 			if ( is_wp_error( $result ) ) {
 				continue;
 			}
 			if ( $existing ) {
-				$updated++;
+				++$updated;
 			} else {
-				$imported++;
+				++$imported;
 			}
 		}
 		return array(
@@ -1669,7 +1800,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		foreach ( (array) $lines as $line ) {
 			if ( preg_match( '/^(#{1,6})\s*(.+?)\s*$/', $line, $heading ) ) {
 				$text = $heading[2];
-				if ( 1 === preg_match( '/^' . preg_quote( $version, '/' ) . '(?:\s|$|\s*[(-])/', $text ) ) {
+				if ( 1 === preg_match( '/^\[?' . preg_quote( $version, '/' ) . '\]?(?:\s|$|\s*[(-])/', $text ) ) {
 					$capture = true;
 					$level   = strlen( $heading[1] );
 					continue;

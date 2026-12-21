@@ -252,7 +252,6 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 				'license_key'       => (string) $license['license_key'],
 				'status'            => (string) $license['status'],
 				'expiry_date'       => (string) $license['expiry_date'],
-				'max_activations'   => (string) $license['max_activations'],
 				'payment_reference' => (string) $license['payment_reference'],
 				'subscription_id'   => (string) $license['subscription_id'],
 				'created_at'        => (string) $license['created_at'],

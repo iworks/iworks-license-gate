@@ -464,9 +464,9 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 					'{site_name}'  => get_bloginfo( 'name' ),
 					'{portal_url}' => $portal ? $portal : home_url( '/' ),
 				);
-				$subject = strtr( $subject, $placeholders );
-				$body    = strtr( $body, $placeholders );
-				$sent    = wp_mail(
+				$subject      = strtr( $subject, $placeholders );
+				$body         = strtr( $body, $placeholders );
+				$sent         = wp_mail(
 					$license['owner_email'],
 					$subject,
 					$this->build_email_html( $body, $placeholders, array( '{portal_url}' ) ),
@@ -1415,13 +1415,13 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			if ( isset( $done[ $slug ] ) ) {
 				continue;
 			}
-			$product = $licenses->get_product_by_slug( $slug );
-			$latest  = $product ? $licenses->get_latest_published_version( intval( $product['id'] ) ) : null;
+			$product       = $licenses->get_product_by_slug( $slug );
+			$latest        = $product ? $licenses->get_latest_published_version( intval( $product['id'] ) ) : null;
 			$done[ $slug ] = true;
 			if ( ! $latest ) {
 				continue;
 			}
-			$content = str_ireplace(
+			$content       = str_ireplace(
 				array(
 					'%' . $match[1] . ':LAST_VERSION%',
 					'%' . $match[1] . ':LAST_UPDATE%',
@@ -1456,15 +1456,15 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		 * Defense-in-depth: strip everything except the tags we generate.
 		 */
 		$allowed = array(
-			'h2'     => array(),
-			'h3'     => array(),
-			'h4'     => array(),
-			'h5'     => array(),
-			'h6'     => array(),
-			'p'      => array(),
-			'ul'     => array(),
-			'li'     => array(),
-			'a'      => array(
+			'h2' => array(),
+			'h3' => array(),
+			'h4' => array(),
+			'h5' => array(),
+			'h6' => array(),
+			'p'  => array(),
+			'ul' => array(),
+			'li' => array(),
+			'a'  => array(
 				'href'   => true,
 				'target' => true,
 				'rel'    => true,
@@ -1493,7 +1493,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			if ( empty( $list ) ) {
 				return;
 			}
-			$items   = implode( '', array_map( fn( $item ) => '<li>' . $this->render_changelog_inline( $item ) . '</li>', $list ) );
+			$items    = implode( '', array_map( fn( $item ) => '<li>' . $this->render_changelog_inline( $item ) . '</li>', $list ) );
 			$blocks[] = "<!-- wp:list -->\n<ul>{$items}</ul>\n<!-- /wp:list -->";
 			$list     = array();
 		};
@@ -1503,7 +1503,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			$line = rtrim( $line );
 			if ( preg_match( '/^(#{1,6})\s+(.*)$/', $line, $m ) ) {
 				$flush();
-				$level   = min( 6, strlen( $m[1] ) + 1 );
+				$level    = min( 6, strlen( $m[1] ) + 1 );
 				$blocks[] = sprintf(
 					"<!-- wp:heading {\"level\":%1\$d} -->\n<h%1\$d>%2\$s</h%1\$d>\n<!-- /wp:heading -->",
 					$level,
@@ -1659,8 +1659,8 @@ HTML;
 			return '';
 		}
 		$messages = array(
-			'resend_ok'        => __( 'The license key has been sent to your email address. If you do not see it, check the spam folder.', 'iworks-license-gate' ),
-			'resend_err'       => __( 'The email could not be sent. Please try again later or contact support.', 'iworks-license-gate' ),
+			'resend_ok'            => __( 'The license key has been sent to your email address. If you do not see it, check the spam folder.', 'iworks-license-gate' ),
+			'resend_err'           => __( 'The email could not be sent. Please try again later or contact support.', 'iworks-license-gate' ),
 			'site_deactivated'     => __( 'The website has been disconnected from the license.', 'iworks-license-gate' ),
 			'site_deleted'         => __( 'The website has been deleted.', 'iworks-license-gate' ),
 			'site_delete_attached' => __( 'This website is connected to a product. Disconnect it first if you want to delete it.', 'iworks-license-gate' ),

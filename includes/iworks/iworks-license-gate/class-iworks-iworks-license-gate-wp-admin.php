@@ -435,6 +435,62 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 					<th><label for="iwl-expiry"><?php esc_html_e( 'Expiry date', 'iworks-license-gate' ); ?></label></th>
 					<td><input type="date" name="expiry_date" id="iwl-expiry" value="<?php echo esc_attr( $license ? substr( $license['expiry_date'], 0, 10 ) : '' ); ?>" required /></td>
 				</tr>
+				<?php if ( $license ) : ?>
+					<tr>
+						<th><label for="iwl-site-url"><?php esc_html_e( 'Site URL', 'iworks-license-gate' ); ?></label></th>
+						<td>
+							<input type="url" name="site_url" id="iwl-site-url" value="<?php echo esc_attr( $license['site_url'] ); ?>" class="regular-text" placeholder="https://example.com" />
+							<p class="description"><?php esc_html_e( 'The site this license is activated on. Cleared when the license is not bound to any site.', 'iworks-license-gate' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Registered', 'iworks-license-gate' ); ?></th>
+						<td>
+							<?php
+							if ( '' !== (string) ( $license['registered_at'] ?? '' ) ) {
+								echo esc_html( $license['registered_at'] );
+								$reg = json_decode( (string) ( $license['registered_data'] ?? '' ), true );
+								if ( is_array( $reg ) && '' !== (string) ( $reg['ip'] ?? '' ) ) {
+									echo ' — ' . esc_html( $reg['ip'] );
+								}
+								if ( is_array( $reg ) && '' !== (string) ( $reg['browser'] ?? '' ) ) {
+									echo '<br />' . esc_html( $reg['browser'] );
+								}
+							} else {
+								echo '—';
+							}
+							?>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Created', 'iworks-license-gate' ); ?></th>
+						<td><?php echo esc_html( $license['created_at'] ); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Last updated', 'iworks-license-gate' ); ?></th>
+						<td><?php echo esc_html( $license['updated_at'] ); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Activations', 'iworks-license-gate' ); ?></th>
+						<td><?php echo esc_html( (string) $licenses->count_activations( intval( $license['id'] ) ) ); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Owner user ID', 'iworks-license-gate' ); ?></th>
+						<td><?php echo esc_html( $license['user_id'] > 0 ? $license['user_id'] : '—' ); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Reminders sent', 'iworks-license-gate' ); ?></th>
+						<td><?php echo esc_html( $license['reminders_sent'] ); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Payment reference', 'iworks-license-gate' ); ?></th>
+						<td><code><?php echo esc_html( '' !== (string) $license['payment_reference'] ? $license['payment_reference'] : '—' ); ?></code></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Subscription ID', 'iworks-license-gate' ); ?></th>
+						<td><code><?php echo esc_html( '' !== (string) $license['subscription_id'] ? $license['subscription_id'] : '—' ); ?></code></td>
+					</tr>
+				<?php endif; ?>
 			</table>
 			<?php submit_button( $license ? __( 'Save license', 'iworks-license-gate' ) : __( 'Create license', 'iworks-license-gate' ) ); ?>
 		</form>
@@ -469,7 +525,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				<tr><th><?php esc_html_e( 'Owner', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( $license['owner_email'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Site', 'iworks-license-gate' ); ?></th><td><?php echo '' !== (string) $license['site_url'] ? '<a href="' . esc_url( $license['site_url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $license['site_url'] ) . '</a>' : '—'; ?></td></tr>
 				<tr><th><?php esc_html_e( 'Expiry', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( $license['expiry_date'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Activations', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( $licenses->count_activations( intval( $license['id'] ) ) . ' / ' . $license['max_activations'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Activations', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( (string) $licenses->count_activations( intval( $license['id'] ) ) ); ?></td></tr>
 			</tbody>
 		</table>
 		<h2><?php esc_html_e( 'Activated sites', 'iworks-license-gate' ); ?></h2>
@@ -477,18 +533,25 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			<thead>
 				<tr>
 					<th><?php esc_html_e( 'Site', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Registered', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Token', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Last check', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'IP', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Browser', 'iworks-license-gate' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
 				<?php foreach ( $licenses->get_activations( intval( $license['id'] ) ) as $item ) : ?>
+					<?php $reg = json_decode( (string) ( $item['registered_data'] ?? '' ), true ); ?>
 					<tr>
 						<td><?php echo esc_html( $item['site_url'] ); ?></td>
+						<td><?php echo esc_html( '' !== (string) $item['registered_at'] ? $item['registered_at'] : '—' ); ?></td>
 						<td><code><?php echo esc_html( substr( $item['token'], 0, 8 ) ); ?>…</code></td>
 						<td><?php echo esc_html( $item['status'] ); ?></td>
 						<td><?php echo esc_html( (string) $item['last_check'] ); ?></td>
+						<td><?php echo esc_html( is_array( $reg ) && '' !== (string) ( $reg['ip'] ?? '' ) ? $reg['ip'] : '—' ); ?></td>
+						<td><?php echo esc_html( is_array( $reg ) && '' !== (string) ( $reg['browser'] ?? '' ) ? $reg['browser'] : '—' ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
@@ -532,6 +595,8 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<th><?php esc_html_e( 'Name', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Slug', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Type', 'iworks-license-gate' ); ?></th>
+						<th><?php esc_html_e( 'Current version', 'iworks-license-gate' ); ?></th>
+						<th><?php esc_html_e( 'Published', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Description', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Payment Form', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th>
@@ -544,6 +609,11 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 							<td><?php echo esc_html( $product['name'] ); ?></td>
 							<td><code><?php echo esc_html( $product['slug'] ); ?></code></td>
 							<td><?php echo esc_html( $product['type'] ?? 'plugin' ); ?></td>
+							<?php
+							$latest = $licenses->get_latest_published_version( intval( $product['id'] ) );
+							?>
+							<td><?php echo esc_html( $latest ? (string) $latest['version'] : '—' ); ?></td>
+							<td><?php echo esc_html( $latest ? (string) $latest['publish_date'] : '—' ); ?></td>
 							<td>
 								<?php
 								if ( ! empty( $product['post_id'] ) && get_post( intval( $product['post_id'] ) ) ) {
@@ -1356,6 +1426,9 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		$updates['owner_email'] = isset( $_POST['owner_email'] ) ? sanitize_email( wp_unslash( $_POST['owner_email'] ) ) : '';
 		// phpcs:enable
 		if ( $id > 0 ) {
+			if ( isset( $_POST['site_url'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above.
+				$updates['site_url'] = esc_url_raw( wp_unslash( $_POST['site_url'] ) );
+			}
 			$licenses->update_license( $id, $updates );
 			wp_safe_redirect( admin_url( 'admin.php?page=iworks-license-gate' ) );
 			exit;
@@ -1379,11 +1452,10 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		}
 		$created = $licenses->create_license(
 			array(
-				'product_id'      => intval( $updates['product_id'] ),
-				'user_id'         => $user ? intval( $user->ID ) : 0,
-				'owner_email'     => $email,
-				'max_activations' => 1,
-				'expiry_date'     => $updates['expiry_date'] ?? '',
+				'product_id'  => intval( $updates['product_id'] ),
+				'user_id'     => $user ? intval( $user->ID ) : 0,
+				'owner_email' => $email,
+				'expiry_date' => $updates['expiry_date'] ?? '',
 			)
 		);
 		if ( is_wp_error( $created ) ) {

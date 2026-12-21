@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 14;
+	const DB_VERSION = 17;
 
 	/**
 	 * Array of database table names without prefix.
@@ -173,7 +173,6 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				owner_email varchar(190) NOT NULL DEFAULT '',
-				max_activations int(11) NOT NULL DEFAULT 1,
 				expiry_date datetime NULL,
 				site_url varchar(190) NOT NULL DEFAULT '',
 				subscription_id varchar(190) NULL,
@@ -624,7 +623,6 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				owner_email varchar(190) NOT NULL DEFAULT '',
-				max_activations int(11) NOT NULL DEFAULT 1,
 				expiry_date datetime NULL,
 				site_url varchar(190) NOT NULL DEFAULT '',
 				subscription_id varchar(190) NULL,
@@ -640,6 +638,67 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				KEY owner_email (owner_email)
 			) {$charset_collate};";
 			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 15: drop the max_activations column — activation
+		 * limits are no longer enforced.
+		 */
+		$version_to_update = 15;
+		if ( $db_version < $version_to_update ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$column = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $this->get_table( 'licenses' ), 'max_activations' )
+			);
+			if ( ! empty( $column ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( 'ALTER TABLE ' . $this->get_table( 'licenses' ) . ' DROP COLUMN max_activations' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 16: registration tracking on activations — the date of
+		 * the first registration and the request data (IP, browser,
+		 * metadata) captured at that moment.
+		 */
+		$version_to_update = 16;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'activations' );
+			foreach ( array(
+				'registered_at'   => 'datetime NULL',
+				'registered_data' => 'longtext NULL',
+			) as $column => $definition ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$exists = $wpdb->get_results(
+					$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column )
+				);
+				if ( empty( $exists ) ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					$wpdb->query( 'ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' ' . $definition ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				}
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 17: registration tracking on licenses — the date of the
+		 * first site binding and the request data captured at that moment.
+		 */
+		$version_to_update = 17;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'licenses' );
+			foreach ( array(
+				'registered_at'   => 'datetime NULL',
+				'registered_data' => 'longtext NULL',
+			) as $column => $definition ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$exists = $wpdb->get_results(
+					$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column )
+				);
+				if ( empty( $exists ) ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					$wpdb->query( 'ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' ' . $definition ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				}
+			}
 			update_option( $this->_db_version, $version_to_update );
 		}
 	}

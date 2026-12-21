@@ -435,7 +435,7 @@ class TestSecurity extends WP_UnitTestCase {
 		$this->assertSame( 'active', $data['license']['status'] );
 		$this->assertSame( $future, $data['license']['expiry_date'] );
 		$this->assertSame( 'liccheck', $data['license']['product']['slug'] );
-		$this->assertSame( 1, $data['license']['max_activations'] );
+		$this->assertArrayNotHasKey( 'max_activations', $data['license'] );
 		$this->assertArrayNotHasKey( 'payment_reference', $data['license'] );
 
 		// Activated site (www variant, scheme stripped): full data.

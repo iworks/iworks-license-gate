@@ -51,7 +51,6 @@ class TestDuplicates extends WP_UnitTestCase {
 			array(
 				'license_key'     => $license['license_key'],
 				'status'          => 'active',
-				'max_activations' => 1,
 				'created_at'      => current_time( 'mysql' ),
 				'updated_at'      => current_time( 'mysql' ),
 			)
@@ -73,7 +72,6 @@ class TestDuplicates extends WP_UnitTestCase {
 			array(
 				'product_id'      => intval( $product ),
 				'owner_email'     => 'site@example.com',
-				'max_activations' => 5,
 			)
 		);
 		$first  = $licenses->activate_site( $license['license_key'], 'https://example.com/site-a/' );

@@ -115,7 +115,7 @@ class iworks_license_gate_licenses_list_table extends WP_List_Table {
 			$args[] = $like;
 		}
 		// phpcs:enable
-		$total = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$total       = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare( "SELECT COUNT(*) FROM {$table} {$where}", $args ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 		$args[]      = $per_page;
@@ -154,8 +154,8 @@ class iworks_license_gate_licenses_list_table extends WP_List_Table {
 	 * @return string
 	 */
 	public function column_license_key( array $item ): string {
-		$url = admin_url( 'admin.php?page=iworks-license-gate&view=' . rawurlencode( $item['license_key'] ) );
-		$out = '<code><a href="' . esc_url( $url ) . '">' . esc_html( $item['license_key'] ) . '</a></code>';
+		$url  = admin_url( 'admin.php?page=iworks-license-gate&view=' . rawurlencode( $item['license_key'] ) );
+		$out  = '<code><a href="' . esc_url( $url ) . '">' . esc_html( $item['license_key'] ) . '</a></code>';
 		$out .= ' <button type="button" class="button-link iwlg-copy-key" data-key="' . esc_attr( $item['license_key'] ) . '" aria-label="' . esc_attr__( 'Copy license key', 'iworks-license-gate' ) . '"><span class="dashicons dashicons-admin-page" aria-hidden="true"></span></button>';
 		$out .= '<div class="row-actions">';
 		$out .= '<span class="edit"><a href="' . esc_url( admin_url( 'admin.php?page=iworks-license-gate&edit=' . $item['id'] ) ) . '">' . esc_html__( 'Edit', 'iworks-license-gate' ) . '</a></span>';
@@ -170,7 +170,7 @@ class iworks_license_gate_licenses_list_table extends WP_List_Table {
 	 * @return string
 	 */
 	public function column_activations( array $item ): string {
-		return esc_html( $this->licenses->count_activations( intval( $item['id'] ) ) . ' / ' . $item['max_activations'] );
+		return esc_html( (string) $this->licenses->count_activations( intval( $item['id'] ) ) );
 	}
 
 	/**

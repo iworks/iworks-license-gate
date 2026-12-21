@@ -108,10 +108,10 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		add_action( 'template_redirect', array( $this, 'handle_confirmation' ) );
 		add_action( 'profile_update', array( $this, 'maybe_confirm_on_profile_save' ) );
 		/**
-		 * Roles: register on activation and lazily (for installs activated
-		 * before the roles existed); unregister on uninstall.
+		 * Roles: register on init (translations must be loaded before
+		 * add_role labels) and on activation; unregister on uninstall.
 		 */
-		self::register_roles();
+		add_action( 'init', array( __CLASS__, 'register_roles' ) );
 		add_action( 'iworks/iworks-license-gate/register_activation_hook', array( __CLASS__, 'register_roles' ) );
 		add_action( 'iworks/iworks-license-gate/register_uninstall_hook', array( __CLASS__, 'unregister_roles' ) );
 	}

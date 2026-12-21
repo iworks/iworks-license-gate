@@ -74,11 +74,11 @@ version lives only in `package.json`.
 
 ## Data model (custom tables, installed via dbDelta)
 
-| Table                             | Key columns                                                                                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `iworks_license_gate_products`    | slug (unique), name, version, type (`plugin/theme`), changelog_url, changelog (cache) — package path computed as `<storage>/<type>/<slug>-<version>.zip`, never stored                           |
-| `iworks_license_gate_licenses`    | license_key (unique, plain text), status (`active/expired/revoked/disabled`), product_id, user_id, owner_email, max_activations, expiry_date, subscription_id, payment_reference, reminders_sent |
-| `iworks_license_gate_activations` | license_id, site_url (normalized host+path), token (unique), status, last_check                                                                                                                  |
+| Table                             | Key columns                                                                                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `iworks_license_gate_products`    | slug (unique), name, version, type (`plugin/theme`), changelog_url, changelog (cache) — package path computed as `<storage>/<type>/<slug>-<version>.zip`, never stored          |
+| `iworks_license_gate_licenses`    | license_key (unique, plain text), status (`active/expired/revoked/disabled`), product_id, user_id, owner_email, expiry_date, subscription_id, payment_reference, reminders_sent |
+| `iworks_license_gate_activations` | license_id, site_url (normalized host+path), token (unique), status, last_check                                                                                                 |
 
 - Keys: `IWL-XXXXX-XXXXX-XXXXX`, charset `A-HJ-NP-Z2-9` (32 chars), 75-bit
   entropy, generated with `random_int`. Stored plain by design (admin can

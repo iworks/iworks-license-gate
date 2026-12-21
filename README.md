@@ -19,7 +19,7 @@ The plugin is available also on [GitHub - iWorks License Gate](https://github.co
 - **Management**: a **License Gate** admin screen — licenses list (search,
   status filters, detail view with activations), products (plugin slug,
   version, changelog, protected ZIP package) and a settings page (validity,
-  activation limits, email templates).
+  email templates).
 - **Site connection**: REST API (`iworks-license-gate/v1`) with
   `activate` / `check` / `deactivate` endpoints and per-key rate limiting.
 - **Updates**: `/update/<plugin-slug>/<key>/<site-url>` (or

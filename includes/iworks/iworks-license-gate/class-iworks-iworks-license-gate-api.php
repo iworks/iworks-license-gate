@@ -197,6 +197,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 */
 	public function route_plugin( WP_REST_Request $request ) {
 		$slug = (string) $request->get_param( 'slug' );
+		$this->debug_log( sprintf( 'plugin request: ip=%s slug=%s', isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '', $slug ) );
 		$rate = $this->check_rate_limit( 'plugin:' . $slug );
 		if ( is_wp_error( $rate ) ) {
 			return $rate;
@@ -236,6 +237,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		if ( '' !== $changelog ) {
 			$data['changelog'] = $changelog;
 		}
+		$this->debug_log( 'plugin answer: ' . wp_json_encode( $data ) );
 		return rest_ensure_response( $data );
 	}
 
@@ -313,13 +315,13 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 				);
 			}
 			$data['license'] = array(
-				'license_key'     => (string) $license['license_key'],
-				'status'          => (string) $license['status'],
-				'expiry_date'     => (string) $license['expiry_date'],
-				'site_url'        => (string) $license['site_url'],
-				'max_activations' => intval( $license['max_activations'] ),
-				'created_at'      => (string) $license['created_at'],
-				'product'         => $product_data,
+				'license_key'   => (string) $license['license_key'],
+				'status'        => (string) $license['status'],
+				'expiry_date'   => (string) $license['expiry_date'],
+				'site_url'      => (string) $license['site_url'],
+				'registered_at' => (string) ( $license['registered_at'] ?? '' ),
+				'created_at'    => (string) $license['created_at'],
+				'product'       => $product_data,
 			);
 		}
 		/**
@@ -355,6 +357,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 */
 	public function route_version( WP_REST_Request $request ) {
 		$slug = (string) $request->get_param( 'slug' );
+		$this->debug_log( sprintf( 'version request: ip=%s slug=%s', isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '', $slug ) );
 		$rate = $this->check_rate_limit( 'version:' . $slug );
 		if ( is_wp_error( $rate ) ) {
 			return $rate;
@@ -383,6 +386,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		if ( '' !== $changelog ) {
 			$data['changelog'] = $changelog;
 		}
+		$this->debug_log( 'version answer: ' . wp_json_encode( $data ) );
 		return rest_ensure_response( $data );
 	}
 
@@ -456,6 +460,9 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 			}
 			if ( false !== strpos( $code, 'db-insert' ) ) {
 				$status = 500;
+			}
+			if ( false !== strpos( $code, 'license-in-use' ) ) {
+				$status = 409;
 			}
 			$result->add_data( array( 'status' => $status ), $code );
 			return $result;

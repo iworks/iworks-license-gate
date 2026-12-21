@@ -137,7 +137,7 @@ never `get_table()` concatenation.
   `<storage>/<type>/<slug>-<version>.zip` (see below).
 - `licenses` → `iworks_license_gate_licenses` — license_key (unique, plain),
   status (`active|expired|revoked|disabled`), product_id, user_id, owner_email,
-  max_activations, expiry_date, subscription_id, payment_reference,
+  expiry_date, subscription_id, payment_reference,
   reminders_sent (CSV of day-thresholds already emailed), timestamps.
 - `activations` → `iworks_license_gate_activations` — license_id, site_url
   (normalized host+path), token (unique), status, last_check, timestamps. Kept
@@ -167,7 +167,12 @@ Key facts:
 - `normalize_site()` strips scheme/`www`/trailing slash so subdirectory
   installs of a registered domain match.
 - `activate_site()` re-activates a previously deactivated site on its old
-  token; enforces `max_activations`.
+  token; unlimited activations; registered_at (first registration) and
+  registered_data (JSON: ip, browser, metadata) captured from the request;
+  registration rules: a license with empty registered_at/site_url can be
+  attached to any site; a bound license accepts registration only for the
+  same site (scheme and www prefix ignored) — anything else answers
+  `license-in-use` (409); a registered activation blocks other sites too.
 - `renew_license()` extends from `max( now, current expiry )` and clears
   `reminders_sent`; `extend_license( $subscription_id )` is the subscription
   variant.
@@ -223,7 +228,7 @@ omitted when the changelog has no section for that version.
 answers `valid`/`expired` ("yes"/"no"; expired keys keep
 `valid: "yes"`). A correct check also returns the full license data
 in the `license` object: `license_key`, `status`, `expiry_date`,
-`site_url`, `max_activations`, `created_at`, `product`
+`site_url`, `created_at`, `product`
 (slug/name/type or null); internal fields (payment reference,
 subscription id, reminders, user id) are never exposed. Flat
 `expiry_date` and `product` are added only when `site_url` matches
