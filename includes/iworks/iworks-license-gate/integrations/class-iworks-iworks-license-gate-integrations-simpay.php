@@ -12,7 +12,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-3.0-or-later
- * @since   1.1.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -26,14 +26,14 @@ require_once dirname( __DIR__, 3 ) . '/class-iworks-iworks-license-gate-base.php
 /**
  * WP Simple Pay integration for iWorks License Gate.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_license_gate_base {
 
 	/**
 	 * Licenses service.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var iworks_iworks_license_gate_licenses
 	 */
 	private $licenses;
@@ -41,7 +41,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Class constructor.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 */
 	public function __construct() {
 		parent::__construct();
@@ -74,7 +74,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	 * The metadata name is the plugin prefix + "plugin_key". The product
 	 * is resolved from the form ID already present in the metadata.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param array $args Payment intent arguments (includes metadata).
 	 * @param mixed $form Form instance (when provided by the filter).
@@ -118,7 +118,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Load the licenses service on demand.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return iworks_iworks_license_gate_licenses|null
 	 */
 	private function get_licenses() {
@@ -137,7 +137,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Handle a successful one-time payment.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param object $event         Stripe event.
 	 * @param object $paymentintent Stripe PaymentIntent.
@@ -185,7 +185,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Handle a subscription creation.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param object $event        Stripe event.
 	 * @param object $subscription Stripe subscription.
@@ -234,7 +234,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Handle a subscription renewal invoice.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param object $event        Stripe event.
 	 * @param object $invoice      Stripe invoice.
@@ -282,7 +282,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	 * their subscription_id attached); otherwise a new one-year license
 	 * is created and the key is emailed.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int    $product_id Product ID.
 	 * @param string $email      Owner email.
@@ -354,7 +354,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Extract the customer email from a Stripe object.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param object $object Stripe PaymentIntent or Subscription.
 	 * @return string Email or empty string.
@@ -388,7 +388,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	 * Reads the "license_product" metadata value or maps the Stripe
 	 * checkout session/form through the filter.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param object $object Stripe PaymentIntent or Subscription.
 	 * @return int Product ID (0 when unmapped).
@@ -415,7 +415,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 		 *
 		 * @param int    $product_id Product ID.
 		 * @param object $object     Stripe PaymentIntent or Subscription.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		return intval( apply_filters( 'iworks-license-gate/simpay/product_id', $product_id, $object ) );
 	}
@@ -427,7 +427,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	 * standard WP user notification (set-password flow). Also schedules the
 	 * confirmation reminder via the accounts service.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $email Buyer email.
 	 * @return int User ID.
@@ -471,7 +471,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Send the license key email to the buyer.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $license License row.
 	 * @return bool
@@ -521,7 +521,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Portal page URL (page containing the portal shortcode).
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function get_portal_url(): string {
@@ -538,7 +538,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Replace email template placeholders.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $text         Template.
 	 * @param array  $placeholders Placeholder => value.

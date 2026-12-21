@@ -8,7 +8,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-2.0
- * @since   1.0.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -128,7 +128,7 @@ class iworks_iworks_license_gate_cron extends iworks_iworks_license_gate_base {
 	 * (Account confirmation reminders/cleanup run on the same hook via
 	 * the accounts class.)
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function run_daily_jobs() {
@@ -147,7 +147,7 @@ class iworks_iworks_license_gate_cron extends iworks_iworks_license_gate_base {
 	/**
 	 * Send renewal reminder emails.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param iworks_iworks_license_gate_licenses $licenses Licenses service.
 	 * @return void
@@ -181,7 +181,7 @@ class iworks_iworks_license_gate_cron extends iworks_iworks_license_gate_base {
 	/**
 	 * Send a single renewal reminder email.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array  $license  License row.
 	 * @param int    $days     Threshold in days.
@@ -210,7 +210,7 @@ class iworks_iworks_license_gate_cron extends iworks_iworks_license_gate_base {
 	/**
 	 * Portal page URL.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function get_portal_url(): string {

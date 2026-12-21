@@ -6,7 +6,7 @@
  *
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
- * @since   1.0.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -96,7 +96,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	/**
 	 * Get sanitized table name by key.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $key Table key: products, licenses or activations.
 	 * @return string Full table name (with prefix) or empty string.

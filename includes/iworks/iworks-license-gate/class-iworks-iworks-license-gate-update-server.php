@@ -10,7 +10,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-3.0-or-later
- * @since   1.1.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -24,14 +24,14 @@ require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php
 /**
  * Update server for iWorks License Gate.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gate_base {
 
 	/**
 	 * Query vars used by the rewrite endpoint.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string[]
 	 */
 	const QUERY_VARS = array( 'iwlg_update', 'iwlg_key', 'iwlg_site' );
@@ -39,7 +39,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Licenses service.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var iworks_iworks_license_gate_licenses
 	 */
 	private $licenses;
@@ -47,7 +47,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Class constructor.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 */
 	public function __construct() {
 		parent::__construct();
@@ -60,7 +60,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Add the /update/<slug>/<key>/<site-url> rewrite rule.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function add_rewrite_rule() {
@@ -74,7 +74,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Flush rewrite rules on activation.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function flush_rewrite_rules() {
@@ -85,7 +85,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Register the endpoint query vars.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string[] $vars Registered query vars.
 	 * @return string[]
@@ -100,7 +100,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	 * Supports both the rewrite form and the query-string form
 	 * (?update=<slug>&key=<key>&site-url=<url>).
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function handle_request() {
@@ -126,7 +126,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Validate the request and serve update info or the package.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $slug Plugin slug.
 	 * @param string $key  License key.
@@ -168,7 +168,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 		 * @param bool  $covers  Whether the license covers the product.
 		 * @param array $license License row.
 		 * @param array $product Product row.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		$covers = apply_filters( 'iworks-license-gate/update/license_covers_product', $this->licenses->license_covers_product( $license, $product ), $license, $product );
 		if ( ! $covers ) {
@@ -204,7 +204,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Send JSON update information.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $license License row.
 	 * @param array $product Product row.
@@ -241,7 +241,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Stream the plugin ZIP via PHP from outside the document root.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $license License row.
 	 * @param array $product Product row.
@@ -255,7 +255,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Send an error response and exit.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int    $status  HTTP status code.
 	 * @param string $message Error message.
@@ -280,7 +280,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	 * Buckets are keyed by credential + client IP hash and expire quickly,
 	 * so unauthenticated callers cannot grow the options table.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $bucket Bucket name.
 	 * @return true|WP_Error
@@ -315,7 +315,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	/**
 	 * Log a message via Simple History helper.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $message Message.
 	 * @param array  $data    Context data.

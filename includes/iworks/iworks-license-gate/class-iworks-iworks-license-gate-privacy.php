@@ -13,7 +13,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-3.0-or-later
- * @since   1.1.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -27,14 +27,14 @@ require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php
 /**
  * Privacy (exporters / erasers) for iWorks License Gate.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base {
 
 	/**
 	 * Placeholder email used when a retained billing record is anonymized.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const ANONYMIZED_EMAIL = 'anonymized@anonymized.invalid';
@@ -42,7 +42,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Class constructor.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 */
 	public function __construct() {
 		parent::__construct();
@@ -53,7 +53,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Register the personal data exporter.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $exporters Exporters.
 	 * @return array
@@ -69,7 +69,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Register the personal data eraser.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $erasers Erasers.
 	 * @return array
@@ -85,7 +85,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Export personal data by email address.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $email_address Email address of the data subject.
 	 * @param int    $page          Page (unused, all data is returned at once).
@@ -126,7 +126,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	 * identifiers are removed from those rows. Licenses without billing data
 	 * are deleted together with their activations.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $email_address Email address of the data subject.
 	 * @param int    $page          Page (unused, everything is done at once).
@@ -202,7 +202,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Get licenses owned by an email address.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $email Email address.
 	 * @return array[] License rows.
@@ -219,7 +219,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Get activations of all licenses owned by an email address.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $email Email address.
 	 * @return array[] Activation rows with the license key added.
@@ -240,7 +240,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Export license rows as personal-data items.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array[] $licenses License rows.
 	 * @return array[]
@@ -263,7 +263,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Export activation rows as personal-data items.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array[] $activations Activation rows.
 	 * @return array[]
@@ -284,7 +284,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Delete a license row together with its activations.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $license_id License ID.
 	 * @return int Number of removed rows.
@@ -302,7 +302,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Get the prefixed licenses table name.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function get_licenses_table(): string {
@@ -312,7 +312,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Get the prefixed activations table name.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function get_activations_table(): string {
@@ -322,7 +322,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	/**
 	 * Get the shared db instance.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return iworks_iworks_license_gate_db
 	 */
 	private function get_db() {

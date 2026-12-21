@@ -97,7 +97,7 @@ class iworks_license_gate_client {
 	/**
 	 * Get (or create) the client instance for a product.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $args {
 	 *     Client configuration.
@@ -135,7 +135,7 @@ class iworks_license_gate_client {
 	/**
 	 * Init hooks.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function action_init(): void {
@@ -159,7 +159,7 @@ class iworks_license_gate_client {
 	/**
 	 * Weekly cron hook name for this product.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function cron_hook(): string {
@@ -169,7 +169,7 @@ class iworks_license_gate_client {
 	/**
 	 * Schedule the weekly license check.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function schedule_weekly_check(): void {
@@ -185,7 +185,7 @@ class iworks_license_gate_client {
 	 * Skips silently when no key is saved; a network failure keeps the
 	 * last known status.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function run_scheduled_check(): void {
@@ -198,7 +198,7 @@ class iworks_license_gate_client {
 	/**
 	 * Register the "iWorks Licenses" settings screen.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function action_admin_menu(): void {
@@ -230,7 +230,7 @@ class iworks_license_gate_client {
 	 *         'settings_url' => (string) Optional custom key-entry URL,
 	 *     )
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return array<int, array>
 	 */
 	private function get_rows(): array {
@@ -241,7 +241,7 @@ class iworks_license_gate_client {
 	/**
 	 * Render the "iWorks Licenses" settings screen.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function render_page(): void {
@@ -513,7 +513,7 @@ class iworks_license_gate_client {
 	 * Nonce + capability protected; answers only for the product this
 	 * client instance manages.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function ajax_reveal_key(): void {
@@ -542,7 +542,7 @@ class iworks_license_gate_client {
 	 * date is only returned when the checked site is the activated
 	 * one).
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function valid_till_label(): string {
@@ -565,7 +565,7 @@ class iworks_license_gate_client {
 	 * returns silently so another client instance (several products
 	 * share the same AJAX action) can answer the request.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function ajax_check_license(): void {
@@ -628,7 +628,7 @@ class iworks_license_gate_client {
 	/**
 	 * Handle the license key save from the settings screen.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function handle_save_key(): void {
@@ -679,7 +679,7 @@ class iworks_license_gate_client {
 	 * Show a non-dismissible warning on every admin screen for each
 	 * iWorks pro plugin without a valid license.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function action_admin_notices(): void {
@@ -757,7 +757,7 @@ class iworks_license_gate_client {
 	/**
 	 * The URL of the screen where the license key can be entered.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $row License row.
 	 * @return string
@@ -773,7 +773,7 @@ class iworks_license_gate_client {
 	/**
 	 * Mask a license key, keeping only the first and last 4 characters.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $key License key.
 	 * @return string
@@ -784,7 +784,7 @@ class iworks_license_gate_client {
 	 * The mask always shows this number of dots, no matter how long
 	 * the actually entered key is.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 */
 	private const KEY_LENGTH = 21;
 
@@ -793,7 +793,7 @@ class iworks_license_gate_client {
 	 * length of a proper key (the entered key may be shorter or
 	 * longer, the mask stays the same).
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @param string $key Unused; kept for signature stability.
 	 * @return string
 	 */
@@ -804,7 +804,7 @@ class iworks_license_gate_client {
 	/**
 	 * Inject a license-gated update into the update-plugins transient.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param object $transient Update plugins transient.
 	 * @return object
@@ -839,7 +839,7 @@ class iworks_license_gate_client {
 	/**
 	 * Provide plugin information for the "View details" dialog.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param false|object|array $result The result of the plugins_api call.
 	 * @param string             $action The requested action.
@@ -870,7 +870,7 @@ class iworks_license_gate_client {
 	/**
 	 * Find the plugin file of this product within the installed plugins.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return string|null Plugin file path relative to the plugins directory.
 	 */
 	private function get_plugin_file(): ?string {
@@ -897,7 +897,7 @@ class iworks_license_gate_client {
 	/**
 	 * Get the saved license key.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	public function get_license_key(): string {
@@ -911,7 +911,7 @@ class iworks_license_gate_client {
 	 * use the old separate key/status options are migrated on the
 	 * fly; the old options are removed once the new one is written.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return array {
 	 *     @type string     $key     License key, empty string when none.
 	 *     @type array|null $license Last license check (result + checked_at).
@@ -960,7 +960,7 @@ class iworks_license_gate_client {
 	 *
 	 *     add_filter( 'iworks/license-gate-client/debug', '__return_true' );
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @param string $message Log line.
 	 * @return void
 	 */
@@ -977,7 +977,7 @@ class iworks_license_gate_client {
 	/**
 	 * Merge and store parts of the client data array.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @param array $parts Data parts to overwrite.
 	 * @return void
 	 */
@@ -993,7 +993,7 @@ class iworks_license_gate_client {
 	/**
 	 * Save the license key.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $key License key.
 	 * @return void
@@ -1014,7 +1014,7 @@ class iworks_license_gate_client {
 	/**
 	 * Activate the saved license key for the current site.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return array|WP_Error Decoded server response or error.
 	 */
 	public function activate() {
@@ -1034,7 +1034,7 @@ class iworks_license_gate_client {
 	/**
 	 * Deactivate the site.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $token Token returned by activation.
 	 * @return array|WP_Error Decoded server response or error.
@@ -1049,7 +1049,7 @@ class iworks_license_gate_client {
 	/**
 	 * Check the latest available version of the product.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return array|WP_Error Array with version, last_update, changelog or error.
 	 */
 	public function check_version() {
@@ -1080,7 +1080,7 @@ class iworks_license_gate_client {
 	 * same "update" slot as check_version(); a network failure keeps the
 	 * cached value.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return array|WP_Error Decoded product data or error.
 	 */
 	public function check_product() {
@@ -1105,7 +1105,7 @@ class iworks_license_gate_client {
 	/**
 	 * The last known update data (from the cache only).
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return array|null Cached update data with "data" and "checked_at", null when never checked.
 	 */
 	public function get_update_data(): ?array {
@@ -1120,7 +1120,7 @@ class iworks_license_gate_client {
 	 * successful result is cached (used by the weekly cron and the
 	 * admin notice); a network failure keeps the last known status.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return array|WP_Error Decoded response (valid, expired[, expiry_date, product]) or error.
 	 */
 	public function check_license() {
@@ -1159,7 +1159,7 @@ class iworks_license_gate_client {
 	/**
 	 * The last known license status (from the cache only).
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return array|null Cached status with "result" and "checked_at", null when never checked.
 	 */
 	public function get_license_status(): ?array {
@@ -1169,7 +1169,7 @@ class iworks_license_gate_client {
 	/**
 	 * Whether an update is available.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return bool|WP_Error True when a newer version exists, false otherwise.
 	 */
 	public function has_update() {
@@ -1184,7 +1184,7 @@ class iworks_license_gate_client {
 	/**
 	 * Build a full API path for the configured API version.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $route Route path, e.g. "/activate".
 	 * @return string Path starting with /wp-json.
@@ -1201,7 +1201,7 @@ class iworks_license_gate_client {
 	 * it. Without a saved key the URL is still returned (WordPress uses
 	 * it for the update offer) but the server answers 403.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 * @return string Download URL.
 	 */
 	public function download_url(): string {
@@ -1222,7 +1222,7 @@ class iworks_license_gate_client {
 	/**
 	 * Perform a request against the license server.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $path  API path starting with /wp-json.
 	 * @param array  $body  Request body.

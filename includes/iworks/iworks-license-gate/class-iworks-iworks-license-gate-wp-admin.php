@@ -7,7 +7,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-2.0
- * @since   1.0.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -28,7 +28,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Licenses service.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var iworks_iworks_license_gate_licenses
 	 */
 	private $licenses;
@@ -36,7 +36,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Page hook suffixes.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var array
 	 */
 	private $pages = array();
@@ -70,7 +70,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 * "Core" or "Posts page" next to a page title) instead of an extra
 	 * column. Labels: portal page, changelog page and product page.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param string[] $states Post states.
 	 * @param WP_Post  $post   Post object.
@@ -100,7 +100,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Add a "Licenses" column to the users list.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string[] $columns Columns.
 	 * @return string[]
@@ -113,7 +113,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Render the "Licenses" column: active license count for the user.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $output      Column HTML.
 	 * @param string $column_name Column name.
@@ -185,7 +185,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 * Checks that a product is selected and the expiry date is present,
 	 * parseable and in the future.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int    $product_id  Selected product ID.
 	 * @param string $expiry_date Raw expiry date string (YYYY-MM-DD).
@@ -233,7 +233,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Load the licenses service.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return iworks_iworks_license_gate_licenses|null
 	 */
 	private function get_licenses() {
@@ -252,7 +252,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Register the admin menu.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function admin_menu() {
@@ -287,7 +287,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Instantiate and prepare the licenses list table.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function prepare_licenses_table() {
@@ -298,7 +298,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Load the licenses list table class.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function require_list_table() {
@@ -314,7 +314,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Render the licenses page.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function render_licenses_page() {
@@ -380,7 +380,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Render the add/edit license form.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param iworks_iworks_license_gate_licenses $licenses Licenses service.
 	 * @param int                                 $id       License ID (0 to add).
@@ -500,7 +500,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Render a single license with activations.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param iworks_iworks_license_gate_licenses $licenses Licenses service.
 	 * @param string                              $license_key License key.
@@ -562,7 +562,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Render the products page.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function render_products_page() {
@@ -733,7 +733,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Render the add/edit product form.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param iworks_iworks_license_gate_licenses $licenses Licenses service.
 	 * @param int                                 $id       Product ID (0 to add).
@@ -952,7 +952,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 * Lists all versions of the product (newest first) and provides
 	 * add / edit / delete handling.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param object $licenses Licenses service.
 	 * @param int    $product_id Product ID.
@@ -1032,7 +1032,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Modal template and script for versions CRUD (wp.template).
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $product_id Product ID.
 	 * @return void
@@ -1157,7 +1157,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Handle the product version form submission (admin-post).
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function save_product_version() {
@@ -1196,7 +1196,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Handle the versions import from changelog (admin-post via nonce link).
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function import_versions_from_changelog() {
@@ -1227,7 +1227,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Handle the product version deletion (admin-post via nonce link).
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function delete_product_version() {
@@ -1255,7 +1255,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Handle the product form submission (admin-post).
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function save_product() {
@@ -1302,7 +1302,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * AJAX handler returning product data for the preview modal.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function ajax_product_preview() {
@@ -1368,7 +1368,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 * textarea can be filled without a page reload. The content is
 	 * stored with the product when the form is submitted.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function ajax_fetch_changelog() {
@@ -1396,7 +1396,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	/**
 	 * Handle the license form submission (admin-post).
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function save_license() {

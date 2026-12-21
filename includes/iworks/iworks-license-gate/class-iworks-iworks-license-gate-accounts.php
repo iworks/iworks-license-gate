@@ -8,7 +8,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-3.0-or-later
- * @since   1.1.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -22,14 +22,14 @@ require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php
 /**
  * Accounts service for iWorks License Gate.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_base {
 
 	/**
 	 * User meta key: confirmation status.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const META_CONFIRMED = '_iw_license_gate_confirmed';
@@ -40,7 +40,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * Assigned on purchase and never removed — a customer without an active
 	 * license is still a customer (potential).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const ROLE_CUSTOMER = 'iworks_license_gate_customer';
@@ -51,7 +51,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * Default role for portal registration, so new (not yet purchasing)
 	 * accounts are easy to filter on the users screen.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const ROLE_AWAITING = 'iworks_license_gate_awaiting';
@@ -59,7 +59,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Roles the assignment helper is allowed to replace.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @var string[]
 	 */
 	const REPLACEABLE_ROLES = array( 'subscriber', self::ROLE_AWAITING, self::ROLE_CUSTOMER );
@@ -67,7 +67,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * User meta key: confirmation token.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const META_TOKEN = '_iw_license_gate_confirm_token';
@@ -75,7 +75,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * User meta key: registration timestamp.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const META_REGISTERED = '_iw_license_gate_registered';
@@ -83,7 +83,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * User meta key: number of reminders sent.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const META_REMINDERS = '_iw_license_gate_confirm_reminders';
@@ -91,7 +91,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Query var for the confirmation link.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const QUERY_VAR = 'iwlg-confirm';
@@ -99,7 +99,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Class constructor.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 */
 	public function __construct() {
 		parent::__construct();
@@ -119,7 +119,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Register the plugin roles (idempotent).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public static function register_roles() {
@@ -140,7 +140,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * Role display names live in the wp_user_roles option; core has
 	 * no rename API, so the option is updated directly.
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 * @param string $role Role slug.
 	 * @param string $name New display name.
 	 * @return void
@@ -161,7 +161,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Unregister the plugin roles (uninstall only).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public static function unregister_roles() {
@@ -177,7 +177,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * with elevated roles (admin, editor, shop_manager, ...) are never
 	 * downgraded.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param int    $user_id User ID.
 	 * @param string $role    Role slug: ROLE_CUSTOMER or ROLE_AWAITING.
@@ -201,7 +201,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Register a newly created customer account.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $user_id User ID.
 	 * @return void
@@ -222,7 +222,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * Accounts that never went through the purchase flow (no registration
 	 * meta) are treated as confirmed.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $user_id User ID.
 	 * @return bool
@@ -238,7 +238,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Build the confirmation URL for a user.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $user_id User ID.
 	 * @return string
@@ -259,7 +259,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Handle the confirmation link on template_redirect.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function handle_confirmation() {
@@ -285,7 +285,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		 * Fires after an account has been confirmed.
 		 *
 		 * @param int $user_id User ID.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		do_action( 'iworks-license-gate/account/confirmed', intval( $user->ID ) );
 		wp_safe_redirect( home_url( '/?iwlg-confirmed=1' ) );
@@ -295,7 +295,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Find a user by confirmation token.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $token Token.
 	 * @return WP_User|null
@@ -321,7 +321,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Daily cron: reminders for unconfirmed accounts and cleanup.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function run_daily() {
@@ -363,7 +363,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Delete an unconfirmed account, keeping its licenses.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $user_id User ID.
 	 * @return void
@@ -386,7 +386,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		 *
 		 * @param int    $user_id User ID.
 		 * @param string $email   Account email.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		do_action( 'iworks-license-gate/account/before_delete_unconfirmed', $user_id, $email );
 		if ( is_multisite() ) {
@@ -400,7 +400,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Send the confirmation email.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int  $user_id User ID.
 	 * @param bool $reminder Whether this is a reminder (uses reminder template).
@@ -433,7 +433,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Parse a comma-separated days option into a list of integers.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $name Option name.
 	 * @return int[]
@@ -450,7 +450,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * Explicitly saving a user profile with a checked flag is not needed;
 	 * admin users created in wp-admin are treated as confirmed.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $user_id User ID.
 	 * @return void

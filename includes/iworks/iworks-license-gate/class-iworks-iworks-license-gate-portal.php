@@ -10,7 +10,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-3.0-or-later
- * @since   1.1.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -24,14 +24,14 @@ require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php
 /**
  * Frontend customer portal for iWorks License Gate.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base {
 
 	/**
 	 * Licenses service.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var iworks_iworks_license_gate_licenses
 	 */
 	private $licenses;
@@ -39,7 +39,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Valid portal sections (menu slugs).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @var string[]
 	 */
 	const SECTIONS = array(
@@ -55,7 +55,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * User meta key for billing data entries.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const META_BILLING = '_iw_license_gate_billing';
@@ -63,7 +63,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Class constructor.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 */
 	public function __construct() {
 		parent::__construct();
@@ -82,7 +82,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * when it is submitted to wp-login.php) and authenticate the user back
 	 * on the portal page instead of the wp-login screen.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $html Default bottom HTML.
 	 * @param array  $args wp_login_form() arguments.
@@ -102,7 +102,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * notice — the user never lands on wp-login.php. Runs on init (fires
 	 * before wp-login.php processes the POST on its own request).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function handle_login() {
@@ -142,7 +142,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * The portal is rendered directly on the page selected in Settings →
 	 * Pages (Customer portal) — there is no shortcode.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function register_shortcode() {
@@ -154,7 +154,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Redirect the legacy "My Licenses" page to the account area.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function redirect_legacy_page() {
@@ -172,7 +172,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Render the portal on the configured portal page.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $content Page content.
 	 * @return string
@@ -191,7 +191,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Warn the admin when no portal page is configured.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function admin_notice_missing_page() {
@@ -228,7 +228,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Load the licenses service.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return iworks_iworks_license_gate_licenses|null
 	 */
 	private function get_licenses() {
@@ -251,7 +251,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * before the account existed, or after privacy anonymization) but a
 	 * matching owner_email.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array[]
 	 */
@@ -275,7 +275,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 *
 	 * Runs on init before any output.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function handle_actions() {
@@ -338,7 +338,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Redirect target for portal POST actions.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param array $args Extra query args (status flags).
 	 * @return void This method always exits.
@@ -362,7 +362,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * The site stays in the user's site list; the connector row is
 	 * removed and the activations (update API) row is deactivated.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function action_deactivate_site() {
@@ -411,7 +411,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * the caller is expected to hide the button otherwise, and this is
 	 * re-checked server-side.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function action_delete_site() {
@@ -445,7 +445,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Resend a license key by email.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function action_resend_key() {
@@ -488,7 +488,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * but flagged as "unverified" (the daily cron re-checks flagged
 	 * sites and promotes them when they become reachable).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function action_add_website() {
@@ -652,7 +652,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * unless the user typed a custom name); the matching activations
 	 * (update API) row is kept in sync.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function action_edit_website() {
@@ -726,7 +726,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Validate a Polish NIP (10 digits + weighted checksum).
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param string $nip Raw VAT number.
 	 * @return bool True when the NIP is valid.
@@ -751,7 +751,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * outbound request. Returns company name, street, postal code and
 	 * city parsed from the registry record.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function ajax_fetch_vat() {
@@ -807,7 +807,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Get a site row by ID.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param int $site_id Site ID.
 	 * @return array|null
@@ -829,7 +829,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Normalize a site URL: lowercase scheme+host, no trailing slash.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $site_url Site URL.
 	 * @return string Normalized URL or empty string.
@@ -853,7 +853,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Check whether a site URL is reachable.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $site Normalized site URL.
 	 * @return bool True when reachable (2xx/3xx).
@@ -866,7 +866,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Fetch a site and check availability, extracting the page title.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param string $site Normalized site URL.
 	 * @return array{available: bool, title: string}
@@ -903,7 +903,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 *
 	 * Reachable sites are promoted to active; unreachable stay flagged.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function recheck_unverified_sites() {
@@ -964,7 +964,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Save a billing data entry (add or edit).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function action_save_billing() {
@@ -1005,7 +1005,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Delete a billing data entry.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function action_delete_billing() {
@@ -1023,7 +1023,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Get the current user's billing entries.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array[]
 	 */
@@ -1035,7 +1035,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Save standard profile data from the portal.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function action_save_settings() {
@@ -1053,7 +1053,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Serve a protected product download (licensed customers only).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function handle_download() {
@@ -1104,7 +1104,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * flow applies, and redirects back with a generic, enumeration-safe
 	 * notice.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	private function handle_registration() {
@@ -1159,7 +1159,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Get the portal page permalink (the page holding the shortcode).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @return string Permalink or empty string when not configured.
 	 */
@@ -1181,7 +1181,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * stripped referers must still land on the portal); the referer and the
 	 * homepage are only fallbacks.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $status Status key: ok, invalid or busy.
 	 * @return void This method always exits.
@@ -1199,7 +1199,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Lightweight rate limit for portal registration (5 per hour per email).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $email Email address.
 	 * @return bool True when allowed.
@@ -1218,7 +1218,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Get a license owned by the current user.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param iworks_iworks_license_gate_licenses|null $licenses  Licenses service.
 	 * @param int                                      $user_id   User ID.
@@ -1243,7 +1243,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	/**
 	 * Render the portal.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	public function render_portal(): string {
@@ -1295,7 +1295,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * delete button; the template receives the message and the
 	 * button labels.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_confirm_modal_template(): string {
@@ -1322,7 +1322,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * (changelog_page_id) and appends the cached changelog text to the
 	 * page content.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param string $content Post content.
 	 * @return string
@@ -1369,7 +1369,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * "%LAST_UPDATE%" its publish date. Unknown placeholders are left
 	 * as-is when the product has no published versions.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param object $licenses Licenses service.
 	 * @param string $content Page content.
@@ -1396,7 +1396,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * date. The slug is case-insensitive; unknown slugs, missing
 	 * products and products without published versions are left as-is.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param object $licenses Licenses service.
 	 * @param string $content Page content.
@@ -1440,7 +1440,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * The rendered HTML is cached for 7 days; the cache is deleted
 	 * whenever the product is saved.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param array $product Product row.
 	 * @return string
@@ -1481,7 +1481,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * Supports headings (#, ##, ###), bullet lists (-, *) and plain
 	 * paragraphs — enough for typical CHANGELOG files.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param string $markdown Cached changelog text.
 	 * @return string Gutenberg block markup.
@@ -1532,7 +1532,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * "[label](url)" becomes a link opening in a new tab with
 	 * rel="nofollow noopener"; everything else is escaped.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param string $text Raw changelog line fragment.
 	 * @return string Safe HTML.
@@ -1557,7 +1557,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * the user sees the action is in progress (add website fetches the
 	 * remote page title and can take a few seconds).
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_busy_script(): string {
@@ -1650,7 +1650,7 @@ HTML;
 	 * code into a short confirmation (or error) so the user can see the
 	 * result of what they did.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return string HTML output, empty when there is no message.
 	 */
 	private function render_flash_notice(): string {
@@ -1679,7 +1679,7 @@ HTML;
 	/**
 	 * Get the account menu items.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, array{label: string, url: string, icon: string}>
 	 */
@@ -1751,7 +1751,7 @@ HTML;
 	/**
 	 * Render the logged-out view (login + registration).
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_logged_out(): string {
@@ -1830,7 +1830,7 @@ HTML;
 	/**
 	 * Render one account section.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $section Section slug.
 	 * @return string
@@ -1872,7 +1872,7 @@ HTML;
 	/**
 	 * Get the licenses of the current user joined with product data.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array[] Each: license row + 'product' row or null.
 	 */
@@ -1892,7 +1892,7 @@ HTML;
 	/**
 	 * Subscriptions section: licenses with their sites.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_section_subscriptions(): string {
@@ -1920,7 +1920,7 @@ HTML;
 	/**
 	 * Render a single license with its connected site.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param iworks_iworks_license_gate_licenses $licenses Licenses service.
 	 * @param array                               $license  License row (+ product).
@@ -2006,7 +2006,7 @@ HTML;
 	/**
 	 * Websites section: all sites of the user + add form.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_section_websites(): string {
@@ -2153,7 +2153,7 @@ HTML;
 	/**
 	 * Downloads section: owned products with protected ZIP download.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_section_downloads(): string {
@@ -2211,7 +2211,7 @@ HTML;
 	/**
 	 * Orders section: purchase history derived from licenses.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_section_orders(): string {
@@ -2255,7 +2255,7 @@ HTML;
 	/**
 	 * Payments section: payment/subscription references.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_section_payments(): string {
@@ -2299,7 +2299,7 @@ HTML;
 	/**
 	 * Billing Data section: address book with add/edit/delete.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_section_billing(): string {
@@ -2506,7 +2506,7 @@ HTML;
 	/**
 	 * Settings section: standard profile data + change password link.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	private function render_section_settings(): string {

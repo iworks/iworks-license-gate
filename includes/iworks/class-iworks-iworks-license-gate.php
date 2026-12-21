@@ -117,7 +117,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 	/**
 	 * Sanitize the "mode" option (radio: development/test/production).
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param string $value Raw option value.
 	 * @return string
@@ -145,7 +145,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 	 * Slug note: wp_posts.post_type is varchar(20), so the prefixed
 	 * slug is shortened to iworks_lg_product.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function register_post_types() {
@@ -184,7 +184,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 	 * Only when the site runs in development or test mode — production
 	 * stays silent.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param WP_Admin_Bar $admin_bar Admin bar instance.
 	 * @return void
@@ -231,7 +231,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 	 * description, and (when WP Simple Pay is active and a payment form is
 	 * attached) the payment form below it.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param string $content Post content.
 	 * @return string
@@ -286,7 +286,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 		 * Filter the data box and payment form rendered on single
 		 * product description pages.
 		 *
-		 * @since 1.3.0
+		 * @since 1.0.0
 		 *
 		 * @param string $box     Product data box HTML (prepended).
 		 * @param string $form    Payment form HTML (appended).

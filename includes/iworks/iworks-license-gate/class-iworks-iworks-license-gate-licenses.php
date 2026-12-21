@@ -8,7 +8,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-3.0-or-later
- * @since   1.1.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -22,14 +22,14 @@ require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php
 /**
  * Licenses service for iWorks License Gate.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_base {
 
 	/**
 	 * Allowed license statuses.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string[]
 	 */
 	const STATUSES = array( 'active', 'expired', 'revoked', 'disabled' );
@@ -40,7 +40,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * The type also selects the package subdirectory inside the storage
 	 * directory: <storage>/<type>/<slug>-<version>.zip.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @var string[]
 	 */
 	const PRODUCT_TYPES = array( 'plugin', 'theme' );
@@ -48,7 +48,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Allowed statuses for product versions.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @var string[]
 	 */
 	const VERSION_STATUSES = array( 'draft', 'published' );
@@ -56,7 +56,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Allowed pricing types for product versions.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @var string[]
 	 */
 	const VERSION_PRICE_TYPES = array( 'free', 'paid' );
@@ -64,7 +64,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * License key prefix.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const KEY_PREFIX = 'IWL';
@@ -72,7 +72,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Database class instance.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var iworks_iworks_license_gate_db
 	 */
 	private $db;
@@ -80,7 +80,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Class constructor.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 */
 	public function __construct() {
 		parent::__construct();
@@ -94,7 +94,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get database instance.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return iworks_iworks_license_gate_db|null
 	 */
 	public function get_db() {
@@ -104,7 +104,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Generate a new license key: IWL-XXXXX-XXXXX-XXXXX.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return string
 	 */
 	public function generate_key(): string {
@@ -126,7 +126,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Normalize a license key provided by a client.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $key Raw key.
 	 * @return string Uppercased, trimmed key.
@@ -141,7 +141,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Strips the scheme, www prefix and trailing slash so that
 	 * subdirectory installations of a registered domain match.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $url Raw site URL.
 	 * @return string Normalized host (with optional path).
@@ -160,7 +160,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Create a license.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $args {
 	 *     License arguments.
@@ -233,7 +233,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		 * Fires after a license has been created.
 		 *
 		 * @param array $license License row.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		do_action( 'iworks-license-gate/license/created', $license );
 		return $license;
@@ -242,7 +242,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get a license by its key.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $key License key.
 	 * @return array|null License row or null.
@@ -264,7 +264,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get a license by ID.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $id License ID.
 	 * @return array|null License row or null.
@@ -282,7 +282,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Records the first registration date and request data; later calls
 	 * never overwrite them.
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 *
 	 * @param int    $license_id License ID.
 	 * @param string $site_url   Site URL to bind.
@@ -300,7 +300,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get all activations of a license.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $license_id License ID.
 	 * @return array[] List of activation rows.
@@ -318,7 +318,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Check whether a license is currently usable.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $license License row.
 	 * @return true|WP_Error
@@ -337,7 +337,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Whether the license already has an active, registered activation on
 	 * a different site (registration transfers are not allowed).
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 *
 	 * @param int    $license_id License ID.
 	 * @param string $site       Normalized site URL of the incoming request.
@@ -362,7 +362,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Collect request data captured at registration time.
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 * @return array{ip:string,browser:string,metadata:array}
 	 */
 	public function collect_registration_data(): array {
@@ -380,7 +380,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		 * Filters the registration data stored with an activation.
 		 *
 		 * @param array $data {ip, browser, metadata}.
-		 * @since 1.3.2
+		 * @since 1.0.0
 		 */
 		return (array) apply_filters(
 			'iworks/license-gate/registration-data',
@@ -395,7 +395,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Count active activations of a license.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $license_id License ID.
 	 * @return int
@@ -410,7 +410,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Activate a site on a license.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $license_key License key.
 	 * @param string $site_url    Site URL.
@@ -528,7 +528,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		 *
 		 * @param array $activation Activation row.
 		 * @param array $license    License row.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		do_action( 'iworks-license-gate/license/activated', $activation, $license );
 		return $this->prepare_activation_response( $license, $activation );
@@ -537,7 +537,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Find an activation by license and site.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int    $license_id License ID.
 	 * @param string $site       Normalized site URL.
@@ -564,7 +564,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * registered in the sites table and, when the license has an
 	 * attached user, added to that user's sites.
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 *
 	 * @param array  $license  License row.
 	 * @param string $site_url Raw site URL from the check request.
@@ -635,7 +635,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Find an activation by instance token.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $token Instance token.
 	 * @return array|null Activation row or null.
@@ -654,7 +654,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Check an instance token and update the last check-in.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $token Instance token.
 	 * @return array|WP_Error License data or error.
@@ -679,7 +679,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Deactivate a site by instance token.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $token Instance token.
 	 * @return true|WP_Error
@@ -703,7 +703,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		 *
 		 * @param array $activation Activation row.
 		 * @param array $license    License row or null.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		do_action( 'iworks-license-gate/license/deactivated', $activation, $license );
 		return true;
@@ -712,7 +712,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Update an activation row.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int   $id   Activation ID.
 	 * @param array $data Column => value pairs.
@@ -727,7 +727,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Update the last check timestamp of an activation.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $activation Activation row.
 	 * @return void
@@ -745,7 +745,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Build the response payload for an activation.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $license    License row.
 	 * @param array $activation Activation row.
@@ -773,7 +773,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 *
 	 * Extends from the later of "now" and the current expiry date.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $subscription_id Subscription reference.
 	 * @param int    $days            Number of days to extend.
@@ -794,7 +794,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Renew a license by ID.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $license_id License ID.
 	 * @param int $days       Number of days to extend. 0 uses the default validity.
@@ -835,7 +835,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		 * Fires after a license has been renewed.
 		 *
 		 * @param array $license License row.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		do_action( 'iworks-license-gate/license/renewed', $license );
 		return $license;
@@ -844,7 +844,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Update a license row.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int   $id   License ID.
 	 * @param array $data Column => value pairs.
@@ -862,7 +862,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Used to detect renewals: a repeat payment for a product the buyer
 	 * already owns extends this license instead of creating a duplicate.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param int    $user_id    Buyer user ID (0 when unknown).
 	 * @param string $email      Buyer email.
@@ -902,7 +902,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Set the status of a license.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int    $license_id License ID.
 	 * @param string $status     One of the STATUSES.
@@ -925,7 +925,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Expire all licenses past their expiry date.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return int Number of expired licenses.
 	 */
 	public function expire_overdue(): int {
@@ -956,7 +956,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get licenses due for a renewal reminder.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $days Days before expiry.
 	 * @return array[] License rows.
@@ -979,7 +979,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Mark a reminder threshold as sent for a license.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $license_id License ID.
 	 * @param int $days       Reminder threshold in days.
@@ -1004,7 +1004,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get a product by ID.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $id Product ID.
 	 * @return array|null Product row or null.
@@ -1026,7 +1026,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get a product by changelog page ID (exact match).
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $page_id Page (post) ID.
 	 * @return array|null Product row or null.
@@ -1043,7 +1043,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get a product by plugin slug.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $slug Plugin slug.
 	 * @return array|null Product row or null.
@@ -1061,7 +1061,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get the current (newest published) version of a product.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $product_id Product ID.
 	 * @return string Version string or empty when no published version exists.
@@ -1074,7 +1074,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Delete the cached latest-version data for a product.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $product_id Product ID.
 	 * @return void
@@ -1086,7 +1086,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get the newest published version row of a product.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $product_id Product ID.
 	 * @return array|null Version row (version, publish_date) or null.
@@ -1120,7 +1120,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get all products.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return array[] Product rows.
 	 */
 	public function get_products(): array {
@@ -1137,7 +1137,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * When a changelog URL is set, the changelog is fetched immediately;
 	 * a fetch failure keeps the previous changelog and does not block saving.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array $args {
 	 *     Product data.
@@ -1228,7 +1228,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * post can be attached to at most one product. The post already
 	 * attached to $exclude_product_id is included (it stays selected).
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param int $exclude_product_id Product whose current post stays in the list.
 	 * @return array[] WP_Post objects.
@@ -1259,7 +1259,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * attached to at most one product. The form already attached to
 	 * $exclude_product_id is included (it stays selected).
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param int $exclude_product_id Product whose current form stays in the list.
 	 * @return array[] Rows with ID, post_title.
@@ -1286,7 +1286,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Find the product attached to a WP Simple Pay payment form.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param int $form_id Payment form post ID (metadata.simpay_form_id).
 	 * @return int Product ID (0 when unmapped).
@@ -1310,7 +1310,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Find the product by its 32-char unique key.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param string $unique_key Product unique key.
 	 * @return array|null Product row or null.
@@ -1340,7 +1340,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Find the product whose description post (CPT iworks_lg_product)
 	 * is the given post.
 	 *
-	 * @since 1.3.0
+	 * @since 1.0.0
 	 *
 	 * @param int $post_id Description post ID.
 	 * @return array|null Product row or null.
@@ -1371,7 +1371,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Convention: <storage>/<type>/<slug>-<version>.zip. The path is
 	 * validated against the storage directory on every use.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param array $product Product row.
 	 * @return string|WP_Error Absolute path or error.
@@ -1412,7 +1412,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * GitHub blob URLs (github.com/<user>/<repo>/blob/<ref>/<path>) are
 	 * converted to raw.githubusercontent.com URLs.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $url Changelog URL.
 	 * @return string Normalized URL.
@@ -1433,7 +1433,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Fetch a changelog file from a remote URL.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $url Changelog URL (raw markdown).
 	 * @return string|WP_Error Changelog markdown or error.
@@ -1476,7 +1476,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 *
 	 * Called by the daily cron. Failures keep the previous cached changelog.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 * @return int Number of products whose changelog was refreshed.
 	 */
 	public function refresh_changelogs(): int {
@@ -1507,7 +1507,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Update selected columns of a product.
 	 *
-	 * @since 1.2.0
+	 * @since 1.0.0
 	 *
 	 * @param int      $id   Product ID.
 	 * @param string[] $data Column => value map (not sanitized here).
@@ -1526,7 +1526,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Delete a product.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param int $id Product ID.
 	 * @return bool
@@ -1542,7 +1542,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get all versions of a product, newest first.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $product_id Product ID.
 	 * @return array[] Version rows.
@@ -1563,7 +1563,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get a single product version row.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $id Version row ID.
 	 * @return array|null Version row or null.
@@ -1580,7 +1580,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Save a product version (create or update).
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param array $args {
 	 *     Version data.
@@ -1662,7 +1662,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Runs once a day after changelog refresh; errors for single
 	 * products (e.g. empty changelog) are skipped.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function import_versions_from_changelog_all(): void {
@@ -1690,7 +1690,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * REST /download); the `iworks-license-gate/update/license_covers_product`
 	 * filter can widen it.
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 *
 	 * @param array $license License row.
 	 * @param array $product Product row.
@@ -1708,7 +1708,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * The caller is responsible for authorization; this method only
 	 * checks that the package file exists and streams it.
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 *
 	 * @param array $license License row (passed to the before-serve hook).
 	 * @param array $product Product row.
@@ -1725,7 +1725,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		 *
 		 * @param array $license License row.
 		 * @param array $product Product row.
-		 * @since 1.1.0
+		 * @since 1.0.0
 		 */
 		do_action( 'iworks-license-gate/update/before_serve_package', $license, $product );
 		nocache_headers();
@@ -1752,7 +1752,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Delete a product version row.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $id Version row ID.
 	 * @return bool
@@ -1779,7 +1779,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * markdown characters are ignored). Existing versions of the product
 	 * are updated with the parsed publish date; missing ones are added.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param int $product_id Product ID.
 	 * @return array{imported:int,updated:int}|WP_Error
@@ -1849,7 +1849,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * importer) and collects the body until the next heading of the same
 	 * or higher level. The heading line itself is not part of the result.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param string $changelog Full markdown changelog.
 	 * @param string $version   Version to extract.
@@ -1886,7 +1886,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Validate that a file path stays inside the configured storage directory.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $path Candidate path.
 	 * @return string|WP_Error Real path or error.
@@ -1906,7 +1906,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Get the configured storage directory (outside the document root).
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return string Real path or empty string when not configured.
 	 */
 	public function get_storage_dir(): string {
@@ -1924,7 +1924,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Log a message via Simple History helper.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $message Message.
 	 * @param array  $data    Context data.

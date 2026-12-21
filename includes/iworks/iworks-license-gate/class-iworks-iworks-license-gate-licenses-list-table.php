@@ -7,7 +7,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-2.0
- * @since   1.1.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -19,7 +19,7 @@ if ( class_exists( 'iworks_license_gate_licenses_list_table' ) ) {
 /**
  * Licenses list table.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class iworks_license_gate_licenses_list_table extends WP_List_Table {
 

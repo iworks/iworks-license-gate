@@ -11,7 +11,7 @@
  * @copyright  2026-PLUGIN_TILL_YEAR Marcin Pietrzak
  * @license    http://www.gnu.org/licenses/gpl-2.0.html GNU General Public License v2.0
  * @version    1.0.0
- * @since      1.0.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -429,7 +429,7 @@ class iworks_iworks_license_gate_base {
 	 * Reads the option stored by the iworks_options framework, falling back
 	 * to the configured default value from etc/options.php.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $name Option name (without prefix).
 	 * @return mixed Option value or null when not set.
@@ -447,7 +447,7 @@ class iworks_iworks_license_gate_base {
 	 * turned into links, and the editable footer (email_footer option)
 	 * is appended. Used by every email the plugin sends.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param string                $body         Plain-text body with placeholders.
 	 * @param array<string, string> $placeholders Placeholder replacements; URL values become links.
@@ -494,7 +494,7 @@ class iworks_iworks_license_gate_base {
 	/**
 	 * wp_mail headers declaring an HTML email.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @return string[]
 	 */
 	protected function get_email_headers(): array {

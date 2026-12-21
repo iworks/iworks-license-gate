@@ -8,7 +8,7 @@
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
  * @license GPL-3.0-or-later
- * @since   1.1.0
+ * @since 1.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -22,14 +22,14 @@ require_once dirname( __DIR__, 2 ) . '/class-iworks-iworks-license-gate-base.php
 /**
  * REST API for iWorks License Gate.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 
 	/**
 	 * REST namespace.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const NAMESPACE_NAME = 'iworks-license-gate/v1';
@@ -37,7 +37,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Licenses service.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var iworks_iworks_license_gate_licenses
 	 */
 	private $licenses;
@@ -45,7 +45,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Simple rate limiting: number of requests per key per hour window.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @var int
 	 */
 	const RATE_LIMIT = 60;
@@ -53,7 +53,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Class constructor.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 */
 	public function __construct() {
 		parent::__construct();
@@ -63,7 +63,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Register REST routes.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function register_routes() {
@@ -216,7 +216,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 * URL and changelog. Unknown slugs answer a generic 404; draft
 	 * versions are never exposed.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -274,7 +274,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 * request includes the site URL activated on that license, also the
 	 * expiry date and product data. Unknown keys answer a generic 404.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -378,7 +378,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 * package ZIP; without authorization it never reveals whether the
 	 * package exists.
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return void This method always exits.
@@ -425,7 +425,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Send a download error response and exit.
 	 *
-	 * @since 1.3.2
+	 * @since 1.0.0
 	 *
 	 * @param int    $status  HTTP status code.
 	 * @param string $message Error message.
@@ -444,7 +444,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 * including its changelog. Unknown slugs answer a generic 404;
 	 * draft versions are never exposed.
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -487,7 +487,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Route: POST /activate.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -507,7 +507,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Route: POST /check.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -524,7 +524,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Route: POST /deactivate.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -540,7 +540,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	/**
 	 * Wrap a service result into a REST response.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param array|WP_Error $result Result.
 	 * @return WP_REST_Response|WP_Error
@@ -570,7 +570,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 * Buckets are keyed by action + identifier + client IP hash and expire
 	 * quickly, so unauthenticated callers cannot grow the options table.
 	 *
-	 * @since 1.1.0
+	 * @since 1.0.0
 	 *
 	 * @param string $bucket Bucket name (action + identifier).
 	 * @return true|WP_Error
@@ -611,7 +611,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 *
 	 *     add_filter( 'iworks/license-gate/debug', '__return_true' );
 	 *
-	 * @since 1.3.1
+	 * @since 1.0.0
 	 * @param string $message Log line.
 	 * @return void
 	 */
