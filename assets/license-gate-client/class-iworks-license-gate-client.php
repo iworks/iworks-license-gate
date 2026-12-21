@@ -126,11 +126,56 @@ class iworks_license_gate_client {
 	public function action_init(): void {
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'filter_update_plugins' ) );
 		add_filter( 'plugins_api', array( $this, 'filter_plugins_api' ), 10, 3 );
+		$this->schedule_weekly_check();
+		add_action( $this->cron_hook(), array( $this, 'run_scheduled_check' ) );
 		if ( is_admin() ) {
 			add_action( 'admin_menu', array( $this, 'action_admin_menu' ) );
 			add_action( 'admin_notices', array( $this, 'action_admin_notices' ) );
 			add_action( 'admin_post_iworks_license_gate_save_key', array( $this, 'handle_save_key' ) );
+			// First check right away when a key is saved but never verified.
+			if ( '' !== $this->get_license_key() && null === $this->get_license_status() ) {
+				$this->check_license();
+			}
 		}
+	}
+
+	/**
+	 * Weekly cron hook name for this product.
+	 *
+	 * @since 0.1.0
+	 * @return string
+	 */
+	private function cron_hook(): string {
+		return 'iworks_license_gate_client_check_' . $this->slug;
+	}
+
+	/**
+	 * Schedule the weekly license check.
+	 *
+	 * @since 0.1.0
+	 * @return void
+	 */
+	private function schedule_weekly_check(): void {
+		$hook = $this->cron_hook();
+		if ( ! wp_next_scheduled( $hook ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'weekly', $hook );
+		}
+	}
+
+	/**
+	 * Cron callback: re-check the license once a week.
+	 *
+	 * Skips silently when no key is saved; a network failure keeps the
+	 * last known status.
+	 *
+	 * @since 0.1.0
+	 * @return void
+	 */
+	public function run_scheduled_check(): void {
+		if ( '' === $this->get_license_key() ) {
+			return;
+		}
+		$this->check_license();
 	}
 
 	/**
@@ -324,16 +369,38 @@ class iworks_license_gate_client {
 			if ( true === ( $row['valid'] ?? null ) ) {
 				continue;
 			}
-			$message = sprintf(
-				/* translators: %s: plugin name */
-				__( 'Almost there! To receive updates and support for <strong>%s</strong>, please enter your license key.', 'iworks-license-gate-client' ),
-				esc_html( $name )
-			);
+			$status = $this->get_license_status();
+			$result = is_array( $status ) ? ( $status['result'] ?? array() ) : array();
+			$notice = '';
+			if ( ! $missing && 'no' === ( $result['valid'] ?? 'yes' ) ) {
+				$notice = sprintf(
+					/* translators: %s: plugin name */
+					__( 'The license key for <strong>%s</strong> is invalid. Check the key or buy a license on iworks.pl.', 'iworks-license-gate-client' ),
+					esc_html( $name )
+				);
+			} elseif ( ! $missing && 'yes' === ( $result['expired'] ?? 'no' ) ) {
+				$notice = sprintf(
+					/* translators: %s: plugin name */
+					__( 'The license for <strong>%s</strong> has expired. Renew it on premium.iworks.pl to keep receiving updates.', 'iworks-license-gate-client' ),
+					esc_html( $name )
+				);
+			} elseif ( $missing ) {
+				$notice = sprintf(
+					/* translators: %s: plugin name */
+					__( 'Almost there! To receive updates and support for <strong>%s</strong>, please enter your license key.', 'iworks-license-gate-client' ),
+					esc_html( $name )
+				);
+			} else {
+				continue;
+			}
+			$class = ( ! $missing && '' !== $notice ) ? 'notice-error' : 'notice-warning';
 			?>
-			<div class="notice notice-warning">
+			<div class="notice <?php echo esc_attr( $class ); ?>">
 				<p>
-					<?php echo wp_kses_post( $message ); ?>
-					<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter your license key — it only takes a moment.', 'iworks-license-gate-client' ); ?></a>
+					<?php echo wp_kses_post( $notice ); ?>
+					<?php if ( $missing ) : ?>
+						<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter your license key — it only takes a moment.', 'iworks-license-gate-client' ); ?></a>
+					<?php endif; ?>
 				</p>
 			</div>
 			<?php
@@ -458,7 +525,7 @@ class iworks_license_gate_client {
 		// Development checkouts may live in a suffixed directory (e.g. "slug-dev");
 		// fall back to the Text Domain header, which carries the product slug.
 		foreach ( $plugins as $file => $data ) {
-			if ( $this->slug === ( $data['TextDomain'] ?? '' ) ) {
+			if ( ( $data['TextDomain'] ?? '' ) === $this->slug ) {
 				return $file;
 			}
 		}
@@ -534,6 +601,64 @@ class iworks_license_gate_client {
 			array( 'slug' => $this->slug ),
 			'GET'
 		);
+	}
+
+	/**
+	 * Option name of the cached license status.
+	 *
+	 * @since 0.1.0
+	 * @return string
+	 */
+	private function status_option_name(): string {
+		return 'iworks_license_gate_client_status_' . $this->slug;
+	}
+
+	/**
+	 * Check the license by key and site URL.
+	 *
+	 * Sends both the key and the current site URL, so the server also
+	 * answers the expiry date when this site is the activated one. A
+	 * successful result is cached (used by the weekly cron and the
+	 * admin notice); a network failure keeps the last known status.
+	 *
+	 * @since 0.1.0
+	 * @return array|WP_Error Decoded response (valid, expired[, expiry_date, product]) or error.
+	 */
+	public function check_license() {
+		$key = $this->get_license_key();
+		if ( '' === $key ) {
+			return new WP_Error( 'iworks-license-gate-client/no-key', __( 'No license key saved.', 'iworks-license-gate-client' ) );
+		}
+		$result = $this->request(
+			$this->api_path( '/license' ),
+			array(
+				'key'      => $key,
+				'site_url' => home_url(),
+			)
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		update_option(
+			$this->status_option_name(),
+			array(
+				'result'     => $result,
+				'checked_at' => time(),
+			),
+			false
+		);
+		return $result;
+	}
+
+	/**
+	 * The last known license status (from the cache only).
+	 *
+	 * @since 0.1.0
+	 * @return array|null Cached status with "result" and "checked_at", null when never checked.
+	 */
+	public function get_license_status(): ?array {
+		$status = get_option( $this->status_option_name() );
+		return is_array( $status ) ? $status : null;
 	}
 
 	/**

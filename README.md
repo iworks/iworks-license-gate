@@ -100,6 +100,9 @@ Thank you for helping us make **iWorks License Gate** better for everyone!
 3. run `bun run dev` to watch assets, or `bun run build` for a production build
    (`release/{name}.{version}.zip`)
 
+Full task list and build pipeline details:
+[.opencode/docs/build.md](.opencode/docs/build.md)
+
 ## How to prepare test environment?
 
 1. `composer install` (installs PHPUnit 12 + Yoast PHPUnit Polyfills)

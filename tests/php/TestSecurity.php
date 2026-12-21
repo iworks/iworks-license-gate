@@ -413,6 +413,69 @@ class TestSecurity extends WP_UnitTestCase {
 	}
 
 	/**
+	 * POST /license with a valid key answers valid/expired flags; the
+	 * expiry date and product data appear only for the activated site.
+	 */
+	public function test_rest_license_endpoint_reports_validity() {
+		global $wpdb;
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$product  = $licenses->save_product( array( 'slug' => 'liccheck', 'name' => 'Lic Check', 'type' => 'plugin' ) );
+		$future   = gmdate( 'Y-m-d H:i:s', time() + YEAR_IN_SECONDS );
+		$license  = $licenses->create_license( array( 'product_id' => intval( $product ), 'owner_email' => 'check@example.com', 'expiry_date' => $future ) );
+		$activated = $licenses->activate_site( $license['license_key'], 'https://example.com/check-site/' );
+		$this->assertFalse( is_wp_error( $activated ) );
+
+		// No site_url: flags only, no expiry_date.
+		$request  = new WP_REST_Request( 'POST', '/iworks-license-gate/v1/license' );
+		$request->set_param( 'key', $license['license_key'] );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( 'yes', $data['valid'] );
+		$this->assertSame( 'no', $data['expired'] );
+		$this->assertArrayNotHasKey( 'expiry_date', $data );
+
+		// Activated site (www variant, scheme stripped): full data.
+		$request->set_param( 'site_url', 'https://www.example.com/check-site/' );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( 'yes', $data['valid'] );
+		$this->assertSame( $future, $data['expiry_date'] );
+		$this->assertSame( 'liccheck', $data['product']['slug'] );
+
+		// Non-matching site: no expiry_date.
+		$request->set_param( 'site_url', 'https://other.example.org/' );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( 'yes', $data['valid'] );
+		$this->assertArrayNotHasKey( 'expiry_date', $data );
+		$wpdb->suppress_errors( true );
+		$licenses->delete_product( intval( $product ) );
+		$wpdb->suppress_errors( false );
+	}
+
+	/**
+	 * POST /license: expired key answers valid yes / expired yes,
+	 * unknown key is a generic 404, missing key is a 400.
+	 */
+	public function test_rest_license_endpoint_errors_and_expiry() {
+		global $wpdb;
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$past     = gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS );
+		$license  = $licenses->create_license( array( 'owner_email' => 'old@example.com', 'expiry_date' => $past ) );
+		$request  = new WP_REST_Request( 'POST', '/iworks-license-gate/v1/license' );
+		$request->set_param( 'key', $license['license_key'] );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( 'yes', $data['valid'], 'Expired key still exists' );
+		$this->assertSame( 'yes', $data['expired'] );
+		$wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( ( new iworks_iworks_license_gate_db() )->get_table( 'licenses' ), array( 'id' => intval( $license['id'] ) ) );
+		$wpdb->suppress_errors( false );
+
+		$request = new WP_REST_Request( 'POST', '/iworks-license-gate/v1/license' );
+		$request->set_param( 'key', 'IWL-XXXXX-XXXXX-XXXXX' );
+		$this->assertSame( 404, $this->server->dispatch( $request )->get_status() );
+		$this->assertSame( 400, $this->server->dispatch( new WP_REST_Request( 'POST', '/iworks-license-gate/v1/license' ) )->get_status() );
+	}
+
+	/**
 	 * The current product version is derived from the newest published
 	 * product_versions row; draft rows and direct writes to the (removed)
 	 * products.version column have no effect.

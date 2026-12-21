@@ -218,7 +218,12 @@ no download_url, packages stay license-gated). Both serve `changelog`
 as only the current version's section, extracted by
 `get_changelog_section()` (heading `X.Y.Z - date` / `X.Y.Z (date)`,
 body until the next heading of the same or higher level); the key is
-omitted when the changelog has no section for that version. Transient-based rate limiting
+omitted when the changelog has no section for that version.
+`POST /license` checks a license by key (+ optional `site_url`):
+answers `valid`/`expired` ("yes"/"no"; expired keys keep
+`valid: "yes"`); `expiry_date` and product data are included only
+when `site_url` matches the activated site (`normalize_site()`, so
+the `www.` prefix is ignored). Unknown key → generic 404. Transient-based rate limiting
 (60 req/key/hour). Error mapping:
 `unknown*` → 404, `db-insert` → 500, else 403, rate limit → 429.
 

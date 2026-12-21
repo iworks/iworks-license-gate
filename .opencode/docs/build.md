@@ -19,7 +19,7 @@
 
 | File                                    | Role                                                                                     |
 | --------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `index.js`                              | Modes: `dev` (default) / `compile` / `build` / `make-pot` / `test`                       |
+| `index.js`                              | Modes: `dev` (default) / `compile` / `build` / `make-pot` / `test` / `sync-client`       |
 | `config.mjs`                            | Paths, names (from `package.json`), placeholder patterns, release copy rules per flavor  |
 | `pipelines.mjs`                         | CSS (sass → concat → clean-css) and JS (concat → terser) pipelines, prettier pass, clean |
 | `tools.mjs`                             | In-process APIs (prettier, sass, terser, clean-css), atomic writes, glob helpers         |
@@ -43,6 +43,7 @@ script renames the plugin and the bundler follows automatically.
 | `bun run install-libs`    | Add iWorks libraries as git submodules: `bun run install-libs <https\|git> <option\|rate\|all>` — both args required                                                                                        |
 | `bun run check`           | Coding standards: phpcs with `phpcs.xml.dist` (WPCS). Uses `phpcs` from PATH or `~/.config/composer/vendor/bin/phpcs`; full report → `plugin-check.log` (gitignored, never shipped)                         |
 | `bun run test`            | PHPUnit (`tests/php/phpunit.xml`) with `--testdox` (test titles, not dots)                                                                                                                                  |
+| `bun run sync-client`     | Copy the client library to local host plugins (`config.clientSyncTargets`); missing targets are skipped silently. Also runs automatically on `build` and when the client file changes during `dev`          |
 | (env) `DEV_EXIT_AFTER_MS` | Dev mode exits itself after N ms — headless testing (put it in `.env`, see `.env.example`)                                                                                                                  |
 
 ## Build pipeline (`bun run build`, 8 steps)

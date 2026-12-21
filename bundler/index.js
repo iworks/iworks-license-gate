@@ -15,7 +15,13 @@
 
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { existsSync, watch, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  watch,
+  writeFileSync,
+  copyFileSync,
+  mkdirSync,
+} from "node:fs";
 import { executionTime, log } from "./consoleHelpers.mjs";
 import { ProgressBar } from "./progressBar.mjs";
 import { spawnAsync } from "./spawnAsync.mjs";
@@ -87,12 +93,41 @@ async function build() {
     await makePot(true);
     bar.tick("zip");
     await makeZip();
+    syncClient();
     bar.tick("done");
     log(`BUILD OK in ${((Date.now() - start) / 1000).toFixed(2)}s`, "s");
   } catch (error) {
     log("BUILD FAILED", "e");
     printError(error);
     process.exit(1);
+  }
+}
+
+/**
+ * Copy the client library to local host plugins (dev convenience).
+ *
+ * Targets are absolute paths in config.clientSyncTargets; missing
+ * targets are skipped silently so the sync works on any machine.
+ */
+function syncClient() {
+  const source = join(
+    root,
+    "assets/license-gate-client/class-iworks-license-gate-client.php",
+  );
+  if (!existsSync(source)) {
+    return;
+  }
+  let copied = 0;
+  for (const target of config.clientSyncTargets || []) {
+    if (!existsSync(target)) {
+      continue;
+    }
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(source, target);
+    copied++;
+  }
+  if (copied > 0) {
+    log(`client library synced to ${copied} host plugin(s)`, "i");
   }
 }
 
@@ -123,8 +158,14 @@ function dev() {
     const js = changed.some(
       (f) => f.startsWith("assets/scripts/src/") && f.endsWith(".js"),
     );
-    if (!scss && !js) {
+    const client = changed.includes(
+      "assets/license-gate-client/class-iworks-license-gate-client.php",
+    );
+    if (!scss && !js && !client) {
       return;
+    }
+    if (client) {
+      syncClient();
     }
     try {
       if (js) {
@@ -148,7 +189,8 @@ function dev() {
     const rel = filename.replace(/\\/g, "/");
     const relevant =
       (rel.startsWith("assets/sass/") && rel.endsWith(".scss")) ||
-      (rel.startsWith("assets/scripts/src/") && rel.endsWith(".js"));
+      (rel.startsWith("assets/scripts/src/") && rel.endsWith(".js")) ||
+      rel === "assets/license-gate-client/class-iworks-license-gate-client.php";
     if (!relevant) {
       return;
     }
@@ -393,6 +435,7 @@ const modes = {
   "install-libs": () => installLibs(process.argv.slice(3)),
   check: () => check(),
   test: () => test(),
+  "sync-client": () => executionTime("sync-client", () => syncClient()),
 };
 
 if (!modes[mode]) {

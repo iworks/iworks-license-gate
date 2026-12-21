@@ -159,6 +159,27 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 				),
 			)
 		);
+		register_rest_route(
+			self::NAMESPACE_NAME,
+			'/license',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'route_license' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'key'      => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => array( $this->licenses, 'normalize_key' ),
+					),
+					'site_url' => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -214,6 +235,71 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		}
 		if ( '' !== $changelog ) {
 			$data['changelog'] = $changelog;
+		}
+		return rest_ensure_response( $data );
+	}
+
+	/**
+	 * Route: POST /license.
+	 *
+	 * Check a license by key. Answers valid/expired flags and, when the
+	 * request includes the site URL activated on that license, also the
+	 * expiry date and product data. Unknown keys answer a generic 404.
+	 *
+	 * @since 1.3.1
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function route_license( WP_REST_Request $request ) {
+		$key  = (string) $request->get_param( 'key' );
+		$rate = $this->check_rate_limit( 'license:' . $key );
+		if ( is_wp_error( $rate ) ) {
+			return $rate;
+		}
+		$license = $this->licenses->get_license_by_key( $key );
+		if ( ! $license ) {
+			return new WP_Error(
+				'iworks-license-gate/unknown-license',
+				__( 'Unknown license key.', 'iworks-license-gate' ),
+				array( 'status' => 404 )
+			);
+		}
+		$valid   = true;
+		$expired = false;
+		$check   = $this->licenses->validate_license( $license );
+		if ( is_wp_error( $check ) ) {
+			if ( 'iworks-license-gate/expired-license' === $check->get_error_code() ) {
+				// An expired key still exists: valid stays "yes".
+				$expired = true;
+			} else {
+				$valid = false;
+			}
+		}
+		$data = array(
+			'valid'   => $valid ? 'yes' : 'no',
+			'expired' => $expired ? 'yes' : 'no',
+		);
+		/**
+		 * Expiry date and product data are revealed only to the site
+		 * activated on this license (site match ignores the www prefix
+		 * via normalize_site()).
+		 */
+		$site_url = (string) $request->get_param( 'site_url' );
+		if ( '' !== $site_url ) {
+			$site       = $this->licenses->normalize_site( $site_url );
+			$activation = $this->licenses->find_activation( intval( $license['id'] ), $site );
+			if ( $activation && 'active' === $activation['status'] ) {
+				$data['expiry_date'] = (string) $license['expiry_date'];
+				$product             = $this->licenses->get_product( intval( $license['product_id'] ) );
+				if ( $product ) {
+					$data['product'] = array(
+						'slug' => (string) $product['slug'],
+						'name' => (string) $product['name'],
+						'type' => (string) $product['type'],
+					);
+				}
+			}
 		}
 		return rest_ensure_response( $data );
 	}

@@ -40,6 +40,7 @@
         "install-libs": "bun bundler/index.js install-libs",
         "check": "bun bundler/index.js check",
         "test": "bun bundler/index.js test",
+        "sync-client": "bun bundler/index.js sync-client",
         "postinstall": "curl -sSfL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o wp-cli.phar || echo 'wp-cli.phar download failed - make-pot will retry it'"
     },
     "devDependencies": {

@@ -37,6 +37,13 @@ export const config = {
 
   // wp-cli.phar (downloaded by `postinstall`).
   wpCli: "wp-cli.phar",
+
+  // Local host plugins receiving the client library after a change
+  // (absolute paths; missing targets are skipped silently).
+  clientSyncTargets: [
+    "/var/virtuals/wordpress/wp-content/plugins/iworks-test-plugin/inc/class-iworks-license-gate-client.php",
+    "/var/virtuals/wordpress/wp-content/plugins/omnibus-dev/includes/iworks/class-iworks-license-gate-client.php",
+  ],
 };
 
 /**
