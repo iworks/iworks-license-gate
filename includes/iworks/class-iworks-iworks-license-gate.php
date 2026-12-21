@@ -55,6 +55,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 			'class-iworks-iworks-license-gate-api.php',
 			'class-iworks-iworks-license-gate-update-server.php',
 			'integrations/class-iworks-iworks-license-gate-integrations-simpay.php',
+			'integrations/class-iworks-iworks-license-gate-integrations-debug-bar.php',
 			'class-iworks-iworks-license-gate-accounts.php',
 			'class-iworks-iworks-license-gate-portal.php',
 			'class-iworks-iworks-license-gate-cron.php',
@@ -65,7 +66,14 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 				include_once $filename;
 				$slug      = preg_replace( '/^class-iworks-iworks-license-gate-/', '', basename( $file, '.php' ) );
 				$classname = 'iworks_iworks_license_gate_' . str_replace( '-', '_', $slug );
-				new $classname();
+				/**
+				 * An integration file may bail out when its host plugin
+				 * (e.g. Debug Bar) is not active; only instantiate the
+				 * classes that were actually declared.
+				 */
+				if ( class_exists( $classname ) ) {
+					new $classname();
+				}
 			}
 		}
 		/**

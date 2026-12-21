@@ -76,6 +76,7 @@ instantiated once in `iworks-license-gate.php`.
 
     Loads: `licenses` (which creates the `db` instance itself), `api`,
     `update-server`, `integrations/class-iworks-iworks-license-gate-integrations-simpay.php`,
+    `integrations/class-iworks-iworks-license-gate-integrations-debug-bar.php`,
     `accounts`, `portal`, `cron`, `privacy`;
     `wp-admin` only
     inside `is_admin()`. Do **not** add `db` to the list — `licenses`
@@ -281,6 +282,18 @@ application/zip`) from the configured storage dir **outside the document
   `licenses::license_covers_product()`) — return true to allow any
   active license to download any managed plugin; applied on both the
   update rewrite and REST `/download`.
+
+### integrations/class-iworks-iworks-license-gate-integrations-debug-bar.php
+
+Debug Bar panel "iWorks Licenses" (loads only when Debug Bar is
+active — the file bails out when the `Debug_Bar_Panel` class is
+missing, and the main loader now instantiates a file's class only
+when it exists). Panel (managers only, `manage_options`):
+
+- one block per raw option: the main `iworks_license_gate` option
+  plus every client-library option (`iwl_*`, one per product),
+- each block is a key-value table; nested arrays are flattened with
+  dot-notation keys, values escaped.
 
 ### integrations/class-iworks-iworks-license-gate-integrations-simpay.php
 
