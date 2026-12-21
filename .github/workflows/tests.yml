@@ -88,18 +88,28 @@ jobs:
           WP_TESTS_DIR: /tmp/wordpress-tests-lib
           WP_CORE_DIR: /tmp/wordpress
         run: |
-          curl -sSfL \
-            https://raw.githubusercontent.com/wp-cli/sample-plugin/master/bin/install-wp-tests.sh \
-            -o /tmp/install-wp-tests.sh
-          # wordpress.org SVN occasionally answers 504; retry a few times.
-          for attempt in 1 2 3; do
-            bash /tmp/install-wp-tests.sh \
-              wordpress_test root root 127.0.0.1:3306 latest && break
-            echo "install-wp-tests.sh failed (attempt $attempt)."
-            rm -rf /tmp/wordpress /tmp/wordpress-tests-lib
-            [ "$attempt" = 3 ] && exit 1
-            sleep 15
-          done
+          set -e
+          # Core tarballs come from wordpress.org (reliable), but the test
+          # suite is fetched from the wordpress-develop GitHub mirror:
+          # develop.svn.wordpress.org has recurring 504 outages.
+          curl -sS https://wordpress.org/latest.tar.gz | tar -zx -C "$WP_CORE_DIR" --strip-components=1
+          WP_VERSION=$(curl -s https://api.wordpress.org/core/version-check/1.7/ | grep -o '"current": *"[^"]*"' | head -1 | grep -o '[0-9][0-9.]*')
+          git clone --quiet --depth 1 --branch "$WP_VERSION" --filter=blob:none --sparse \
+            https://github.com/WordPress/wordpress-develop /tmp/wordpress-develop
+          git -C /tmp/wordpress-develop sparse-checkout set tests/phpunit/includes
+          mkdir -p "$WP_TESTS_DIR"
+          cp -r /tmp/wordpress-develop/tests/phpunit/includes "$WP_TESTS_DIR/includes"
+          cp /tmp/wordpress-develop/wp-tests-config-sample.php "$WP_TESTS_DIR/wp-tests-config.php"
+          sed -i \
+            -e "s:dirname( __FILE__ ) . '/src/':'$WP_CORE_DIR/':" \
+            -e "s/youremptytestdbnamehere/wordpress_test/" \
+            -e "s/yourusernamehere/root/" \
+            -e "s/yourpasswordhere/root/" \
+            -e "s:localhost:127.0.0.1:3306:" \
+            "$WP_TESTS_DIR/wp-tests-config.php"
+          # mysqli drop-in required by the test suite on PHP 8+.
+          curl -sSfL https://raw.githubusercontent.com/markoheijnen/wp-mysqli/master/db.php \
+            -o "$WP_CORE_DIR/wp-content/db.php"
 
       - name: Run unit tests
         env:
