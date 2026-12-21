@@ -60,7 +60,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	 */
 	public function register_exporter( array $exporters ): array {
 		$exporters['iworks-license-gate'] = array(
-			'exporter_friendly_name' => __( 'iWorks License Gate — licenses and activations', 'iworks-license-gate' ),
+			'exporter_friendly_name' => __( 'iWorks License Gate: licenses and activations', 'iworks-license-gate' ),
 			'callback'               => array( $this, 'export_data' ),
 		);
 		return $exporters;
@@ -76,7 +76,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 	 */
 	public function register_eraser( array $erasers ): array {
 		$erasers['iworks-license-gate'] = array(
-			'eraser_friendly_name' => __( 'iWorks License Gate — licenses and activations', 'iworks-license-gate' ),
+			'eraser_friendly_name' => __( 'iWorks License Gate: licenses and activations', 'iworks-license-gate' ),
 			'callback'             => array( $this, 'erase_data' ),
 		);
 		return $erasers;

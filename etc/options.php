@@ -82,12 +82,12 @@ function iworks_iworks_license_gate_options() {
 			global $wpdb;
 			$forms = (array) $wpdb->get_results( "SELECT p.ID, p.post_title, pr.name FROM {$wpdb->iworks_license_gate_products} pr JOIN {$wpdb->posts} p ON p.ID = pr.simpay_form_id WHERE pr.simpay_form_id > 0" );
 			$lines = array(
-				'<p>✔ ' . __( 'WP Simple Pay is active — payments complete the purchase and issue licenses automatically.', 'iworks-license-gate' ) . '</p>',
+				'<p>✔ ' . __( 'WP Simple Pay is active. Payments complete the purchase and issue licenses automatically.', 'iworks-license-gate' ) . '</p>',
 			);
 			if ( empty( $forms ) ) {
 				$lines[] = sprintf(
 					'<p class="description">%s</p>',
-					__( 'No payment form is attached to a product yet. Edit a product and select its payment form — purchases made with an attached form automatically create a license for that product.', 'iworks-license-gate' )
+					__( 'No payment form is attached to a product yet. Edit a product and select its payment form. Purchases made with an attached form automatically create a license for that product.', 'iworks-license-gate' )
 				);
 			} else {
 				$lines[] = '<p class="description">' . __( 'Attached payment forms:', 'iworks-license-gate' ) . '</p><ul>';
@@ -139,7 +139,7 @@ function iworks_iworks_license_gate_options() {
 						),
 					),
 					'th'                => __( 'Mode', 'iworks-license-gate' ),
-					'description'       => __( 'Select the environment this license server runs in. Development is the default and is meant for local setups; use production for live license sales.', 'iworks-license-gate' ),
+					'description'       => __( 'Select the environment this license server runs in. Development is the default for local setups. Use production for live license sales.', 'iworks-license-gate' ),
 					'sanitize_callback' => array( 'iworks_iworks_license_gate', 'sanitize_mode' ),
 					'default'           => 'development',
 					'since'             => '1.3.0',
@@ -176,7 +176,7 @@ function iworks_iworks_license_gate_options() {
 					'type'              => 'checkbox',
 					'classes'           => array( 'switch-button' ),
 					'th'                => __( 'Create account', 'iworks-license-gate' ),
-					'description'       => __( 'Create a WordPress account for the buyer when a license is issued. When disabled, licenses are delivered by email only.', 'iworks-license-gate' ),
+					'description'       => __( 'Create a WordPress account for the buyer when a license is issued. If you disable the option, the plugin delivers licenses by email only.', 'iworks-license-gate' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 0,
 					'since'             => '1.3.0',
@@ -185,7 +185,7 @@ function iworks_iworks_license_gate_options() {
 					'name'              => 'portal_allow_registration',
 					'type'              => 'checkbox',
 					'classes'           => array( 'switch-button' ),
-					'th'                => __( 'Allow to register', 'iworks-license-gate' ),
+					'th'                => __( 'Allow registration', 'iworks-license-gate' ),
 					'description'       => __( 'Show a registration form next to the login form on the [license-gate-portal] shortcode. New accounts get a password-set link by email and must confirm their address.', 'iworks-license-gate' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 1,
@@ -264,7 +264,7 @@ function iworks_iworks_license_gate_options() {
 					'th'                => __( 'Renewal reminder subject', 'iworks-license-gate' ),
 					'classes'           => array( 'large-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
-					'default'           => __( 'Your license is expiring soon', 'iworks-license-gate' ),
+					'default'           => __( 'Your license expires soon', 'iworks-license-gate' ),
 					'since'             => '1.1.0',
 				),
 				array(

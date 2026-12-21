@@ -1659,11 +1659,11 @@ HTML;
 			return '';
 		}
 		$messages = array(
-			'resend_ok'            => __( 'The license key has been sent to your email address. If you do not see it, check the spam folder.', 'iworks-license-gate' ),
+			'resend_ok'            => __( 'We sent the license key to your email address. If you do not see it, look in the spam folder.', 'iworks-license-gate' ),
 			'resend_err'           => __( 'The email could not be sent. Please try again later or contact support.', 'iworks-license-gate' ),
-			'site_deactivated'     => __( 'The website has been disconnected from the license.', 'iworks-license-gate' ),
-			'site_deleted'         => __( 'The website has been deleted.', 'iworks-license-gate' ),
-			'site_delete_attached' => __( 'This website is connected to a product. Disconnect it first if you want to delete it.', 'iworks-license-gate' ),
+			'site_deactivated'     => __( 'The plugin disconnected the website from the license.', 'iworks-license-gate' ),
+			'site_deleted'         => __( 'The website was deleted.', 'iworks-license-gate' ),
+			'site_delete_attached' => __( 'This website is connected to a product. If you want to delete it, disconnect it first.', 'iworks-license-gate' ),
 		);
 		if ( ! isset( $messages[ $code ] ) ) {
 			return '';
@@ -1761,7 +1761,7 @@ HTML;
 		if ( 'ok' === $registration ) {
 			printf(
 				'<p class="iworks-license-gate-notice" role="status">%s</p>',
-				esc_html__( 'Check your email — we have sent you a link to set your password and confirm your account.', 'iworks-license-gate' )
+				esc_html__( 'Check your email. We sent you a link to set your password and confirm your account.', 'iworks-license-gate' )
 			);
 		} elseif ( 'invalid' === $registration ) {
 			printf(
@@ -1840,7 +1840,7 @@ HTML;
 		if ( isset( $_GET['iwlg-confirmed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			printf(
 				'<p class="iworks-license-gate-notice">%s</p>',
-				esc_html__( 'Your email address has been confirmed. Thank you!', 'iworks-license-gate' )
+				esc_html__( 'We confirmed your email address. Thank you!', 'iworks-license-gate' )
 			);
 		}
 		switch ( $section ) {
@@ -2030,10 +2030,10 @@ HTML;
 		);
 		$status_note = array(
 			'added'      => __( 'Website added and verified.', 'iworks-license-gate' ),
-			'unverified' => __( 'Website added, but we could not verify it is reachable. It has been flagged — we will re-check it automatically.', 'iworks-license-gate' ),
+			'unverified' => __( 'Website added, but we could not confirm that it is reachable. We flagged it. We will check it again automatically.', 'iworks-license-gate' ),
 			'invalid'    => __( 'Please enter a valid website address.', 'iworks-license-gate' ),
 			'exists'     => __( 'This website is already in your list.', 'iworks-license-gate' ),
-			'limit'      => __( 'Each subscription can be connected to one website — all your subscriptions already have one.', 'iworks-license-gate' ),
+			'limit'      => __( 'Each subscription can be connected to one website. All your subscriptions already have one.', 'iworks-license-gate' ),
 			'error'      => __( 'Something went wrong. Please try again.', 'iworks-license-gate' ),
 		);
 		ob_start();
@@ -2175,7 +2175,7 @@ HTML;
 		if ( empty( $products ) ) {
 			printf(
 				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
-				esc_html__( 'No downloads available — purchase a license first.', 'iworks-license-gate' )
+				esc_html__( 'No downloads available. Purchase a license first.', 'iworks-license-gate' )
 			);
 			return (string) ob_get_clean();
 		}

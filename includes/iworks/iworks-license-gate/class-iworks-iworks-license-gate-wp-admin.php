@@ -342,7 +342,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 					<?php
 					printf(
 						/* translators: %s: license key. */
-						esc_html__( 'License %s has been added.', 'iworks-license-gate' ),
+						esc_html__( 'License %s was added.', 'iworks-license-gate' ),
 						'<code>' . esc_html( $added_key ) . '</code>'
 					);
 					?>
@@ -790,7 +790,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 									<?php
 									printf(
 										/* translators: 1: product type, 2: storage directory */
-										esc_html__( 'Upload the ZIP to this path — it is computed as <storage>/%1$s/<slug>-<version>.zip inside the storage directory (%2$s).', 'iworks-license-gate' ),
+										esc_html__( 'Upload the ZIP to this path. The path is <storage>/%1$s/<slug>-<version>.zip inside the storage directory (%2$s).', 'iworks-license-gate' ),
 										esc_html( (string) ( $product['type'] ?? 'plugin' ) ),
 										'<code>' . esc_html( $storage ) . '</code>'
 									);
@@ -966,9 +966,9 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		$versions = $licenses->get_product_versions( $product_id );
 		if ( in_array( $msg, array( 'added', 'updated', 'deleted' ), true ) || 0 === strpos( (string) $msg, 'imported_' ) ) {
 			$messages = array(
-				'added'   => __( 'Version has been added.', 'iworks-license-gate' ),
-				'updated' => __( 'Version has been updated.', 'iworks-license-gate' ),
-				'deleted' => __( 'Version has been deleted.', 'iworks-license-gate' ),
+				'added'   => __( 'Version was added.', 'iworks-license-gate' ),
+				'updated' => __( 'Version was updated.', 'iworks-license-gate' ),
+				'deleted' => __( 'Version was deleted.', 'iworks-license-gate' ),
 			);
 			$text     = $messages[ $msg ] ?? '';
 			if ( 0 === strpos( (string) $msg, 'imported_' ) ) {

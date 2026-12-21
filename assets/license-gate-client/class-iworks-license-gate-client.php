@@ -286,7 +286,7 @@ class iworks_license_gate_client {
 						<td class="iwlg-available-version" data-slug="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( '' !== $available ? $available : '—' ); ?></td>
 						<td>
 							<?php if ( '' === $key ) : ?>
-								<span style="color:#b32d2e;"><?php esc_html_e( 'No license key yet — enter it to unlock updates and support.', 'iworks-license-gate-client' ); ?></span>
+								<span style="color:#b32d2e;"><?php esc_html_e( 'No license key yet. Enter it to unlock updates and support.', 'iworks-license-gate-client' ); ?></span>
 							<?php elseif ( false === ( $row['valid'] ?? null ) ) : ?>
 								<span style="color:#b32d2e;"><?php esc_html_e( 'This license key doesn’t seem to be valid. Please double-check it.', 'iworks-license-gate-client' ); ?></span>
 							<?php else : ?>
@@ -529,7 +529,7 @@ class iworks_license_gate_client {
 		}
 		$key = $this->get_license_key();
 		if ( '' === $key ) {
-			wp_send_json_error( __( 'No license key yet — enter it to unlock updates and support.', 'iworks-license-gate-client' ) );
+			wp_send_json_error( __( 'No license key yet. Enter it to unlock updates and support.', 'iworks-license-gate-client' ) );
 		}
 		wp_send_json_success( array( 'key' => $key ) );
 	}
@@ -728,7 +728,7 @@ class iworks_license_gate_client {
 			} elseif ( ! $missing && 'yes' === ( $result['expired'] ?? 'no' ) ) {
 				$notice = sprintf(
 					/* translators: %s: plugin name */
-					__( 'The license for <strong>%s</strong> has expired. Renew it on premium.iworks.pl to keep receiving updates.', 'iworks-license-gate-client' ),
+					__( 'The license for <strong>%s</strong> expired. Renew it on premium.iworks.pl to keep receiving updates.', 'iworks-license-gate-client' ),
 					esc_html( $name )
 				);
 			} elseif ( $missing ) {

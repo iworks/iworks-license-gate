@@ -328,7 +328,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			return new WP_Error( 'iworks-license-gate/inactive-license', __( 'This license is not active.', 'iworks-license-gate' ) );
 		}
 		if ( ! empty( $license['expiry_date'] ) && strtotime( $license['expiry_date'] ) < time() ) {
-			return new WP_Error( 'iworks-license-gate/expired-license', __( 'This license has expired.', 'iworks-license-gate' ) );
+			return new WP_Error( 'iworks-license-gate/expired-license', __( 'This license expired.', 'iworks-license-gate' ) );
 		}
 		return true;
 	}

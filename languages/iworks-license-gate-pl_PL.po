@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Polski <pl_PL@li.org>\n"
 "Last-Translator: \n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-18T07:15:52+00:00\n"
+"PO-Revision-Date: 2026-12-21T20:00:41+00:00\n"
 "POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
@@ -59,8 +59,8 @@ msgid "WP Simple Pay is active — payments complete the purchase and issue lice
 msgstr "Wtyczka WP Simple Pay jest włączona — płatności kończą zakup i automatycznie wystawiają licencje."
 
 #: etc/options.php:90
-msgid "No payment form is attached to a product yet. Edit a product and select its payment form — purchases made with an attached form automatically create a license for that product."
-msgstr "Żaden formularz płatności nie jest jeszcze przypisany do produktu. Edytuj produkt i wybierz jego formularz płatności — zakupy przez przypisany formularz automatycznie wystawiają licencję na ten produkt."
+msgid "No payment form is attached to a product yet. Edit a product and select its payment form. Purchases made with an attached form automatically create a license for that product."
+msgstr "Do żadnego produktu nie jest jeszcze przypięty formularz płatności. Edytuj produkt i wybierz jego formularz płatności. Zakupy zrobione z przypiętym formularzem automatycznie tworzą licencję dla tego produktu."
 
 #: etc/options.php:93
 msgid "Attached payment forms:"
@@ -91,16 +91,16 @@ msgid "Mode"
 msgstr "Tryb"
 
 #: etc/options.php:142
-msgid "Select the environment this license server runs in. Development is the default and is meant for local setups; use production for live license sales."
-msgstr "Wybierz środowisko, w którym działa ten serwer licencji. Domyślny tryb programowania służy do pracy lokalnej; sprzedaż licencji prowadź w trybie produkcyjnym."
+msgid "Select the environment this license server runs in. Development is the default for local setups. Use production for live license sales."
+msgstr "Wybierz środowisko, w którym działa ten serwer licencji. Rozwojowe jest domyślne dla lokalnych instalacji. Używaj produkcyjnego dla rzeczywistej sprzedaży licencji."
 
 #: etc/options.php:150
 msgid "Create account"
 msgstr "Tworzenie konta"
 
 #: etc/options.php:151
-msgid "Create a WordPress account for the buyer when a license is issued. When disabled, licenses are delivered by email only."
-msgstr "Utwórz konto WordPress dla kupującego w momencie wystawienia licencji. Gdy opcja jest wyłączona, licencje wysyłamy wyłącznie wiadomością email."
+msgid "Create a WordPress account for the buyer when a license is issued. If you disable the option, the plugin delivers licenses by email only."
+msgstr "Utwórz konto WordPress dla kupującego, gdy wydawana jest licencja. Jeśli wyłączysz tę opcję, wtyczka dostarcza licencje tylko e-mailem."
 
 #: etc/options.php:159
 msgid "Default license validity (days)"
@@ -119,7 +119,7 @@ msgid "Absolute path outside the document root where plugin ZIP packages are sto
 msgstr "Bezwzględna ścieżka poza katalogiem głównym dokumentów, w której przechowujesz pakiety ZIP wtyczek. Pliki są udostępniane wyłącznie po sprawdzeniu licencji."
 
 #: etc/options.php:178
-msgid "Allow to register"
+msgid "Allow registration"
 msgstr "Zezwól na rejestrację"
 
 #: etc/options.php:179
@@ -175,8 +175,8 @@ msgid "Renewal reminder subject"
 msgstr "Temat przypomnienia o odnowieniu"
 
 #: etc/options.php:257
-msgid "Your license is expiring soon"
-msgstr "Twoja licencja wkrótce wygaśnie"
+msgid "Your license expires soon"
+msgstr "Twoja licencja wkrótce wygasa"
 
 #: etc/options.php:263
 msgid "Renewal reminder body"
@@ -439,7 +439,7 @@ msgid "This license is not active."
 msgstr "Ta licencja nie jest aktywna."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:300
-msgid "This license has expired."
+msgid "This license expired."
 msgstr "Ta licencja wygasła."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:332
@@ -536,16 +536,16 @@ msgid "Your license key: %s"
 msgstr "Twój klucz licencji: %s"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
-msgid "The license key has been sent to your email address. If you do not see it, check the spam folder."
-msgstr "Klucz licencji został wysłany na Twój adres email. Jeśli go nie widzisz, sprawdź folder spam."
+msgid "We sent the license key to your email address. If you do not see it, look in the spam folder."
+msgstr "Wysłaliśmy klucz licencji na Twój adres e-mail. Jeśli go nie widzisz, zajrzyj do folderu spam."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
 msgid "The email could not be sent. Please try again later or contact support."
 msgstr "Nie udało się wysłać wiadomości email. Spróbuj ponownie później lub skontaktuj się z pomocą techniczną."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
-msgid "The website has been disconnected from the license."
-msgstr "Witryna została odłączona od licencji."
+msgid "The plugin disconnected the website from the license."
+msgstr "Wtyczka odłączyła witrynę od licencji."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
 msgid "Your email is your login and license contact — to change it, contact support."
@@ -585,12 +585,12 @@ msgid "Key resend body"
 msgstr "Treść ponownej wysyłki klucza"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
-msgid "The website has been deleted."
+msgid "The website was deleted."
 msgstr "Witryna została usunięta."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
-msgid "This website is connected to a product. Disconnect it first if you want to delete it."
-msgstr "Witryna jest połączona z produktem. Aby ją usunąć, najpierw odłącz ją od licencji."
+msgid "This website is connected to a product. If you want to delete it, disconnect it first."
+msgstr "Ta witryna jest połączona z produktem. Jeśli chcesz ją usunąć, najpierw ją odłącz."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php
 msgid "Delete this website permanently?"
@@ -654,15 +654,15 @@ msgid "Add version"
 msgstr "Dodaj wersję"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
-msgid "Version has been added."
+msgid "Version was added."
 msgstr "Wersja została dodana."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
-msgid "Version has been updated."
-msgstr "Wersja została zapisana."
+msgid "Version was updated."
+msgstr "Wersja została zaktualizowana."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
-msgid "Version has been deleted."
+msgid "Version was deleted."
 msgstr "Wersja została usunięta."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php
@@ -797,8 +797,8 @@ msgid "Payments"
 msgstr "Płatności"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1303
-msgid "Check your email — we have sent you a link to set your password and confirm your account."
-msgstr "Sprawdź skrzynkę email — wysłaliśmy odnośnik do ustawienia hasła i potwierdzenia konta."
+msgid "Check your email. We sent you a link to set your password and confirm your account."
+msgstr "Sprawdź swoją skrzynkę e-mail. Wysłaliśmy Ci link do ustawienia hasła i potwierdzenia konta."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1308
 msgid "Please enter a valid email address."
@@ -842,8 +842,8 @@ msgid "We will email you a link to set your password. After purchase your licens
 msgstr "Wyślemy Ci emailem odnośnik do ustawienia hasła. Po zakupie Twoje licencje pojawią się tutaj automatycznie."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1372
-msgid "Your email address has been confirmed. Thank you!"
-msgstr "Twój adres email został potwierdzony. Dziękujemy!"
+msgid "We confirmed your email address. Thank you!"
+msgstr "Potwierdziliśmy Twój adres e-mail. Dziękujemy!"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1437
 msgid "You have no subscriptions yet."
@@ -893,8 +893,8 @@ msgid "Website added and verified."
 msgstr "Witryna została dodana i sprawdzona."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1557
-msgid "Website added, but we could not verify it is reachable. It has been flagged — we will re-check it automatically."
-msgstr "Witryna została dodana, ale nie udało się sprawdzić jej dostępności. Oznaczyliśmy ją — sprawdzimy ją ponownie automatycznie."
+msgid "Website added, but we could not confirm that it is reachable. We flagged it. We will check it again automatically."
+msgstr "Witryna została dodana, ale nie udało się potwierdzić, że jest dostępna. Oznaczyliśmy ją do sprawdzenia. Sprawdzimy ją ponownie automatycznie."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1558
 msgid "Please enter a valid website address."
@@ -905,8 +905,8 @@ msgid "This website is already in your list."
 msgstr "Ta witryna jest już na Twojej liście."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1560
-msgid "Each subscription can be connected to one website — all your subscriptions already have one."
-msgstr "Każda subskrypcja może być połączona z jedną witryną — wszystkie Twoje subskrypcje już ją mają."
+msgid "Each subscription can be connected to one website. All your subscriptions already have one."
+msgstr "Każda subskrypcja może być połączona z jedną witryną. Wszystkie Twoje subskrypcje już mają swoją witrynę."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1561
 msgid "Something went wrong. Please try again."
@@ -947,8 +947,8 @@ msgid "Save changes"
 msgstr "Zapisz zmiany"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1682
-msgid "No downloads available — purchase a license first."
-msgstr "Brak dostępnych pobrań — najpierw kup licencję."
+msgid "No downloads available. Purchase a license first."
+msgstr "Brak dostępnych pobrań. Najpierw kup licencję."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1691
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:445
@@ -1105,8 +1105,8 @@ msgstr "Zmień hasło"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-privacy.php:63
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-privacy.php:79
-msgid "iWorks License Gate — licenses and activations"
-msgstr "iWorks License Gate — licencje i aktywacje"
+msgid "iWorks License Gate: licenses and activations"
+msgstr "iWorks License Gate: licencje i aktywacje"
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-privacy.php:102
 msgid "License keys"
@@ -1280,8 +1280,8 @@ msgstr "(nie znaleziono pliku)"
 #. translators: 1: product type, 2: storage directory
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:575
 #, php-format
-msgid "Upload the ZIP to this path — it is computed as <storage>/%1$s/<slug>-<version>.zip inside the storage directory (%2$s)."
-msgstr "Wgraj plik ZIP pod tę ścieżkę — nazwa pliku to <katalog>/%1$s/<uproszczona-nazwa>-<wersja>.zip w katalogu przechowywania (%2$s)."
+msgid "Upload the ZIP to this path. The path is <storage>/%1$s/<slug>-<version>.zip inside the storage directory (%2$s)."
+msgstr "Prześlij plik ZIP do tej ścieżki. Ścieżka to <storage>/%1$s/<slug>-<version>.zip wewnątrz katalogu przechowywania (%2$s)."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:583
 msgid "Configure the storage directory on the settings page first."
@@ -1328,3 +1328,114 @@ msgstr "Bez adresu URL rejestru zmian treść jest używana bezpośrednio; z adr
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:714
 msgid "You are not allowed to do this."
 msgstr "Przepraszamy, nie posiadasz uprawnienia do tej operacji."
+
+msgid "Browser"
+msgstr "Przeglądarka"
+
+msgid "Copy license key"
+msgstr "Kopiuj klucz licencji"
+
+msgid "Created"
+msgstr "Utworzono"
+
+msgid "Customer (IWL)"
+msgstr "Klient (IWL)"
+
+msgid "Database error."
+msgstr "Błąd bazy danych."
+
+msgid "Delete version"
+msgstr "Usuń wersję"
+
+msgid "%d version"
+msgid_plural "%d versions"
+msgstr[0] "%d wersja"
+msgstr[1] "%d wersje"
+msgstr[2] "%d wersji"
+
+msgid "Email footer"
+msgstr "Stopka e-mail"
+
+msgid "Appended to every email sent by the plugin. Placeholders: {site_name}, {portal_url}, {email}"
+msgstr "Dodawane do każdej wiadomości e-mail wysyłanej przez wtyczkę. Symbole zastępcze: {site_name}, {portal_url}, {email}"
+
+msgid "Expiry date is invalid."
+msgstr "Data ważności jest nieprawidłowa."
+
+msgid "Expiry date is required."
+msgstr "Data ważności jest wymagana."
+
+msgid "Expiry date must be in the future."
+msgstr "Data ważności musi być w przyszłości."
+
+msgid "Fetch"
+msgstr "Pobierz"
+
+msgid "Fetch the file now and put its content in the textarea below."
+msgstr "Pobierz teraz plik i umieść jego treść w polu poniżej."
+
+msgid "Invalid license key or site."
+msgstr "Nieprawidłowy klucz licencji lub witryna."
+
+msgid "IP"
+msgstr "IP"
+
+msgid "Last updated"
+msgstr "Ostatnia aktualizacja"
+
+msgid "License %s was added."
+msgstr "Licencja %s została dodana."
+
+msgid "No published version available."
+msgstr "Brak opublikowanej wersji."
+
+msgid "Owner user ID"
+msgstr "ID użytkownika właściciela"
+
+msgid "Pick a WordPress page where the cached changelog is displayed. The page does not change the Changelog URL — that stays a separate file."
+msgstr "Wybierz stronę WordPress, na której wyświetlany jest buforowany dziennik zmian. Strona nie zmienia adresu URL dziennika zmian — ten pozostaje osobnym plikiem."
+
+msgid "Product is required."
+msgstr "Produkt jest wymagany."
+
+msgid "Registered"
+msgstr "Zarejestrowano"
+
+msgid "Reminders sent"
+msgstr "Wysłane przypomnienia"
+
+msgid "Site URL"
+msgstr "Adres URL witryny"
+
+msgid "Something went wrong."
+msgstr "Coś poszło nie tak."
+
+msgid "Subscription ID"
+msgstr "Identyfikator subskrypcji"
+
+msgid "The site this license is activated on. Cleared when the license is not bound to any site."
+msgstr "Witryna, na której ta licencja jest aktywowana. Czyszczone, gdy licencja nie jest przypisana do żadnej witryny."
+
+msgid "This email was sent to {email} by {site_name}.<br />Manage your licenses in the <a href=\"{portal_url}\">customer portal</a>."
+msgstr "Ta wiadomość została wysłana do {email} przez {site_name}.<br />Zarządzaj swoimi licencjami w <a href=\"{portal_url}\">portalu klienta</a>."
+
+msgid "This license is already in use on another site and cannot be transferred."
+msgstr "Ta licencja jest już używana na innej witrynie i nie można jej przenieść."
+
+msgid "This site is not registered on this license."
+msgstr "Ta witryna nie jest zarejestrowana dla tej licencji."
+
+msgid "URL of a separate changelog file (raw markdown). Fetched when saving and refreshed once a day. GitHub blob URLs are converted to raw automatically. Leave empty to maintain the changelog manually below."
+msgstr "Adres URL osobnego pliku z dziennikiem zmian (surowy markdown). Pobierany przy zapisie i odświeżany raz na dobę. Adresy blob z GitHuba są automatycznie zamieniane na adresy raw. Pozostaw puste, aby redagować dziennik zmian ręcznie poniżej."
+
+msgid "Option \"{option_name}\" updated. Old value \"{old_value}\", new value \"{new_value}\"."
+msgstr "Opcja \"{option_name}\" została zaktualizowana. Stara wartość \"{old_value}\", nowa wartość \"{new_value}\"."
+
+msgid "The license for <strong>%s</strong> expired."
+msgstr "Licencja dla <strong>%s</strong> wygasła."
+
+msgid "No license key yet. Enter it to unlock updates and support."
+msgstr "Nie ma jeszcze klucza licencji. Wpisz go, aby odblokować aktualizacje i wsparcie."
+
+msgid "WP Simple Pay is active. Payments complete the purchase and issue licenses automatically."
+msgstr "WP Simple Pay jest aktywny. Płatności kończą zakup i automatycznie wydają licencje."
