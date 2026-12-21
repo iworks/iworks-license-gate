@@ -19,10 +19,15 @@ class TestPluginLoad extends WP_UnitTestCase {
 
 	/**
 	 * Custom tables are registered on $wpdb (init priority 0).
+	 *
+	 * The registration method is invoked directly: re-firing the whole
+	 * init action would make WP core re-register its block bindings
+	 * sources, which triggers unexpected _doing_it_wrong notices.
 	 */
 	public function test_custom_tables_registered() {
 		global $wpdb;
-		do_action( 'init' );
+		$db = new iworks_iworks_license_gate_db();
+		$db->register_tables();
 		$this->assertNotEmpty( $wpdb->iworks_license_gate_products ?? '' );
 		$this->assertNotEmpty( $wpdb->iworks_license_gate_licenses ?? '' );
 	}
