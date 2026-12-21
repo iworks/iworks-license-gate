@@ -242,7 +242,8 @@ register in the sites table. Unknown key → generic 404. Transient-based rate l
 (60 req/key/hour). Error mapping:
 `unknown*` → 404, `db-insert` → 500, else 403, rate limit → 429.
 `GET /download` (key + site + slug): license-gated package
-download. Serves the ZIP only when the key is active and unexpired
+download. Serves the ZIP only when the key is active and unexpired, the
+license covers the product (`product_id` match, filterable) and
 and the site matches the license binding (`normalize_site()`, so
 scheme and `www.` prefix are ignored) or an active activation of
 that license; everything else fails closed with a generic 403
@@ -264,8 +265,11 @@ application/zip`) from the configured storage dir **outside the document
   itself lives in `licenses::stream_package()`, shared with the REST
   `GET /download` route. Failures → JSON error with 403/404/429/500.
 - Also updates the activation's `last_check` (heartbeat) when the site matches.
-- Filter `iworks-license-gate/update/license_covers_product` (default true) —
-  set false to restrict a license to its own product.
+- Filter `iworks-license-gate/update/license_covers_product` (default:
+  license's `product_id` must match the product, via
+  `licenses::license_covers_product()`) — return true to allow any
+  active license to download any managed plugin; applied on both the
+  update rewrite and REST `/download`.
 
 ### integrations/class-iworks-iworks-license-gate-integrations-simpay.php
 

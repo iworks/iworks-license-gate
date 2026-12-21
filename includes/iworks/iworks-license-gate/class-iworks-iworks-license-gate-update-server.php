@@ -161,16 +161,16 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 		/**
 		 * Filter whether the license covers the requested product.
 		 *
-		 * By default any active license of any product may download any
-		 * managed plugin; return false here to restrict a license to its
-		 * own product only.
+		 * By default a license only covers its own product
+		 * (`license.product_id === product.id`); return true here to
+		 * allow any active license to download any managed plugin.
 		 *
 		 * @param bool  $covers  Whether the license covers the product.
 		 * @param array $license License row.
 		 * @param array $product Product row.
 		 * @since 1.1.0
 		 */
-		$covers = apply_filters( 'iworks-license-gate/update/license_covers_product', true, $license, $product );
+		$covers = apply_filters( 'iworks-license-gate/update/license_covers_product', $this->licenses->license_covers_product( $license, $product ), $license, $product );
 		if ( ! $covers ) {
 			$this->fail( 403, __( 'This license does not cover the requested plugin.', 'iworks-license-gate' ) );
 		}

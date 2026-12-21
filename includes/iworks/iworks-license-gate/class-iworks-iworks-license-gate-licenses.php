@@ -1683,6 +1683,25 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Whether a license covers a product.
+	 *
+	 * Default rule: the license only covers its own product (product_id
+	 * match). Used by both package-serving endpoints (update rewrite and
+	 * REST /download); the `iworks-license-gate/update/license_covers_product`
+	 * filter can widen it.
+	 *
+	 * @since 1.3.2
+	 *
+	 * @param array $license License row.
+	 * @param array $product Product row.
+	 * @return bool True when the license covers the product.
+	 */
+	public function license_covers_product( array $license, array $product ): bool {
+		return intval( $license['product_id'] ?? 0 ) > 0
+			&& intval( $license['product_id'] ) === intval( $product['id'] ?? 0 );
+	}
+
+	/**
 	 * Stream a product package ZIP via PHP from outside the document
 	 * root.
 	 *

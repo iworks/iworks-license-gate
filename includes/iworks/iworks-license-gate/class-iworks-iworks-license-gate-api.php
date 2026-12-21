@@ -410,6 +410,14 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		if ( ! $product ) {
 			$this->download_fail( 404, __( 'Unknown product.', 'iworks-license-gate' ) );
 		}
+		/**
+		 * Same rule as the update rewrite: the license must cover the
+		 * product (filterable).
+		 */
+		$covers = apply_filters( 'iworks-license-gate/update/license_covers_product', $this->licenses->license_covers_product( $license, $product ), $license, $product );
+		if ( ! $covers ) {
+			$this->download_fail( 403, __( 'This license does not cover the requested plugin.', 'iworks-license-gate' ) );
+		}
 		$this->debug_log( 'download answer: streaming package' );
 		$this->licenses->stream_package( $license, $product );
 	}
