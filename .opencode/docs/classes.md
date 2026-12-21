@@ -264,6 +264,10 @@ application/zip`) from the configured storage dir **outside the document
   root**; the license key + active status is the access control. Streaming
   itself lives in `licenses::stream_package()`, shared with the REST
   `GET /download` route. Failures → JSON error with 403/404/429/500.
+  Info mode (`?info=1` / `Accept: application/json`) serves the latest
+  published version from `get_latest_published_version()` (version +
+  publish_date) and the changelog section for that version; with no
+  published version it answers 404.
 - Also updates the activation's `last_check` (heartbeat) when the site matches.
 - Filter `iworks-license-gate/update/license_covers_product` (default:
   license's `product_id` must match the product, via

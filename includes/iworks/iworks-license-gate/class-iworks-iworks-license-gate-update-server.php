@@ -211,21 +211,28 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	 * @return void This method always exits.
 	 */
 	private function serve_info( array $license, array $product ) {
-		$url = home_url(
+		$url        = home_url(
 			'/update/' . rawurlencode( $product['slug'] ) . '/' . rawurlencode( $license['license_key'] ) . '/'
 		);
+		$product_id = intval( $product['id'] );
+		$latest     = $this->licenses->get_latest_published_version( $product_id );
+		$version    = (string) ( $latest['version'] ?? '' );
+		if ( '' === $version ) {
+			$this->fail( 404, __( 'No published version available.', 'iworks-license-gate' ) );
+		}
+		$changelog = $this->licenses->get_changelog_section( (string) ( $product['changelog'] ?? '' ), $version );
 		$this->log( 'Update info served', array( 'slug' => $product['slug'] ) );
 		wp_send_json(
 			array(
 				'name'         => $product['name'],
 				'slug'         => $product['slug'],
-				'version'      => $product['version'],
+				'version'      => $version,
 				'type'         => in_array( (string) ( $product['type'] ?? '' ), iworks_iworks_license_gate_licenses::PRODUCT_TYPES, true ) ? $product['type'] : 'plugin',
-				'last_updated' => $product['updated_at'],
+				'last_updated' => (string) ( $latest['publish_date'] ?? '' ),
 				'homepage'     => home_url( '/' ),
 				'download_url' => $url,
 				'sections'     => array(
-					'changelog' => '<p>' . wp_kses_post( nl2br( (string) $product['changelog'] ) ) . '</p>',
+					'changelog' => '<p>' . wp_kses_post( nl2br( $changelog ) ) . '</p>',
 				),
 			)
 		);
