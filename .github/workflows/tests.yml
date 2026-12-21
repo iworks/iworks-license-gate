@@ -92,6 +92,7 @@ jobs:
           # Core tarballs come from wordpress.org (reliable), but the test
           # suite is fetched from the wordpress-develop GitHub mirror:
           # develop.svn.wordpress.org has recurring 504 outages.
+          mkdir -p "$WP_CORE_DIR" "$WP_TESTS_DIR"
           curl -sS https://wordpress.org/latest.tar.gz | tar -zx -C "$WP_CORE_DIR" --strip-components=1
           WP_VERSION=$(curl -s https://api.wordpress.org/core/version-check/1.7/ | grep -o '"current": *"[^"]*"' | head -1 | grep -o '[0-9][0-9.]*')
           git clone --quiet --depth 1 --branch "$WP_VERSION" --filter=blob:none --sparse \
