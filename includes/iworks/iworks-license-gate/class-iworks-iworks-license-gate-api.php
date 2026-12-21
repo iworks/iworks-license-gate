@@ -253,12 +253,23 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 */
 	public function route_license( WP_REST_Request $request ) {
 		$key  = (string) $request->get_param( 'key' );
+		$site = (string) $request->get_param( 'site_url' );
+		$this->debug_log(
+			sprintf(
+				'request: ip=%s key=%s site_url=%s',
+				isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
+				$key,
+				$site
+			)
+		);
 		$rate = $this->check_rate_limit( 'license:' . $key );
 		if ( is_wp_error( $rate ) ) {
+			$this->debug_log( 'answer: rate-limited (' . $rate->get_error_code() . ')' );
 			return $rate;
 		}
 		$license = $this->licenses->get_license_by_key( $key );
 		if ( ! $license ) {
+			$this->debug_log( 'answer: 404 unknown-license' );
 			return new WP_Error(
 				'iworks-license-gate/unknown-license',
 				__( 'Unknown license key.', 'iworks-license-gate' ),
@@ -281,26 +292,52 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 			'expired' => $expired ? 'yes' : 'no',
 		);
 		/**
+		 * A correct check (the caller proved possession of the key)
+		 * returns the full license data. Internal fields (payment
+		 * references, subscription ids, reminders, user id) are never
+		 * exposed.
+		 */
+		$site_url = (string) $request->get_param( 'site_url' );
+		if ( $valid && '' !== $site_url ) {
+			$this->licenses->attach_check_site( $license, $site_url );
+			$license = $this->licenses->get_license_by_key( $key );
+		}
+		if ( $valid ) {
+			$product_data = null;
+			$product      = $this->licenses->get_product( intval( $license['product_id'] ) );
+			if ( $product ) {
+				$product_data = array(
+					'slug' => (string) $product['slug'],
+					'name' => (string) $product['name'],
+					'type' => (string) $product['type'],
+				);
+			}
+			$data['license'] = array(
+				'license_key'     => (string) $license['license_key'],
+				'status'          => (string) $license['status'],
+				'expiry_date'     => (string) $license['expiry_date'],
+				'site_url'        => (string) $license['site_url'],
+				'max_activations' => intval( $license['max_activations'] ),
+				'created_at'      => (string) $license['created_at'],
+				'product'         => $product_data,
+			);
+		}
+		/**
 		 * Expiry date and product data are revealed only to the site
 		 * activated on this license (site match ignores the www prefix
 		 * via normalize_site()).
 		 */
-		$site_url = (string) $request->get_param( 'site_url' );
 		if ( '' !== $site_url ) {
 			$site       = $this->licenses->normalize_site( $site_url );
 			$activation = $this->licenses->find_activation( intval( $license['id'] ), $site );
 			if ( $activation && 'active' === $activation['status'] ) {
 				$data['expiry_date'] = (string) $license['expiry_date'];
-				$product             = $this->licenses->get_product( intval( $license['product_id'] ) );
-				if ( $product ) {
-					$data['product'] = array(
-						'slug' => (string) $product['slug'],
-						'name' => (string) $product['name'],
-						'type' => (string) $product['type'],
-					);
+				if ( $product_data ) {
+					$data['product'] = $product_data;
 				}
 			}
 		}
+		$this->debug_log( 'answer: ' . wp_json_encode( $data ) );
 		return rest_ensure_response( $data );
 	}
 
@@ -462,5 +499,28 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 			return new WP_Error( 'iworks-license-gate/rate-limit', __( 'Too many requests.', 'iworks-license-gate' ), array( 'status' => 429 ) );
 		}
 		return true;
+	}
+
+	/**
+	 * Debug log for license-check requests.
+	 *
+	 * Writes request and answer lines to the PHP error log (usually
+	 * wp-content/debug.log with WP_DEBUG_LOG) when WP_DEBUG is on, or
+	 * anytime via the "iworks/license-gate/debug" filter:
+	 *
+	 *     add_filter( 'iworks/license-gate/debug', '__return_true' );
+	 *
+	 * @since 1.3.1
+	 * @param string $message Log line.
+	 * @return void
+	 */
+	private function debug_log( string $message ): void {
+		if ( ! apply_filters( 'iworks/license-gate/debug', defined( 'WP_DEBUG' ) && WP_DEBUG ) ) {
+			return;
+		}
+		if ( defined( 'WP_DEBUG_LOG' ) && false === WP_DEBUG_LOG ) {
+			return;
+		}
+		error_log( '[iworks-license-gate] ' . $message );
 	}
 }

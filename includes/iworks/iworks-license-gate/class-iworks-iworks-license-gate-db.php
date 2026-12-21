@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 13;
+	const DB_VERSION = 14;
 
 	/**
 	 * Array of database table names without prefix.
@@ -175,6 +175,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				owner_email varchar(190) NOT NULL DEFAULT '',
 				max_activations int(11) NOT NULL DEFAULT 1,
 				expiry_date datetime NULL,
+				site_url varchar(190) NOT NULL DEFAULT '',
 				subscription_id varchar(190) NULL,
 				payment_reference varchar(190) NULL,
 				reminders_sent text NULL,
@@ -606,6 +607,39 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( 'ALTER TABLE ' . $this->get_table( 'products' ) . ' DROP COLUMN version' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 14: site_url column on licenses — the site this
+		 * license is bound to.
+		 */
+		$version_to_update = 14;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'licenses' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				license_key varchar(64) NOT NULL,
+				status varchar(20) NOT NULL DEFAULT 'active',
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				owner_email varchar(190) NOT NULL DEFAULT '',
+				max_activations int(11) NOT NULL DEFAULT 1,
+				expiry_date datetime NULL,
+				site_url varchar(190) NOT NULL DEFAULT '',
+				subscription_id varchar(190) NULL,
+				payment_reference varchar(190) NULL,
+				reminders_sent text NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY license_key (license_key),
+				KEY status (status),
+				KEY product_id (product_id),
+				KEY user_id (user_id),
+				KEY owner_email (owner_email)
+			) {$charset_collate};";
+			dbDelta( $sql );
 			update_option( $this->_db_version, $version_to_update );
 		}
 	}

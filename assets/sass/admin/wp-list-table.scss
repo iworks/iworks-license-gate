@@ -87,3 +87,25 @@
 		padding: 0;
 	}
 }
+
+// Copy license key button in the licenses list.
+.iwlg-copy-key {
+	color: #787c82;
+	margin-left: 2px;
+	vertical-align: middle;
+
+	.dashicons {
+		font-size: 16px;
+		height: 16px;
+		width: 16px;
+	}
+
+	&:hover {
+		color: #2271b1;
+	}
+
+	&.copied,
+	.dashicons-yes {
+		color: #00a32a;
+	}
+}

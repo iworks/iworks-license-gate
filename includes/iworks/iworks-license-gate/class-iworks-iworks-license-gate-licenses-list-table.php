@@ -55,6 +55,7 @@ class iworks_license_gate_licenses_list_table extends WP_List_Table {
 		return array(
 			'license_key' => __( 'Key', 'iworks-license-gate' ),
 			'product'     => __( 'Product', 'iworks-license-gate' ),
+			'site_url'    => __( 'Site', 'iworks-license-gate' ),
 			'owner_email' => __( 'Owner', 'iworks-license-gate' ),
 			'status'      => __( 'Status', 'iworks-license-gate' ),
 			'expiry_date' => __( 'Expiry', 'iworks-license-gate' ),
@@ -155,6 +156,7 @@ class iworks_license_gate_licenses_list_table extends WP_List_Table {
 	public function column_license_key( array $item ): string {
 		$url = admin_url( 'admin.php?page=iworks-license-gate&view=' . rawurlencode( $item['license_key'] ) );
 		$out = '<code><a href="' . esc_url( $url ) . '">' . esc_html( $item['license_key'] ) . '</a></code>';
+		$out .= ' <button type="button" class="button-link iwlg-copy-key" data-key="' . esc_attr( $item['license_key'] ) . '" aria-label="' . esc_attr__( 'Copy license key', 'iworks-license-gate' ) . '"><span class="dashicons dashicons-admin-page" aria-hidden="true"></span></button>';
 		$out .= '<div class="row-actions">';
 		$out .= '<span class="edit"><a href="' . esc_url( admin_url( 'admin.php?page=iworks-license-gate&edit=' . $item['id'] ) ) . '">' . esc_html__( 'Edit', 'iworks-license-gate' ) . '</a></span>';
 		$out .= '</div>';
@@ -180,5 +182,19 @@ class iworks_license_gate_licenses_list_table extends WP_List_Table {
 	public function column_product( array $item ): string {
 		$product = $this->licenses->get_product( intval( $item['product_id'] ) );
 		return $product ? esc_html( $product['name'] ) : '—';
+	}
+
+	/**
+	 * Site column: the site this license is bound to.
+	 *
+	 * @param array $item Row.
+	 * @return string
+	 */
+	public function column_site_url( array $item ): string {
+		$site_url = (string) ( $item['site_url'] ?? '' );
+		if ( '' === $site_url ) {
+			return '—';
+		}
+		return '<a href="' . esc_url( $site_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( preg_replace( '#^https?://(www\.)?#i', '', $site_url ) ) . '</a>';
 	}
 }

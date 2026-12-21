@@ -425,13 +425,18 @@ class TestSecurity extends WP_UnitTestCase {
 		$activated = $licenses->activate_site( $license['license_key'], 'https://example.com/check-site/' );
 		$this->assertFalse( is_wp_error( $activated ) );
 
-		// No site_url: flags only, no expiry_date.
+		// No site_url: flags plus the full license data block.
 		$request  = new WP_REST_Request( 'POST', '/iworks-license-gate/v1/license' );
 		$request->set_param( 'key', $license['license_key'] );
 		$data = $this->server->dispatch( $request )->get_data();
 		$this->assertSame( 'yes', $data['valid'] );
 		$this->assertSame( 'no', $data['expired'] );
 		$this->assertArrayNotHasKey( 'expiry_date', $data );
+		$this->assertSame( 'active', $data['license']['status'] );
+		$this->assertSame( $future, $data['license']['expiry_date'] );
+		$this->assertSame( 'liccheck', $data['license']['product']['slug'] );
+		$this->assertSame( 1, $data['license']['max_activations'] );
+		$this->assertArrayNotHasKey( 'payment_reference', $data['license'] );
 
 		// Activated site (www variant, scheme stripped): full data.
 		$request->set_param( 'site_url', 'https://www.example.com/check-site/' );

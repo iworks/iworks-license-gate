@@ -156,7 +156,19 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		$edit = isset( $_GET['edit'] );
 		// phpcs:enable
-		if ( 'iworks-license-gate' !== $page || ! $edit ) {
+		if ( 'iworks-license-gate' !== $page ) {
+			return;
+		}
+		// Copy-to-clipboard buttons in the licenses list.
+		if ( ! $edit ) {
+			wp_register_script( 'iworks-license-gate-license-list', false, array(), $this->get_version(), true );
+			wp_enqueue_script( 'iworks-license-gate-license-list' );
+			wp_add_inline_script(
+				'iworks-license-gate-license-list',
+				"(function(){document.querySelectorAll('.iwlg-copy-key').forEach(function(b){b.addEventListener('click',function(){var i=b.querySelector('.dashicons');function done(){i.className='dashicons dashicons-yes';setTimeout(function(){i.className='dashicons dashicons-admin-page';},1200);}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(b.dataset.key).then(done);}else{var t=document.createElement('textarea');t.value=b.dataset.key;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done();}});});})();"
+			);
+		}
+		if ( ! $edit ) {
 			return;
 		}
 		wp_register_script( 'iworks-license-gate-license-form', false, array(), $this->get_version(), true );
@@ -455,6 +467,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				<tr><th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( $license['status'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( $product ? $product['name'] : '—' ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Owner', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( $license['owner_email'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Site', 'iworks-license-gate' ); ?></th><td><?php echo '' !== (string) $license['site_url'] ? '<a href="' . esc_url( $license['site_url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $license['site_url'] ) . '</a>' : '—'; ?></td></tr>
 				<tr><th><?php esc_html_e( 'Expiry', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( $license['expiry_date'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Activations', 'iworks-license-gate' ); ?></th><td><?php echo esc_html( $licenses->count_activations( intval( $license['id'] ) ) . ' / ' . $license['max_activations'] ); ?></td></tr>
 			</tbody>

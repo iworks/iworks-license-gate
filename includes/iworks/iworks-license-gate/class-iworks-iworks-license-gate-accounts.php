@@ -124,10 +124,37 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 */
 	public static function register_roles() {
 		if ( ! get_role( self::ROLE_CUSTOMER ) ) {
-			add_role( self::ROLE_CUSTOMER, __( 'Customer', 'iworks-license-gate' ), array( 'read' => true ) );
+			add_role( self::ROLE_CUSTOMER, __( 'Customer (IWL)', 'iworks-license-gate' ), array( 'read' => true ) );
+		} else {
+			// Refresh the stored display name (renamed in 1.3.2).
+			self::rename_role( self::ROLE_CUSTOMER, __( 'Customer (IWL)', 'iworks-license-gate' ) );
 		}
 		if ( ! get_role( self::ROLE_AWAITING ) ) {
 			add_role( self::ROLE_AWAITING, __( 'Awaiting', 'iworks-license-gate' ), array( 'read' => true ) );
+		}
+	}
+
+	/**
+	 * Rename an existing role.
+	 *
+	 * Role display names live in the wp_user_roles option; core has
+	 * no rename API, so the option is updated directly.
+	 *
+	 * @since 1.3.2
+	 * @param string $role Role slug.
+	 * @param string $name New display name.
+	 * @return void
+	 */
+	private static function rename_role( string $role, string $name ): void {
+		global $wp_roles;
+		if ( ! isset( $wp_roles->roles[ $role ] ) || $wp_roles->roles[ $role ]['name'] === $name ) {
+			return;
+		}
+		$wp_roles->roles[ $role ]['name'] = $name;
+		$roles                            = get_option( $wp_roles->role_key, array() );
+		if ( isset( $roles[ $role ] ) ) {
+			$roles[ $role ]['name'] = $name;
+			update_option( $wp_roles->role_key, $roles );
 		}
 	}
 

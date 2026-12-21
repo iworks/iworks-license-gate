@@ -111,6 +111,16 @@ version lives only in `package.json`.
    `confirm_delete_days` (default `14`) — licenses survive and re-attach by
    email if the account is recreated.
 
+## Client library storage
+
+The embedded client library (`assets/license-gate-client/`) keeps all its
+data in one option per product: `iwl_<slug>` (autoload off), an array with
+`key` (license key), `license` (last `/license` response + `checked_at`)
+and `update` (last `/version` response + `checked_at`). Sites with the
+legacy separate options (`iworks_license_gate_client_key_{slug}` /
+`…_status_{slug}`) are migrated on the fly; the old options are removed
+after the first write.
+
 ## External surfaces
 
 - **REST** (`iworks-license-gate/v1`): `POST /activate` (key, site_url),

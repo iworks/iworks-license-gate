@@ -221,9 +221,19 @@ body until the next heading of the same or higher level); the key is
 omitted when the changelog has no section for that version.
 `POST /license` checks a license by key (+ optional `site_url`):
 answers `valid`/`expired` ("yes"/"no"; expired keys keep
-`valid: "yes"`); `expiry_date` and product data are included only
-when `site_url` matches the activated site (`normalize_site()`, so
-the `www.` prefix is ignored). Unknown key → generic 404. Transient-based rate limiting
+`valid: "yes"`). A correct check also returns the full license data
+in the `license` object: `license_key`, `status`, `expiry_date`,
+`site_url`, `max_activations`, `created_at`, `product`
+(slug/name/type or null); internal fields (payment reference,
+subscription id, reminders, user id) are never exposed. Flat
+`expiry_date` and `product` are added only when `site_url` matches
+the activated site (`normalize_site()`, so the `www.` prefix is
+ignored). A correct check from a site also binds it: when the
+license has no `site_url`, the first checking site claims the
+license (`licenses.site_url`) and is registered in the sites table,
+attached to the license owner's user id when set (an existing site
+row gets the owner only when it has none); later sites only
+register in the sites table. Unknown key → generic 404. Transient-based rate limiting
 (60 req/key/hour). Error mapping:
 `unknown*` → 404, `db-insert` → 500, else 403, rate limit → 429.
 

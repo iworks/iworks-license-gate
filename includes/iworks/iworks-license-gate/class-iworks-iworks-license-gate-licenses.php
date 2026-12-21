@@ -434,6 +434,76 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Bind the checking site to a license that has no site yet.
+	 *
+	 * Called during a license check when the license has no site_url:
+	 * the first site that checks the key claims it. The site is also
+	 * registered in the sites table and, when the license has an
+	 * attached user, added to that user's sites.
+	 *
+	 * @since 1.3.2
+	 *
+	 * @param array  $license  License row.
+	 * @param string $site_url Raw site URL from the check request.
+	 * @return void
+	 */
+	public function attach_check_site( array $license, string $site_url ) {
+		$site = $this->normalize_site( $site_url );
+		if ( '' === $site ) {
+			return;
+		}
+		global $wpdb;
+		$now = current_time( 'mysql' );
+		// Bind the site to the license when the slot is free.
+		if ( '' === (string) ( $license['site_url'] ?? '' ) ) {
+			$this->update_license(
+				intval( $license['id'] ),
+				array(
+					'site_url'   => $site,
+					'updated_at' => $now,
+				)
+			);
+			$license['site_url'] = $site;
+		}
+		// Register the site and attach it to the license owner.
+		$user_id    = intval( $license['user_id'] ?? 0 );
+		$sites      = $this->db->get_table( 'sites' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$existing   = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$sites} WHERE site_url = %s", $site ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		if ( $existing ) {
+			if ( $user_id > 0 && intval( $existing['user_id'] ) === 0 ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->update(
+					$sites,
+					array(
+						'user_id'    => $user_id,
+						'updated_at' => $now,
+					),
+					array( 'id' => intval( $existing['id'] ) ),
+					array( '%d', '%s' ),
+					array( '%d' )
+				);
+			}
+			return;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert(
+			$sites,
+			array(
+				'site_url'   => $site,
+				'user_id'    => $user_id,
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			),
+			array( '%s', '%d', '%s', '%s', '%s' )
+		);
+	}
+
+	/**
 	 * Find an activation by instance token.
 	 *
 	 * @since 1.1.0
