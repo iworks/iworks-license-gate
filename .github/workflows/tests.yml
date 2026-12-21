@@ -111,6 +111,8 @@ jobs:
           # mysqli drop-in required by the test suite on PHP 8+.
           curl -sSfL https://raw.githubusercontent.com/markoheijnen/wp-mysqli/master/db.php \
             -o "$WP_CORE_DIR/wp-content/db.php"
+          # Create the test database (the wp-cli script used to do this).
+          mysqladmin create wordpress_test --host=127.0.0.1 --port=3306 --user=root --password=root || true
 
       - name: Run unit tests
         env:
