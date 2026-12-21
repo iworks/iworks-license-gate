@@ -228,7 +228,7 @@ omitted when the changelog has no section for that version.
 answers `valid`/`expired` ("yes"/"no"; expired keys keep
 `valid: "yes"`). A correct check also returns the full license data
 in the `license` object: `license_key`, `status`, `expiry_date`,
-`site_url`, `created_at`, `product`
+`site_url`, `registered_at`, `created_at`, `product`
 (slug/name/type or null); internal fields (payment reference,
 subscription id, reminders, user id) are never exposed. Flat
 `expiry_date` and `product` are added only when `site_url` matches
@@ -241,6 +241,13 @@ row gets the owner only when it has none); later sites only
 register in the sites table. Unknown key → generic 404. Transient-based rate limiting
 (60 req/key/hour). Error mapping:
 `unknown*` → 404, `db-insert` → 500, else 403, rate limit → 429.
+`GET /download` (key + site + slug): license-gated package
+download. Serves the ZIP only when the key is active and unexpired
+and the site matches the license binding (`normalize_site()`, so
+scheme and `www.` prefix are ignored) or an active activation of
+that license; everything else fails closed with a generic 403
+(unknown slug → 404, no package → 404). The response never reveals
+whether the package exists for unauthorized callers.
 
 ### class-iworks-iworks-license-gate-update-server.php
 
@@ -253,8 +260,9 @@ Serves update info and packages:
   version, changelog, download_url.
 - Otherwise streams the product ZIP via PHP (chunked `fread`, `Content-Type:
 application/zip`) from the configured storage dir **outside the document
-  root**; the license key + active status is the access control. Failures →
-  JSON error with 403/404/429/500.
+  root**; the license key + active status is the access control. Streaming
+  itself lives in `licenses::stream_package()`, shared with the REST
+  `GET /download` route. Failures → JSON error with 403/404/429/500.
 - Also updates the activation's `last_check` (heartbeat) when the site matches.
 - Filter `iworks-license-gate/update/license_covers_product` (default true) —
   set false to restrict a license to its own product.

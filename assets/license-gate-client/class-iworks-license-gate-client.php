@@ -274,9 +274,9 @@ class iworks_license_gate_client {
 				<?php endif; ?>
 				<?php foreach ( $rows as $row ) : ?>
 					<?php
-					$slug = isset( $row['slug'] ) ? sanitize_key( $row['slug'] ) : '';
-					$name = isset( $row['name'] ) && '' !== $row['name'] ? $row['name'] : $slug;
-					$key  = isset( $row['key'] ) ? (string) $row['key'] : '';
+					$slug        = isset( $row['slug'] ) ? sanitize_key( $row['slug'] ) : '';
+					$name        = isset( $row['name'] ) && '' !== $row['name'] ? $row['name'] : $slug;
+					$key         = isset( $row['key'] ) ? (string) $row['key'] : '';
 					$update_data = $this->get_update_data();
 					$available   = is_array( $update_data ) ? (string) ( $update_data['data']['version'] ?? '' ) : '';
 					?>
@@ -830,7 +830,7 @@ class iworks_license_gate_client {
 			'plugin'      => $plugin_file,
 			'new_version' => $latest,
 			'url'         => $this->update_url,
-			'package'     => $this->update_url . $this->api_path( '/download' ),
+			'package'     => $this->download_url(),
 		);
 		unset( $transient->no_update[ $plugin_file ] );
 		return $transient;
@@ -862,7 +862,7 @@ class iworks_license_gate_client {
 			'name'          => $info['name'] ?? $this->slug,
 			'slug'          => $this->slug,
 			'version'       => $info['version'] ?? '',
-			'download_link' => $this->update_url . $this->api_path( '/download' ),
+			'download_link' => $this->download_url(),
 			'sections'      => $info['sections'] ?? array(),
 		);
 	}
@@ -939,7 +939,7 @@ class iworks_license_gate_client {
 				$data['license'] = $legacy_status;
 			}
 		}
-		$data = array_merge(
+		$data       = array_merge(
 			array(
 				'key'     => '',
 				'license' => null,
@@ -982,7 +982,7 @@ class iworks_license_gate_client {
 	 * @return void
 	 */
 	private function save_data( array $parts ): void {
-		$data = array_merge( $this->get_data(), $parts );
+		$data       = array_merge( $this->get_data(), $parts );
 		$this->data = $data;
 		update_option( $this->option_name, $data, false );
 		// Cleanup after a successful migration.
@@ -1194,6 +1194,32 @@ class iworks_license_gate_client {
 	}
 
 	/**
+	 * The package download URL for this site.
+	 *
+	 * Carries the license key and the site URL; the server only serves
+	 * the package when the key is active and the site is registered on
+	 * it. Without a saved key the URL is still returned (WordPress uses
+	 * it for the update offer) but the server answers 403.
+	 *
+	 * @since 0.1.0
+	 * @return string Download URL.
+	 */
+	public function download_url(): string {
+		return add_query_arg(
+			array_filter(
+				array(
+					'key'  => $this->get_license_key(),
+					'site' => home_url(),
+				),
+				static function ( $value ) {
+					return '' !== (string) $value;
+				}
+			),
+			$this->update_url . $this->api_path( '/download' ) . '?slug=' . rawurlencode( $this->slug )
+		);
+	}
+
+	/**
 	 * Perform a request against the license server.
 	 *
 	 * @since 0.1.0
@@ -1212,8 +1238,8 @@ class iworks_license_gate_client {
 		// Self-signed local environments (.test) skip certificate
 		// verification; real hosts (e.g. premium.iworks.pl) are always
 		// verified. The filter allows a manual override.
-		$host  = (string) wp_parse_url( $this->update_url, PHP_URL_HOST );
-		$local = (bool) preg_match( '/\.test$/', $host );
+		$host      = (string) wp_parse_url( $this->update_url, PHP_URL_HOST );
+		$local     = (bool) preg_match( '/\.test$/', $host );
 		$sslverify = apply_filters( 'iworks/license-gate-client/sslverify', ! $local, $this->slug );
 		$response  = ( 'GET' === $method )
 			? wp_remote_get(

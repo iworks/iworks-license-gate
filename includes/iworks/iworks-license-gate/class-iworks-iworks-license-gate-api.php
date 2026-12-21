@@ -180,6 +180,32 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 				),
 			)
 		);
+		register_rest_route(
+			self::NAMESPACE_NAME,
+			'/download',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'route_download' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'key'  => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => array( $this->licenses, 'normalize_key' ),
+					),
+					'site' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'slug' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_key',
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -341,6 +367,66 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		}
 		$this->debug_log( 'answer: ' . wp_json_encode( $data ) );
 		return rest_ensure_response( $data );
+	}
+
+	/**
+	 * Route: GET /download.
+	 *
+	 * License-gated package download: requires a valid, active license
+	 * key and the site registered on it (exact match after scheme/www
+	 * normalization) or an active activation for that site. Streams the
+	 * package ZIP; without authorization it never reveals whether the
+	 * package exists.
+	 *
+	 * @since 1.3.2
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return void This method always exits.
+	 */
+	public function route_download( WP_REST_Request $request ) {
+		$key  = (string) $request->get_param( 'key' );
+		$slug = (string) $request->get_param( 'slug' );
+		$site = $this->licenses->normalize_site( (string) $request->get_param( 'site' ) );
+		$this->debug_log( sprintf( 'download request: ip=%s slug=%s site=%s', isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '', $slug, $site ) );
+		$rate = $this->check_rate_limit( 'download:' . $key . ':' . $site );
+		if ( is_wp_error( $rate ) ) {
+			$this->download_fail( 429, $rate->get_error_message() );
+		}
+		$license = $this->licenses->get_license_by_key( $key );
+		$valid   = $license ? $this->licenses->validate_license( $license ) : new WP_Error( 'x', 'y' );
+		if ( ! $license || is_wp_error( $valid ) || '' === $site ) {
+			$this->download_fail( 403, __( 'Invalid license key or site.', 'iworks-license-gate' ) );
+		}
+		/**
+		 * The site must be the one registered on the license or an active
+		 * activation of it.
+		 */
+		$bound      = $this->licenses->normalize_site( (string) ( $license['site_url'] ?? '' ) );
+		$activation = $this->licenses->find_activation( intval( $license['id'] ), $site );
+		if ( $bound !== $site && ( ! $activation || 'active' !== $activation['status'] ) ) {
+			$this->download_fail( 403, __( 'This site is not registered on this license.', 'iworks-license-gate' ) );
+		}
+		$product = $this->licenses->get_product_by_slug( $slug );
+		if ( ! $product ) {
+			$this->download_fail( 404, __( 'Unknown product.', 'iworks-license-gate' ) );
+		}
+		$this->debug_log( 'download answer: streaming package' );
+		$this->licenses->stream_package( $license, $product );
+	}
+
+	/**
+	 * Send a download error response and exit.
+	 *
+	 * @since 1.3.2
+	 *
+	 * @param int    $status  HTTP status code.
+	 * @param string $message Error message.
+	 * @return void This method always exits.
+	 */
+	private function download_fail( int $status, string $message ): void {
+		$this->debug_log( 'download answer: ' . $message );
+		status_header( $status );
+		wp_send_json( array( 'error' => $message ), $status );
 	}
 
 	/**

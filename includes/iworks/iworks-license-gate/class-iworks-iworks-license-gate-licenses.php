@@ -425,7 +425,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( is_wp_error( $valid ) ) {
 			return $valid;
 		}
-		$site    = $this->normalize_site( $site_url );
+		$site = $this->normalize_site( $site_url );
 		/**
 		 * A license already bound to a site accepts registration only for
 		 * that site (URL comparison ignores the scheme and the www
@@ -1680,6 +1680,54 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 				);
 			}
 		}
+	}
+
+	/**
+	 * Stream a product package ZIP via PHP from outside the document
+	 * root.
+	 *
+	 * The caller is responsible for authorization; this method only
+	 * checks that the package file exists and streams it.
+	 *
+	 * @since 1.3.2
+	 *
+	 * @param array $license License row (passed to the before-serve hook).
+	 * @param array $product Product row.
+	 * @return void This method always exits.
+	 */
+	public function stream_package( array $license, array $product ): void {
+		$path = $this->get_product_file_path( $product );
+		if ( is_wp_error( $path ) || ! is_file( $path ) || ! is_readable( $path ) ) {
+			status_header( 404 );
+			wp_send_json( array( 'error' => __( 'No package available for this plugin.', 'iworks-license-gate' ) ), 404 );
+		}
+		/**
+		 * Fires just before a package is streamed to a client.
+		 *
+		 * @param array $license License row.
+		 * @param array $product Product row.
+		 * @since 1.1.0
+		 */
+		do_action( 'iworks-license-gate/update/before_serve_package', $license, $product );
+		nocache_headers();
+		header( 'Content-Type: application/zip' );
+		header( 'Content-Disposition: attachment; filename="' . basename( $path ) . '"' );
+		header( 'Content-Length: ' . filesize( $path ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		if ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
+		// Stream in chunks; readfile() alone can exhaust memory on big files.
+		$handle = fopen( $path, 'rb' );
+		if ( false === $handle ) {
+			status_header( 500 );
+			exit;
+		}
+		while ( ! feof( $handle ) ) {
+			echo fread( $handle, 8192 ); // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput
+		}
+		fclose( $handle );
+		exit;
 	}
 
 	/**

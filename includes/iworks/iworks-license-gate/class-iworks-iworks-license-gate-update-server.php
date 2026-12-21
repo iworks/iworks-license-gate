@@ -241,37 +241,8 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	 * @return void This method always exits.
 	 */
 	private function serve_package( array $license, array $product ) {
-		$path = $this->licenses->get_product_file_path( $product );
-		if ( is_wp_error( $path ) || ! is_file( $path ) || ! is_readable( $path ) ) {
-			$this->fail( 404, __( 'No package available for this plugin.', 'iworks-license-gate' ) );
-		}
 		$this->log( 'Package served', array( 'slug' => $product['slug'] ) );
-		/**
-		 * Fires just before a package is streamed to a client.
-		 *
-		 * @param array $license License row.
-		 * @param array $product Product row.
-		 * @since 1.1.0
-		 */
-		do_action( 'iworks-license-gate/update/before_serve_package', $license, $product );
-		nocache_headers();
-		header( 'Content-Type: application/zip' );
-		header( 'Content-Disposition: attachment; filename="' . basename( $path ) . '"' );
-		header( 'Content-Length: ' . filesize( $path ) );
-		header( 'X-Content-Type-Options: nosniff' );
-		if ( ob_get_level() > 0 ) {
-			ob_end_clean();
-		}
-		// Stream in chunks; readfile() alone can exhaust memory on big files.
-		$handle = fopen( $path, 'rb' );
-		if ( false === $handle ) {
-			$this->fail( 500, __( 'Unable to read the package.', 'iworks-license-gate' ) );
-		}
-		while ( ! feof( $handle ) ) {
-			echo fread( $handle, 8192 ); // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput
-		}
-		fclose( $handle );
-		exit;
+		$this->licenses->stream_package( $license, $product );
 	}
 
 	/**
