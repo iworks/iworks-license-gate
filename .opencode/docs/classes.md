@@ -226,7 +226,11 @@ body until the next heading of the same or higher level); the key is
 omitted when the changelog has no section for that version.
 `POST /license` checks a license by key (+ optional `site_url`):
 answers `valid`/`expired` ("yes"/"no"; expired keys keep
-`valid: "yes"`). A correct check also returns the full license data
+`valid: "yes"`). When the checked site differs from the license
+binding (and has no active activation), a valid key answers with
+`site_mismatch: "yes"`; the response then hides the bound domain
+(`license.site_url` is empty) and the flat expiry/product data. A
+correct check also returns the full license data
 in the `license` object: `license_key`, `status`, `expiry_date`,
 `site_url`, `registered_at`, `created_at`, `product`
 (slug/name/type or null); internal fields (payment reference,
@@ -261,7 +265,10 @@ Serves update info and packages:
   version, changelog, download_url.
 - Otherwise streams the product ZIP via PHP (chunked `fread`, `Content-Type:
 application/zip`) from the configured storage dir **outside the document
-  root**; the license key + active status is the access control. Streaming
+  root**; the license key + active status is the access control. The site
+  must match the license binding or an active activation, otherwise the
+  request answers 403 (`This site is not registered on this license.`)
+  before info or package mode. Streaming
   itself lives in `licenses::stream_package()`, shared with the REST
   `GET /download` route. Failures → JSON error with 403/404/429/500.
   Info mode (`?info=1` / `Accept: application/json`) serves the latest

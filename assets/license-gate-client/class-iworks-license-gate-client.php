@@ -294,8 +294,13 @@ class iworks_license_gate_client {
 									<?php
 									$status    = $this->get_license_status();
 									$valid     = $status['result']['valid'] ?? '';
-									$key_class = ( 'yes' === $valid ) ? ' iwl-valid' : ( ( 'no' === $valid ) ? ' iwl-invalid' : '' );
+									$mismatch  = 'yes' === ( $status['result']['site_mismatch'] ?? '' );
+									$key_class = ( $mismatch ? ' iwl-mismatch' : ( ( 'yes' === $valid ) ? ' iwl-valid' : ( ( 'no' === $valid ) ? ' iwl-invalid' : '' ) ) );
 									?>
+									<?php if ( $mismatch ) : ?>
+										<button type="button" class="button-link iwlg-mismatch-warning"
+											aria-label="<?php esc_attr_e( 'Why is this license key flagged?', 'iworks-license-gate-client' ); ?>"><span class="dashicons dashicons-warning" aria-hidden="true"></span></button>
+									<?php endif; ?>
 									<code class="iwlg-key-value<?php echo esc_attr( $key_class ); ?>"><?php echo esc_html( $this->mask_key( $key ) ); ?></code>
 									<button type="button" class="button-link iwlg-reveal-key"
 										data-slug="<?php echo esc_attr( $slug ); ?>"
@@ -304,7 +309,7 @@ class iworks_license_gate_client {
 								</span>
 							<?php endif; ?>
 						</td>
-						<td class="iwlg-valid-till" data-slug="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( $this->valid_till_label() ); ?></td>
+						<td class="iwlg-valid-till" data-slug="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( self::valid_till_label_for( $slug ) ); ?></td>
 						<td>
 							<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter key', 'iworks-license-gate-client' ); ?></a>
 							| <button type="button" class="button-link iwlg-check-license"
@@ -335,7 +340,10 @@ class iworks_license_gate_client {
 			var style = document.createElement('style');
 			style.textContent = '.iwlg-key-row{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;white-space:nowrap;}'
 				+ '.iwlg-key-value.iwl-valid{color:#00a32a;}'
-				+ '.iwlg-key-value.iwl-invalid{color:#d63638;font-weight:600;}';
+				+ '.iwlg-key-value.iwl-invalid{color:#d63638;font-weight:600;}'
+				+ '.iwlg-key-value.iwl-mismatch{color:#996800;font-weight:600;}'
+				+ '.iwlg-mismatch-warning{color:#dba617;cursor:pointer;}'
+				+ '.iwlg-mismatch-warning .dashicons{font-size:20px;width:20px;height:20px;color:#dba617;}';
 			document.head.appendChild(style);
 			function bindReveal(button) {
 				button.addEventListener('click', function() {
@@ -366,7 +374,74 @@ class iworks_license_gate_client {
 					request.send('action=iworks_license_gate_reveal_key&slug=' + encodeURIComponent(button.dataset.slug) + '&nonce=' + encodeURIComponent(button.dataset.nonce));
 				});
 			}
+			var lastFocused = null;
+			function closeModal(wrap) {
+				wrap.remove();
+				if (lastFocused && lastFocused.focus) {
+					lastFocused.focus();
+				}
+			}
+			/**
+			 * Modal behavior shared by every modal: Escape closes it and
+			 * the Tab key cycles the focus inside the dialog only.
+			 */
+			function attachModalBehavior(wrap, close) {
+				lastFocused = document.activeElement;
+				wrap.addEventListener('keydown', function(event) {
+					if ('Escape' === event.key) {
+						event.preventDefault();
+						closeModal(wrap);
+						return;
+					}
+					if ('Tab' !== event.key) {
+						return;
+					}
+					var focusable = wrap.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+					if (0 === focusable.length) {
+						return;
+					}
+					var first = focusable[0];
+					var last = focusable[focusable.length - 1];
+					if (event.shiftKey && document.activeElement === first) {
+						event.preventDefault();
+						last.focus();
+					} else if (!event.shiftKey && document.activeElement === last) {
+						event.preventDefault();
+						first.focus();
+					}
+				});
+				close.focus();
+			}
+			/**
+			 * Fill a modal paragraph. The strings "premium@iworks.pl" and
+			 * "premium.iworks.pl" become links; the website link opens in
+			 * a new tab. Everything else stays plain text.
+			 */
+			function fillParagraph(paragraph, value) {
+				var parts = value.split(/(premium@iworks\.pl|premium\.iworks\.pl)/);
+				parts.forEach(function(part) {
+					if ('' === part) {
+						return;
+					}
+					if ('premium@iworks.pl' === part) {
+						var mail = document.createElement('a');
+						mail.href = 'mailto:premium@iworks.pl';
+						mail.textContent = part;
+						paragraph.appendChild(mail);
+					} else if ('premium.iworks.pl' === part) {
+						var site = document.createElement('a');
+						site.href = 'https://premium.iworks.pl';
+						site.target = '_blank';
+						site.rel = 'noopener noreferrer';
+						site.textContent = part;
+						paragraph.appendChild(site);
+					} else {
+						paragraph.appendChild(document.createTextNode(part));
+					}
+				});
+			}
 			function showModal(message) {
+				var paragraphs = Array.isArray(message) ? message : [message];
 				var existing = document.getElementById('iwlg-license-modal');
 				if (existing) {
 					existing.remove();
@@ -378,20 +453,23 @@ class iworks_license_gate_client {
 				overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.45);';
 				var box = document.createElement('div');
 				box.style.cssText = 'position:relative;max-width:420px;width:100%;background:#fff;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,0.3);padding:1.25rem 1.5rem;';
-				var text = document.createElement('p');
-				text.style.cssText = 'margin:0 0 1em;color:#b32d2e;';
-				text.textContent = message;
+				paragraphs.forEach(function(paragraph, index) {
+					var text = document.createElement('p');
+					text.style.cssText = 'margin:' + (index === paragraphs.length - 1 ? '0 0 1em' : '0 0 0.5em') + ';color:#000;';
+					fillParagraph(text, paragraph);
+					box.appendChild(text);
+				});
 				var close = document.createElement('button');
 				close.type = 'button';
 				close.className = 'button button-primary';
-				close.textContent = <?php echo wp_json_encode( __( 'OK', 'iworks-license-gate-client' ) ); ?>;
-				close.addEventListener('click', function() { wrap.remove(); });
-				box.appendChild(text);
+					close.style.cssText = 'display:block;margin:0 auto;';
+				close.textContent = <?php echo wp_json_encode( __( 'Close', 'iworks-license-gate-client' ) ); ?>;
+				close.addEventListener('click', function() { closeModal(wrap); });
 				box.appendChild(close);
 				wrap.appendChild(overlay);
 				wrap.appendChild(box);
 				document.body.appendChild(wrap);
-				close.focus();
+				attachModalBehavior(wrap, close);
 			}
 			function showPluginInfo(plugin) {
 				var existing = document.getElementById('iwlg-license-modal');
@@ -424,13 +502,14 @@ class iworks_license_gate_client {
 				var close = document.createElement('button');
 				close.type = 'button';
 				close.className = 'button button-primary';
-				close.textContent = <?php echo wp_json_encode( __( 'OK', 'iworks-license-gate-client' ) ); ?>;
-				close.addEventListener('click', function() { wrap.remove(); });
+					close.style.cssText = 'display:block;margin:0 auto;';
+				close.textContent = <?php echo wp_json_encode( __( 'Close', 'iworks-license-gate-client' ) ); ?>;
+				close.addEventListener('click', function() { closeModal(wrap); });
 				box.appendChild(close);
 				wrap.appendChild(overlay);
 				wrap.appendChild(box);
 				document.body.appendChild(wrap);
-				close.focus();
+				attachModalBehavior(wrap, close);
 			}
 			function performCheck(button) {
 				return new Promise(function(resolve) {
@@ -465,12 +544,36 @@ class iworks_license_gate_client {
 							}
 							var code = document.querySelector('.iwlg-key-row .iwlg-key-value');
 							if (code && data.valid) {
-								code.classList.remove('iwl-valid', 'iwl-invalid');
+								code.classList.remove('iwl-valid', 'iwl-invalid', 'iwl-mismatch');
 								if ('yes' === data.valid) {
 									code.classList.add('iwl-valid');
 								} else if ('no' === data.valid) {
 									code.classList.add('iwl-invalid');
 								}
+							}
+							var warning = document.querySelector('.iwlg-key-row .iwlg-mismatch-warning');
+							if (warning) {
+								warning.remove();
+							}
+							if (code && 'yes' === data.site_mismatch) {
+								code.classList.remove('iwl-valid');
+								code.classList.add('iwl-mismatch');
+								var row = code.closest('.iwlg-key-row');
+								if (row) {
+									row.insertAdjacentHTML('afterbegin', '<button type="button" class="button-link iwlg-mismatch-warning" aria-label="' + <?php echo wp_json_encode( __( 'Why is this license key flagged?', 'iworks-license-gate-client' ) ); ?> + '"><span class="dashicons dashicons-warning" aria-hidden="true"></span></button>');
+									row.querySelector('.iwlg-mismatch-warning').addEventListener('click', function() {
+										showModal([
+									<?php echo wp_json_encode( __( 'This license key is valid, but it is already active on another site.', 'iworks-license-gate-client' ) ); ?>,
+									<?php echo wp_json_encode( __( 'Automatic updates are disabled for this website.', 'iworks-license-gate-client' ) ); ?>,
+									<?php echo wp_json_encode( __( 'Need help? Contact premium@iworks.pl or visit premium.iworks.pl.', 'iworks-license-gate-client' ) ); ?>
+								]);
+									});
+								}
+								showModal([
+									<?php echo wp_json_encode( __( 'This license key is valid, but it is already active on another site.', 'iworks-license-gate-client' ) ); ?>,
+									<?php echo wp_json_encode( __( 'Automatic updates are disabled for this website.', 'iworks-license-gate-client' ) ); ?>,
+									<?php echo wp_json_encode( __( 'Need help? Contact premium@iworks.pl or visit premium.iworks.pl.', 'iworks-license-gate-client' ) ); ?>
+								]);
 							}
 							if (data.valid && 'no' === data.valid) {
 								showModal(<?php echo wp_json_encode( __( 'This license is not valid.', 'iworks-license-gate-client' ) ); ?>);
@@ -487,6 +590,15 @@ class iworks_license_gate_client {
 			}
 			document.querySelectorAll('.iwlg-reveal-key').forEach(bindReveal);
 			document.querySelectorAll('.iwlg-check-license').forEach(bindCheck);
+			document.querySelectorAll('.iwlg-mismatch-warning').forEach(function(button) {
+				button.addEventListener('click', function() {
+					showModal([
+									<?php echo wp_json_encode( __( 'This license key is valid, but it is already active on another site.', 'iworks-license-gate-client' ) ); ?>,
+									<?php echo wp_json_encode( __( 'Automatic updates are disabled for this website.', 'iworks-license-gate-client' ) ); ?>,
+									<?php echo wp_json_encode( __( 'Need help? Contact premium@iworks.pl or visit premium.iworks.pl.', 'iworks-license-gate-client' ) ); ?>
+								]);
+				});
+			});
 			var checkAll = document.getElementById('iwlg-check-all');
 			if (checkAll) {
 				checkAll.addEventListener('click', function() {
@@ -532,6 +644,26 @@ class iworks_license_gate_client {
 			wp_send_json_error( __( 'No license key yet. Enter it to unlock updates and support.', 'iworks-license-gate-client' ) );
 		}
 		wp_send_json_success( array( 'key' => $key ) );
+	}
+
+	/**
+	 * The "Valid till" label for a product's own client instance.
+	 *
+	 * The settings screen is shared by every client instance, so each
+	 * row must read its own instance's cached status; using the
+	 * rendering instance leaked one product's expiry date to the other
+	 * rows.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $slug Product slug.
+	 * @return string Formatted expiry date or an em-dash.
+	 */
+	public static function valid_till_label_for( string $slug ): string {
+		if ( ! isset( self::$instances[ $slug ] ) ) {
+			return '—';
+		}
+		return self::$instances[ $slug ]->valid_till_label();
 	}
 
 	/**
@@ -594,6 +726,14 @@ class iworks_license_gate_client {
 			$available_version = (string) ( $update['version'] ?? '' );
 		}
 		if ( $empty_key ) {
+			/**
+			 * The info modal appears only when a newer version exists;
+			 * an up-to-date plugin gets no modal.
+			 */
+			$has_update = ! is_wp_error( $update )
+				&& is_array( $update )
+				&& '' !== (string) ( $update['version'] ?? '' )
+				&& version_compare( (string) $update['version'], $this->version, '>' );
 			wp_send_json_success(
 				array(
 					'valid'             => '',
@@ -601,7 +741,7 @@ class iworks_license_gate_client {
 					'expiry_date'       => '',
 					'label'             => '',
 					'available_version' => $available_version,
-					'plugin'            => ! is_wp_error( $update ) && is_array( $update ) ? array(
+					'plugin'            => $has_update ? array(
 						'slug'          => (string) ( $update['slug'] ?? '' ),
 						'name'          => (string) ( $update['name'] ?? '' ),
 						'type'          => (string) ( $update['type'] ?? '' ),
@@ -618,6 +758,7 @@ class iworks_license_gate_client {
 			array(
 				'valid'             => (string) ( $result['valid'] ?? '' ),
 				'expired'           => (string) ( $result['expired'] ?? '' ),
+				'site_mismatch'     => (string) ( $result['site_mismatch'] ?? '' ),
 				'expiry_date'       => (string) ( $result['expiry_date'] ?? '' ),
 				'label'             => $this->valid_till_label(),
 				'available_version' => $available_version,
@@ -815,6 +956,13 @@ class iworks_license_gate_client {
 		}
 		$plugin_file = $this->get_plugin_file();
 		if ( null === $plugin_file ) {
+			return $transient;
+		}
+		/**
+		 * A valid key attached to a different site gets no update offer;
+		 * the server would refuse the package anyway.
+		 */
+		if ( 'yes' === ( $this->get_license_status()['result']['site_mismatch'] ?? '' ) ) {
 			return $transient;
 		}
 		$result = $this->check_version();

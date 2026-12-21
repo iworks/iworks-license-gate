@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T20:00:40+00:00\n"
+"POT-Creation-Date: 2026-12-21T20:43:40+00:00\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
@@ -382,8 +382,8 @@ msgid "Awaiting"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:235
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:411
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:463
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:423
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:475
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1182
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1600
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1791
@@ -400,21 +400,22 @@ msgstr ""
 msgid "Unknown license key."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:398
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:410
 msgid "Invalid license key or site."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:407
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:419
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:167
 msgid "This site is not registered on this license."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:419
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:175
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:431
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:188
 msgid "This license does not cover the requested plugin."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:600
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:310
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:612
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:323
 msgid "Too many requests."
 msgstr ""
 
@@ -1048,11 +1049,11 @@ msgstr ""
 msgid "Invalid license key."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:159
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:172
 msgid "Unknown plugin."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:221
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:234
 msgid "No published version available."
 msgstr ""
 

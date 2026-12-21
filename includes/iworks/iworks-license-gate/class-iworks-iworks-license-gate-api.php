@@ -320,14 +320,27 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 			'expired' => $expired ? 'yes' : 'no',
 		);
 		/**
+		 * Site match check: the caller's site must equal the license
+		 * binding (normalize_site(), so scheme and the www prefix are
+		 * ignored) or have an active activation. A valid key from a
+		 * wrong site gets the mismatch flag and never sees the bound
+		 * domain.
+		 */
+		$site_match = false;
+		if ( '' !== $site ) {
+			$normalized = $this->licenses->normalize_site( $site );
+			$bound      = $this->licenses->normalize_site( (string) ( $license['site_url'] ?? '' ) );
+			$activation = $this->licenses->find_activation( intval( $license['id'] ), $normalized );
+			$site_match = ( $normalized === $bound ) || ( $activation && 'active' === $activation['status'] );
+		}
+		/**
 		 * A correct check (the caller proved possession of the key)
 		 * returns the full license data. Internal fields (payment
 		 * references, subscription ids, reminders, user id) are never
 		 * exposed.
 		 */
-		$site_url = (string) $request->get_param( 'site_url' );
-		if ( $valid && '' !== $site_url ) {
-			$this->licenses->attach_check_site( $license, $site_url );
+		if ( $valid && '' !== $site ) {
+			$this->licenses->attach_check_site( $license, $site );
 			$license = $this->licenses->get_license_by_key( $key );
 		}
 		if ( $valid ) {
@@ -344,25 +357,24 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 				'license_key'   => (string) $license['license_key'],
 				'status'        => (string) $license['status'],
 				'expiry_date'   => (string) $license['expiry_date'],
-				'site_url'      => (string) $license['site_url'],
+				'site_url'      => $site_match ? (string) $license['site_url'] : '',
 				'registered_at' => (string) ( $license['registered_at'] ?? '' ),
 				'created_at'    => (string) $license['created_at'],
 				'product'       => $product_data,
 			);
+		}
+		if ( $valid && '' !== $site && ! $site_match ) {
+			$data['site_mismatch'] = 'yes';
 		}
 		/**
 		 * Expiry date and product data are revealed only to the site
 		 * activated on this license (site match ignores the www prefix
 		 * via normalize_site()).
 		 */
-		if ( '' !== $site_url ) {
-			$site       = $this->licenses->normalize_site( $site_url );
-			$activation = $this->licenses->find_activation( intval( $license['id'] ), $site );
-			if ( $activation && 'active' === $activation['status'] ) {
-				$data['expiry_date'] = (string) $license['expiry_date'];
-				if ( $product_data ) {
-					$data['product'] = $product_data;
-				}
+		if ( $site_match ) {
+			$data['expiry_date'] = (string) $license['expiry_date'];
+			if ( $product_data ) {
+				$data['product'] = $product_data;
 			}
 		}
 		$this->debug_log( 'answer: ' . wp_json_encode( $data ) );

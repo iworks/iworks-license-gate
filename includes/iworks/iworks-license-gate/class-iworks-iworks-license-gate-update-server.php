@@ -154,6 +154,19 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 		if ( is_wp_error( $valid ) ) {
 			$this->fail( 403, $valid->get_error_message() );
 		}
+		/**
+		 * The site must be the one registered on the license or an
+		 * active activation of it. Without a match the request never
+		 * reaches info or package mode.
+		 */
+		if ( '' !== $site ) {
+			$normalized = $this->licenses->normalize_site( $site );
+			$bound      = $this->licenses->normalize_site( (string) ( $license['site_url'] ?? '' ) );
+			$activation = $this->licenses->find_activation( intval( $license['id'] ), $normalized );
+			if ( $normalized !== $bound && ( ! $activation || 'active' !== $activation['status'] ) ) {
+				$this->fail( 403, __( 'This site is not registered on this license.', 'iworks-license-gate' ) );
+			}
+		}
 		$product = $this->licenses->get_product_by_slug( $slug );
 		if ( ! $product ) {
 			$this->fail( 404, __( 'Unknown plugin.', 'iworks-license-gate' ) );
