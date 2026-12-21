@@ -106,7 +106,7 @@ jobs:
             -e "s/youremptytestdbnamehere/wordpress_test/" \
             -e "s/yourusernamehere/root/" \
             -e "s/yourpasswordhere/root/" \
-            -e "s:localhost:127.0.0.1:3306:" \
+            -e "s|localhost|127.0.0.1:3306|" \
             "$WP_TESTS_DIR/wp-tests-config.php"
           # mysqli drop-in required by the test suite on PHP 8+.
           curl -sSfL https://raw.githubusercontent.com/markoheijnen/wp-mysqli/master/db.php \
