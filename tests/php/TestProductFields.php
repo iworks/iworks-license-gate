@@ -194,6 +194,11 @@ class TestProductFields extends WP_UnitTestCase {
 	public function test_file_path_confines_hostile_version() {
 		$storage     = get_temp_dir() . 'iwlg-test-storage';
 		$product_dir = $storage . '/hostile/paid';
+		// The storage root must exist (get_storage_dir() requires it);
+		// product subdirectories are created on demand.
+		if ( ! is_dir( $storage ) ) {
+			mkdir( $storage, 0755, true );
+		}
 		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
 		$licenses = new iworks_iworks_license_gate_licenses();
 		$product  = array(
