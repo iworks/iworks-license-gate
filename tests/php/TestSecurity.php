@@ -297,13 +297,40 @@ class TestSecurity extends WP_UnitTestCase {
 	 */
 	public function test_version_import_accepts_dash_date_format() {
 		$licenses = new iworks_iworks_license_gate_licenses();
-		$id       = $licenses->save_product( array( 'slug' => 'import-test', 'name' => 'Import Test', 'type' => 'plugin', 'changelog' => "# Changelog\n## 4.0.0 - 2024-xx-xx\n- Unreleased.\n## 2.0.0 - 2024-01-19\n- Dash style.\n## 1.0.0 (2023-12-01)\n- Paren style." ) );
+		$id       = $licenses->save_product( array( 'slug' => 'import-test', 'name' => 'Import Test', 'type' => 'plugin', 'changelog' => "# Changelog\n## 4.0.0 - 2026-xx-xx\n- Unreleased.\n## 2.0.0 - 2024-01-19\n- Dash style.\n## 1.0.0 (2023-12-01)\n- Paren style." ) );
 		$result   = $licenses->import_versions_from_changelog( intval( $id ) );
 		$this->assertNotWPError( $result );
-		$this->assertSame( 2, $result['imported'], 'Only valid dates must be imported' );
+		$this->assertSame( 3, $result['imported'], 'Placeholder dates must import as drafts' );
 		global $wpdb;
 		$count = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE product_id = %d', $wpdb->iworks_license_gate_product_versions, $id ) );
-		$this->assertSame( '2', (string) $count );
+		$this->assertSame( '3', (string) $count );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * A "[1.0.0] - 2026-xx-xx" heading imports the version as a draft
+	 * without a publish date; drafts are not served as the latest
+	 * published version.
+	 */
+	public function test_version_import_placeholder_date_imports_draft() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'placeholder-test', 'name' => 'Placeholder Test', 'type' => 'plugin', 'changelog' => "# Changelog\n## [1.0.0] - 2026-xx-xx\n- Coming soon.\n## [0.9.0] - 2025-06-01\n- Released." ) );
+		$result   = $licenses->import_versions_from_changelog( intval( $id ) );
+		$this->assertNotWPError( $result );
+		$this->assertSame( 2, $result['imported'] );
+		global $wpdb;
+		$table = $wpdb->iworks_license_gate_product_versions;
+		$draft = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE product_id = %d AND version = '1.0.0'", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+		$this->assertNotNull( $draft );
+		$this->assertSame( 'draft', $draft['status'] );
+		$this->assertNull( $draft['publish_date'] );
+		$published = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE product_id = %d AND version = '0.9.0'", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+		$this->assertSame( 'published', $published['status'] );
+		$this->assertSame( '2025-06-01', $published['publish_date'] );
+		// The draft must not be served as the latest published version.
+		$latest = $licenses->get_latest_published_version( intval( $id ) );
+		$this->assertIsArray( $latest );
+		$this->assertSame( '0.9.0', $latest['version'] );
 		$licenses->delete_product( intval( $id ) );
 	}
 

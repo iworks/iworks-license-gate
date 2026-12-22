@@ -156,7 +156,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		$edit = isset( $_GET['edit'] );
 		// phpcs:enable
-		if ( 'iworks-license-gate' !== $page ) {
+		if ( ! in_array( $page, array( 'iworks-license-gate', 'iworks-license-gate-products' ), true ) ) {
 			return;
 		}
 		// Copy-to-clipboard buttons in the licenses list.
@@ -168,9 +168,20 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				"(function(){document.querySelectorAll('.iwlg-copy-key').forEach(function(b){b.addEventListener('click',function(){var i=b.querySelector('.dashicons');function done(){i.className='dashicons dashicons-yes';setTimeout(function(){i.className='dashicons dashicons-admin-page';},1200);}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(b.dataset.key).then(done);}else{var t=document.createElement('textarea');t.value=b.dataset.key;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done();}});});})();"
 			);
 		}
-		if ( ! $edit ) {
+		if ( ! $edit && ! isset( $_GET['add'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page detection.
 			return;
 		}
+		/**
+		 * Product form (add and edit): auto-fill the slug from the name
+		 * while the slug was not typed by hand. The server also falls
+		 * back to the name when the slug arrives empty.
+		 */
+		wp_register_script( 'iworks-license-gate-product-form', false, array(), $this->get_version(), true );
+		wp_enqueue_script( 'iworks-license-gate-product-form' );
+		wp_add_inline_script(
+			'iworks-license-gate-product-form',
+			"(function(){var n=document.querySelector('#iwp-name'),s=document.querySelector('#iwp-slug');if(!n||!s){return;}var dirty=''!==s.value;function make(v){return v.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}function fill(){if(!dirty){s.value=make(n.value);}}n.addEventListener('input',fill);n.addEventListener('change',fill);s.addEventListener('input',function(){dirty=''!==s.value;});s.closest('form').addEventListener('submit',function(){if(''===s.value){s.value=make(n.value);}});})();"
+		);
 		wp_register_script( 'iworks-license-gate-license-form', false, array(), $this->get_version(), true );
 		wp_enqueue_script( 'iworks-license-gate-license-form' );
 		wp_add_inline_script(
@@ -755,7 +766,11 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 					</tr>
 					<tr>
 						<th><label for="iwp-slug"><?php esc_html_e( 'Slug', 'iworks-license-gate' ); ?></label></th>
-						<td><input type="text" name="slug" id="iwp-slug" value="<?php echo esc_attr( $product['slug'] ?? '' ); ?>" class="regular-text" required /></td>
+						<td>
+							<?php $existing_slug = (string) ( $product['slug'] ?? '' ); ?>
+							<input type="text" name="slug" id="iwp-slug" value="<?php echo esc_attr( $existing_slug ); ?>" class="regular-text" autocomplete="off" data-iwlg-auto-slug="<?php echo esc_attr( $existing_slug ); ?>" <?php echo '' === $existing_slug ? '' : 'required'; ?> />
+							<p class="description"><?php esc_html_e( 'Leave empty to build it from the name: lower case, non-alphanumeric characters become one dash.', 'iworks-license-gate' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><label for="iwp-type"><?php esc_html_e( 'Type', 'iworks-license-gate' ); ?></label></th>
@@ -765,6 +780,17 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 									<option value="<?php echo esc_attr( $product_type ); ?>" <?php selected( $product['type'] ?? 'plugin', $product_type ); ?>><?php echo esc_html( ucfirst( $product_type ) ); ?></option>
 								<?php endforeach; ?>
 							</select>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Flavor', 'iworks-license-gate' ); ?></th>
+						<td>
+							<?php foreach ( iworks_iworks_license_gate_licenses::FLAVORS as $flavor ) : ?>
+								<label style="margin-right:1em;">
+									<input type="radio" name="flavor" value="<?php echo esc_attr( $flavor ); ?>" <?php checked( $product['flavor'] ?? 'paid', $flavor ); ?> />
+									<?php echo esc_html( ucfirst( $flavor ) ); ?>
+								</label>
+							<?php endforeach; ?>
 						</td>
 					</tr>
 					<tr>
@@ -1283,8 +1309,9 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				'name'              => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
 				'slug'              => isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '',
 				'type'              => isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'plugin',
+				'flavor'            => isset( $_POST['flavor'] ) ? sanitize_key( wp_unslash( $_POST['flavor'] ) ) : 'paid',
 				'changelog_url'     => $changelog_url,
-				'changelog'         => isset( $_POST['changelog'] ) ? wp_kses_post( wp_unslash( $_POST['changelog'] ) ) : '',
+				'changelog'         => isset( $_POST['changelog'] ) ? wp_unslash( $_POST['changelog'] ) : '',
 				'post_id'           => isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0,
 				'simpay_form_id'    => isset( $_POST['simpay_form_id'] ) ? absint( wp_unslash( $_POST['simpay_form_id'] ) ) : 0,
 				'changelog_page_id' => $changelog_page,

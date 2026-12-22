@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 17;
+	const DB_VERSION = 18;
 
 	/**
 	 * Array of database table names without prefix.
@@ -698,6 +698,22 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 					$wpdb->query( 'ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' ' . $definition ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 				}
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 18: flavor on products — paid (default) or free.
+		 */
+		$version_to_update = 18;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'products' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$exists = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'flavor' )
+			);
+			if ( empty( $exists ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN flavor varchar(10) NOT NULL DEFAULT 'paid'" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			}
 			update_option( $this->_db_version, $version_to_update );
 		}

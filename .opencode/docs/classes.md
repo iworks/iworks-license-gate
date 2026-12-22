@@ -181,8 +181,24 @@ Key facts:
   `mark_reminder_sent()` — consumed by cron.
 - `save_product()` validates `file_path` via `validate_storage_path()`
   (realpath must be inside the configured storage dir).
+- `save_product_version()` validates the version with an anchored
+  `^\d+\.\d+\.\d+(\.\d+)*$` (no traversal sequences in the package
+  filename) and the publish date as strict `Y-m-d` (empty allowed for
+  drafts, stored as NULL). Junk status/price-type values fall back to
+  `published`/`paid`. `get_product_file_path()` additionally rejects
+  any version carrying characters outside `[A-Za-z0-9._-]`, so a
+  hostile DB value cannot escape the type directory.
+- Slug rules in `save_product()`: a slug is lower case letters, digits,
+  dashes and underscores only (`^[a-z0-9_-]+$`). An invalid slug is
+  rejected with `iworks-license-gate/invalid-slug`, never silently
+  rewritten; an empty slug falls back to `generate_slug()` from the
+  name (runs of non-alphanumerics collapse to one dash, trimmed).
 - `STATUSES` constant; `PRODUCT_TYPES` constant (`plugin`, `theme`) — product
   type is validated against it in `save_product()`.
+- `FLAVORS` constant (`paid`, `free`) — product flavor, `paid` is the
+  default. Stored in the products table `flavor` column (db version 18);
+  validated in `save_product()` against `iworks-license-gate/invalid-flavor`;
+  chosen with radios on the product form.
 - `get_product_file_path( $product )` — computes and confines the package path
   `<storage>/<type>/<slug>-<version>.zip`: the type directory is `realpath()`
   checked inside the storage dir, the filename is appended lexically (the ZIP
@@ -193,6 +209,14 @@ Key facts:
   5s timeout, response-code check; `refresh_changelogs()` — daily cron refresh
   for all products with a changelog URL (failures keep the cached changelog).
   `save_product()` fetches immediately on save and stores the normalized URL.
+- `sanitize_changelog()` — the only changelog write path (save, fetched
+  override, `update_product()`): strips all HTML (script/style blocks
+  including their content) and normalizes as textarea text; the changelog
+  is markdown and stores no HTML.
+- `import_versions_from_changelog( $product_id )` — parses version headings
+  ("1.2.3 (2024-01-02)", "1.2.3 - 2024-01-02", "[1.2.3] - 2024-01-02").
+  A placeholder date (`2026-xx-xx` or `2026-01-xx`) imports the version as
+  a draft with a NULL publish date, so it is not served until published.
 - `is_valid_nip()` / `ajax_fetch_vat()` — Polish NIP checksum validation and
   the MF VAT white-list lookup for the Billing Data form (pl_PL only).
 - `get_available_description_posts( $exclude_product_id )` — description

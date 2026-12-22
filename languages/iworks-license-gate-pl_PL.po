@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Polski <pl_PL@li.org>\n"
 "Last-Translator: \n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-21T20:43:40+00:00\n"
+"PO-Revision-Date: 2026-12-22T08:20:52+00:00\n"
 "POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
@@ -511,6 +511,10 @@ msgstr "Plik rejestru zmian jest pusty."
 msgid "The file must be inside the configured storage directory."
 msgstr "Plik musi znajdować się w skonfigurowanym katalogu przechowywania."
 
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php
+msgid "Product slug may contain only lower case letters, digits, dashes and underscores."
+msgstr "Identyfikator produktu może zawierać tylko małe litery, cyfry, myślniki i podkreślenia."
+
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:210
 msgid "iWorks License Gate:"
 msgstr "iWorks License Gate:"
@@ -709,6 +713,14 @@ msgstr "Brak zapisanego rejestru zmian do importu."
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
 msgid "Price type"
 msgstr "Rodzaj ceny"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+msgid "Flavor"
+msgstr "Rodzaj"
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php
+msgid "Invalid product flavor."
+msgstr "Nieprawidłowy rodzaj produktu."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
 msgid "Free"
@@ -1286,6 +1298,10 @@ msgstr "Prześlij plik ZIP do tej ścieżki. Ścieżka to <storage>/%1$s/<slug>-
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:583
 msgid "Configure the storage directory on the settings page first."
 msgstr "Najpierw skonfiguruj katalog przechowywania na stronie ustawień."
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php
+msgid "Leave empty to build it from the name: lower case, non-alphanumeric characters become one dash."
+msgstr "Zostaw puste, aby zbudować z nazwy: małe litery, znaki niealfanumeryczne zamieniane na jeden myślnik."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:607
 msgid "Attach a product description written in the block editor. Each description can be used by one product only; published and draft descriptions that are not attached yet are listed."

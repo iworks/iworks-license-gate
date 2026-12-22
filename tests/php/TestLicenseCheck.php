@@ -49,7 +49,7 @@ class TestLicenseCheck extends WP_UnitTestCase {
 		$licenses = new iworks_iworks_license_gate_licenses();
 		$product  = $licenses->save_product(
 			array(
-				'slug' => 'chk-' . wp_generate_password( 6, false, false ),
+				'slug' => 'chk-' . strtolower( wp_generate_password( 6, false, false ) ),
 				'name' => 'Check Test',
 				'type' => 'plugin',
 			)

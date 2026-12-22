@@ -46,6 +46,14 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	const PRODUCT_TYPES = array( 'plugin', 'theme' );
 
 	/**
+	 * Product flavors: paid (default) or free.
+	 *
+	 * @since 1.0.0
+	 * @var string[]
+	 */
+	const FLAVORS = array( 'paid', 'free' );
+
+	/**
 	 * Allowed statuses for product versions.
 	 *
 	 * @since 1.0.0
@@ -1130,6 +1138,41 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Generate a product slug from a name.
+	 *
+	 * Lowercases the name and replaces every run of non-alphanumeric
+	 * characters with a single dash; leading and trailing dashes are
+	 * removed.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $name Product name.
+	 * @return string Generated slug, empty when the name has no
+	 *                alphanumeric characters.
+	 */
+	public function generate_slug( string $name ): string {
+		$slug = strtolower( $name );
+		$slug = preg_replace( '/[^a-z0-9]+/', '-', $slug ) ?? '';
+		return trim( $slug, '-' );
+	}
+
+	/**
+	 * Sanitize a changelog before it is stored.
+	 *
+	 * A changelog is markdown and needs no HTML at all: all tags are
+	 * removed (script and style blocks including their content), the
+	 * rest is normalized as textarea text (valid UTF-8, newlines kept).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $changelog Raw changelog markdown.
+	 * @return string Sanitized markdown.
+	 */
+	public function sanitize_changelog( string $changelog ): string {
+		return sanitize_textarea_field( wp_strip_all_tags( $changelog ) );
+	}
+
+	/**
 	 * Save a product (create or update).
 	 *
 	 * The package location is not stored — it is computed as
@@ -1154,13 +1197,40 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 */
 	public function save_product( array $args ) {
 		global $wpdb;
-		$slug = sanitize_key( $args['slug'] ?? '' );
+		$slug_raw = trim( (string) ( $args['slug'] ?? '' ) );
+		$slug     = sanitize_key( $slug_raw );
+		/**
+		 * Fall back to a slug generated from the product name when none
+		 * was given: lowercase, every run of non-alphanumeric characters
+		 * collapsed to a single dash. A generated slug skips the strict
+		 * raw-vs-sanitized comparison below.
+		 */
+		$generated = false;
+		if ( '' === $slug ) {
+			$slug      = $this->generate_slug( (string) ( $args['name'] ?? '' ) );
+			$generated = true;
+		}
 		if ( '' === $slug ) {
 			return new WP_Error( 'iworks-license-gate/invalid-slug', __( 'Product slug is required.', 'iworks-license-gate' ) );
+		}
+		/**
+		 * A slug follows the WordPress sanitized-key rules: lower case
+		 * letters, digits, dashes and underscores only. Anything else is
+		 * rejected instead of silently rewritten.
+		 */
+		if ( ! preg_match( '/^[a-z0-9_-]+$/', $slug ) || ( ! $generated && $slug !== $slug_raw ) ) {
+			return new WP_Error(
+				'iworks-license-gate/invalid-slug',
+				__( 'Product slug may contain only lower case letters, digits, dashes and underscores.', 'iworks-license-gate' )
+			);
 		}
 		$type = sanitize_key( $args['type'] ?? 'plugin' );
 		if ( ! in_array( $type, self::PRODUCT_TYPES, true ) ) {
 			return new WP_Error( 'iworks-license-gate/invalid-type', __( 'Invalid product type.', 'iworks-license-gate' ) );
+		}
+		$flavor = sanitize_key( $args['flavor'] ?? 'paid' );
+		if ( ! in_array( $flavor, self::FLAVORS, true ) ) {
+			return new WP_Error( 'iworks-license-gate/invalid-flavor', __( 'Invalid product flavor.', 'iworks-license-gate' ) );
 		}
 		$changelog_url = $this->normalize_changelog_url( sanitize_text_field( (string) ( $args['changelog_url'] ?? '' ) ) );
 		$now           = current_time( 'mysql' );
@@ -1168,8 +1238,9 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			'slug'              => $slug,
 			'name'              => sanitize_text_field( $args['name'] ?? $slug ),
 			'type'              => $type,
+			'flavor'            => $flavor,
 			'changelog_url'     => $changelog_url,
-			'changelog'         => wp_kses_post( $args['changelog'] ?? '' ),
+			'changelog'         => $this->sanitize_changelog( (string) ( $args['changelog'] ?? '' ) ),
 			'post_id'           => absint( $args['post_id'] ?? 0 ),
 			'simpay_form_id'    => absint( $args['simpay_form_id'] ?? 0 ),
 			'changelog_page_id' => absint( $args['changelog_page_id'] ?? 0 ),
@@ -1193,7 +1264,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( '' !== $changelog_url ) {
 			$changelog = $this->fetch_changelog( $changelog_url );
 			if ( ! is_wp_error( $changelog ) && '' !== $changelog ) {
-				$data['changelog'] = $changelog;
+				$data['changelog'] = $this->sanitize_changelog( $changelog );
 			}
 		}
 		if ( $id > 0 ) {
@@ -1213,7 +1284,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$inserted = $wpdb->insert(
 			$wpdb->iworks_license_gate_products,
 			$data,
-			array( '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' )
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to save the product.', 'iworks-license-gate' ) );
@@ -1381,9 +1452,17 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( '' === $storage ) {
 			return new WP_Error( 'iworks-license-gate/no-storage', __( 'The update storage directory is not configured.', 'iworks-license-gate' ) );
 		}
-		$type     = in_array( (string) ( $product['type'] ?? '' ), self::PRODUCT_TYPES, true ) ? (string) $product['type'] : 'plugin';
-		$slug     = sanitize_key( (string) ( $product['slug'] ?? '' ) );
-		$version  = sanitize_text_field( (string) ( $product['version'] ?? '' ) );
+		$type    = in_array( (string) ( $product['type'] ?? '' ), self::PRODUCT_TYPES, true ) ? (string) $product['type'] : 'plugin';
+		$slug    = sanitize_key( (string) ( $product['slug'] ?? '' ) );
+		$version = sanitize_text_field( (string) ( $product['version'] ?? '' ) );
+		/**
+		 * The version lands in the package file name; anything outside
+		 * the safe charset (including path separators and dots-dots) is
+		 * treated as having no version at all.
+		 */
+		if ( '' !== $version && ! preg_match( '/^[A-Za-z0-9._-]+$/', $version ) ) {
+			$version = '';
+		}
 		$filename = '' === $version ? '' : $slug . '-' . $version . '.zip';
 		/**
 		 * The type directory must exist and be confined to the storage dir;
@@ -1510,13 +1589,18 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * @since 1.0.0
 	 *
 	 * @param int      $id   Product ID.
-	 * @param string[] $data Column => value map (not sanitized here).
+	 * @param string[] $data Column => value map. The changelog column is
+	 *                       sanitized here; other columns must arrive
+	 *                       sanitized.
 	 * @return void
 	 */
 	public function update_product( int $id, array $data ) {
 		global $wpdb;
 		if ( empty( $data ) || $id < 1 ) {
 			return;
+		}
+		if ( isset( $data['changelog'] ) ) {
+			$data['changelog'] = $this->sanitize_changelog( (string) $data['changelog'] );
 		}
 		$data['updated_at'] = current_time( 'mysql' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -1599,13 +1683,16 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( 0 === $product_id || ! $this->get_product( $product_id ) ) {
 			return new WP_Error( 'iworks-license-gate/unknown-product', __( 'Unknown product.', 'iworks-license-gate' ) );
 		}
-		if ( '' === $version || ! preg_match( '/^\d+\.\d+\.\d+/', $version ) ) {
+		if ( '' === $version || ! preg_match( '/^\d+\.\d+\.\d+(?:\.\d+)*$/', $version ) ) {
 			return new WP_Error( 'iworks-license-gate/invalid-version', __( 'Version number must look like 1.2.3.', 'iworks-license-gate' ) );
 		}
 		$publish_date = sanitize_text_field( (string) ( $args['publish_date'] ?? '' ) );
-		$date         = DateTimeImmutable::createFromFormat( 'Y-m-d', $publish_date );
-		if ( ! $date || $date->format( 'Y-m-d' ) !== $publish_date ) {
-			return new WP_Error( 'iworks-license-gate/invalid-date', __( 'Publish date is invalid.', 'iworks-license-gate' ) );
+		$date         = null;
+		if ( '' !== $publish_date ) {
+			$date = DateTimeImmutable::createFromFormat( 'Y-m-d', $publish_date );
+			if ( ! $date || $date->format( 'Y-m-d' ) !== $publish_date ) {
+				return new WP_Error( 'iworks-license-gate/invalid-date', __( 'Publish date is invalid.', 'iworks-license-gate' ) );
+			}
 		}
 		$status = sanitize_key( (string) ( $args['status'] ?? 'published' ) );
 		if ( ! in_array( $status, self::VERSION_STATUSES, true ) ) {
@@ -1619,12 +1706,19 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$data = array(
 			'product_id'   => $product_id,
 			'version'      => $version,
-			'publish_date' => $date->format( 'Y-m-d' ),
+			'publish_date' => $date ? $date->format( 'Y-m-d' ) : null,
 			'status'       => $status,
 			'price_type'   => $price_type,
 			'updated_at'   => $now,
 		);
-		$id   = absint( $args['id'] ?? 0 );
+		/**
+		 * No publish date: drop the key so the insert keeps the column
+		 * default NULL (an empty string would not be a valid date).
+		 */
+		if ( ! $date ) {
+			unset( $data['publish_date'] );
+		}
+		$id = absint( $args['id'] ?? 0 );
 		// Block duplicates of (product_id, version) on other rows.
 		$duplicate = $wpdb->get_var(
 			$wpdb->prepare(
@@ -1639,17 +1733,23 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			return new WP_Error( 'iworks-license-gate/duplicate-version', __( 'This version already exists for this product.', 'iworks-license-gate' ) );
 		}
 		$this->delete_latest_version_cache( $product_id );
+		/**
+		 * Formats follow $data (all strings here; publish_date is a
+		 * nullable DATE column).
+		 */
+		$formats = array_fill( 0, count( $data ), '%s' );
 		if ( $id > 0 ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$updated = $wpdb->update( $wpdb->iworks_license_gate_product_versions, $data, array( 'id' => $id ), array( '%d', '%s', '%s', '%s', '%s', '%s' ), array( '%d' ) );
+			$updated = $wpdb->update( $wpdb->iworks_license_gate_product_versions, $data, array( 'id' => $id ), $formats, array( '%d' ) );
 			if ( false === $updated ) {
 				return new WP_Error( 'iworks-license-gate/db-error', __( 'Database error.', 'iworks-license-gate' ) );
 			}
 			return $id;
 		}
 		$data['created_at'] = $now;
+		$formats[]          = '%s';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$inserted = $wpdb->insert( $wpdb->iworks_license_gate_product_versions, $data, array( '%d', '%s', '%s', '%s', '%s', '%s', '%s' ) );
+		$inserted = $wpdb->insert( $wpdb->iworks_license_gate_product_versions, $data, $formats );
 		if ( false === $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-error', __( 'Database error.', 'iworks-license-gate' ) );
 		}
@@ -1800,13 +1900,14 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			$line = ltrim( $line, " \t#*-+[" );
 			/**
 			 * Accepts "1.2.3 (2024-01-02)", "1.2.3 - 2024-01-02" and the
-			 * Keep a Changelog "[1.2.3] - 2024-01-02" heading styles;
-			 * placeholder dates like "2024-xx-xx" are skipped by the
-			 * digit-only pattern.
+			 * Keep a Changelog "[1.2.3] - 2024-01-02" heading styles.
+			 * Placeholder dates like "2026-xx-xx" mark an unreleased
+			 * version: it is imported as a draft without a publish date.
 			 */
-			if ( ! preg_match( '/^(\d+(?:\.\d+)+)\]?\s*[(-]\s*(\d{4}-\d{2}-\d{2})\)?/', $line, $matches ) ) {
+			if ( ! preg_match( '/^(\d+(?:\.\d+)+)\]?\s*[(-]\s*(\d{4}-(?:\d{2}|xx)-(?:\d{2}|xx))\)?/', $line, $matches ) ) {
 				continue;
 			}
+			$unreleased   = str_contains( $matches[2], 'xx' );
 			$existing     = $wpdb->get_var(
 				$wpdb->prepare(
 					'SELECT id FROM %i WHERE product_id = %d AND version = %s',
@@ -1821,8 +1922,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 					'id'           => $existing ? intval( $existing ) : 0,
 					'product_id'   => $product_id,
 					'version'      => $matches[1],
-					'publish_date' => $matches[2],
-					'status'       => 'published',
+					'publish_date' => $unreleased ? '' : $matches[2],
+					'status'       => $unreleased ? 'draft' : 'published',
 					'price_type'   => $existing_row ? (string) $existing_row['price_type'] : 'paid',
 				)
 			);
