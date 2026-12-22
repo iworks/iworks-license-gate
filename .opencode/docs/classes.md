@@ -94,12 +94,9 @@ instantiated once in `iworks-license-gate.php`.
   `wp_posts.post_type` is varchar(20).
 - `filter_the_content()` — priority 20, singular `iworks_lg_product` only.
   Looks up the product attached to the post
-  (`get_product_by_description_post()`) and prepends a product data box
-  (name, version, type, changelog link; `.iworks-license-gate-product-data`)
-  and appends the attached WP Simple Pay payment form
-  (`[simpay id="…"]`, when the form is published and the shortcode exists).
-  Filters: `iworks-license-gate/product/data-box`,
-  `iworks-license-gate/product/payment-form`.
+  (`get_product_by_description_post()`) and appends the attached WP Simple
+  Pay payment form (`[simpay id="…"]`, when the form is published and the
+  shortcode exists). Filter: `iworks-license-gate/product/payment-form`.
 - `register_activation_hook()` — options `activate()` +
   `do_action( 'iworks/iworks-license-gate/register_activation_hook' )`
   (the db class hooks `db_install()` there; the update server flushes rewrites).
@@ -553,6 +550,9 @@ Admin layer (`manage_options`, filter `iworks_iworks_license_gate_capability`):
 - Top-level menu **License Gate**: Licenses (list table + add/edit form +
   detail view with activations), Products (list + add/edit form, delete) and
   the CPT "Descriptions" screen (CPT itself is registered by the main class).
+  Products list: Type column plain (`plugin`, no ucfirst) + Flavor column
+  with a colored pill badge — free → green (`#edfaef`/`#00a32a`), paid →
+  yellow (`#fcf9e8`/`#8a6116`, `#dba617` outline) — `.iwlg-flavor` CSS.
   Product form: type select (Plugin/Theme), slug, version, **Description**
   select (CPT posts not attached to another product, via
   `get_available_description_posts()`; products list has a matching column
@@ -576,6 +576,9 @@ Admin layer (`manage_options`, filter `iworks_iworks_license_gate_capability`):
 - `iworks_license_gate_licenses_list_table` (WP_List_Table, defined in
   `class-iworks-iworks-license-gate-licenses-list-table.php`, loaded lazily via
   `require_list_table()`): search by key/email, status views, activations column.
+  Status column renders a colored pill (`.iwlg-status`): active → green
+  (`#edfaef`/`#00a32a`), expired → yellow (`#fcf9e8`/`#8a6116`), revoked → red
+  (`#fcf0f1`/`#b32d2e`), disabled → gray (`#f0f0f1`/`#50575e`).
 - `admin_enqueue_scripts` (priority 0) → admin CSS; `wp_loaded` →
   options init.
 
@@ -594,10 +597,12 @@ Gutenberg block "Gate: list button action" (`iworks-license-gate/plugin`):
   `ServerSideRender`) with a `get_the_ID()` loop fallback. Use the
   block inside a product description post.
 - Attributes: `show_description` (default true),
-  `show_free_download` (default false). SSR via `render()`; the editor
+  `show_free_download` (default false), `show_title` (default true),
+  `show_requirements` (default true). SSR via `render()`; the editor
   previews with `ServerSideRender`.
-- Render: name, version (latest published), optional description
-  (`wp_kses_post`), requires/requires_php line. Free → "Download"
+- Render: optional name, version (latest published), optional
+  description (`wp_kses_post`), requirements as a `<ul>` list
+  (`.iwlg-plugin-requires`). Free → "Download"
   button on the keyless `/?update=<slug>` URL; paid → "Buy" button on
   the post permalink. Paid with a published free version and
   `show_free_download` on gets a secondary free-download link.

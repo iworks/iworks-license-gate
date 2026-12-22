@@ -856,29 +856,6 @@
 	}
 }
 
-// Product single pages: data box above the description.
-.iworks-license-gate-product-data {
-	margin: 0 0 1.5rem;
-	padding: 1.5rem;
-	background: var(--wp--preset--color--base, #fff);
-	border: 1px solid var(--wp--preset--color--accent-6, rgba(10, 10, 10, 0.2));
-	border-radius: 10px;
-
-	&__title {
-		margin: 0 0 0.75rem;
-	}
-
-	&__list {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-
-		li {
-			margin: 0 0 0.35rem;
-		}
-	}
-}
-
 /*
  * WP Simple Pay checkout buttons render outside the block system, so
  * they miss the theme's button styles. Give them the native look;
@@ -912,5 +889,20 @@
 			rgba(0, 0, 0, 0.85)
 		);
 		border-color: var(--wp--preset--color--accent-3, rgba(0, 0, 0, 0.85));
+	}
+}
+
+// Product card on single description pages.
+.iwlg-plugin-card {
+	padding: 10px 20px;
+	border: 1px solid var(--wp--preset--color--light-green-cyan, #7bdcb5);
+	border-radius: 10px;
+
+	.iwlg-plugin-button {
+		text-align: center;
+
+		.wp-block-button__link {
+			border-radius: var(--scm-button-border-radius, 10px);
+		}
 	}
 }

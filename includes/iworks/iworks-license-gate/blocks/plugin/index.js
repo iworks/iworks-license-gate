@@ -38,6 +38,13 @@
 						),
 					),
 					el(ToggleControl, {
+						label: __("Show title", "iworks-license-gate"),
+						checked: !!attributes.show_title,
+						onChange: function (value) {
+							props.setAttributes({ show_title: value });
+						},
+					}),
+					el(ToggleControl, {
 						label: __("Show description", "iworks-license-gate"),
 						checked: !!attributes.show_description,
 						onChange: function (value) {
@@ -52,6 +59,13 @@
 						checked: !!attributes.show_free_download,
 						onChange: function (value) {
 							props.setAttributes({ show_free_download: value });
+						},
+					}),
+					el(ToggleControl, {
+						label: __("Show requirements", "iworks-license-gate"),
+						checked: !!attributes.show_requirements,
+						onChange: function (value) {
+							props.setAttributes({ show_requirements: value });
 						},
 					}),
 				),

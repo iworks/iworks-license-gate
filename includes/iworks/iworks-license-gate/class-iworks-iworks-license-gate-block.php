@@ -82,8 +82,8 @@ class iworks_iworks_license_gate_block extends iworks_iworks_license_gate_base {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array      $attributes Block attributes.
-	 * @param string     $content    Block content.
+	 * @param array         $attributes Block attributes.
+	 * @param string        $content    Block content.
 	 * @param WP_Block|null $block   Block instance (carries the post context).
 	 * @return string
 	 */
@@ -125,7 +125,9 @@ class iworks_iworks_license_gate_block extends iworks_iworks_license_gate_base {
 			$classes[] = 'align' . sanitize_key( $attributes['align'] );
 		}
 		$out = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '">';
-		$out .= '<h3 class="iwlg-plugin-name">' . esc_html( (string) $product['name'] ) . '</h3>';
+		if ( ! empty( $attributes['show_title'] ) ) {
+			$out .= '<h3 class="iwlg-plugin-name">' . esc_html( (string) $product['name'] ) . '</h3>';
+		}
 		if ( ! empty( $version['version'] ) ) {
 			$out .= '<p class="iwlg-plugin-version">' . esc_html( sprintf( /* translators: %s: version number */ __( 'Version %s', 'iworks-license-gate' ), (string) $version['version'] ) ) . '</p>';
 		}
@@ -133,16 +135,22 @@ class iworks_iworks_license_gate_block extends iworks_iworks_license_gate_base {
 			$out .= '<div class="iwlg-plugin-description">' . wp_kses_post( wpautop( (string) $product['description'] ) ) . '</div>';
 		}
 		$requires = array();
-		if ( ! empty( $product['requires'] ) ) {
-			/* translators: %s: WordPress version */
-			$requires[] = esc_html( sprintf( __( 'Requires WordPress %s', 'iworks-license-gate' ), (string) $product['requires'] ) );
-		}
-		if ( ! empty( $product['requires_php'] ) ) {
-			/* translators: %s: PHP version */
-			$requires[] = esc_html( sprintf( __( 'Requires PHP %s', 'iworks-license-gate' ), (string) $product['requires_php'] ) );
+		if ( ! empty( $attributes['show_requirements'] ) ) {
+			if ( ! empty( $product['requires'] ) ) {
+				/* translators: %s: WordPress version */
+				$requires[] = esc_html( sprintf( __( 'Requires WordPress %s', 'iworks-license-gate' ), (string) $product['requires'] ) );
+			}
+			if ( ! empty( $product['requires_php'] ) ) {
+				/* translators: %s: PHP version */
+				$requires[] = esc_html( sprintf( __( 'Requires PHP %s', 'iworks-license-gate' ), (string) $product['requires_php'] ) );
+			}
 		}
 		if ( $requires ) {
-			$out .= '<p class="iwlg-plugin-requires">' . implode( ' · ', $requires ) . '</p>';
+			$out .= '<ul class="iwlg-plugin-requires">';
+			foreach ( $requires as $requirement ) {
+				$out .= '<li>' . $requirement . '</li>';
+			}
+			$out .= '</ul>';
 		}
 		if ( 'free' === $flavor ) {
 			$out .= $this->button(

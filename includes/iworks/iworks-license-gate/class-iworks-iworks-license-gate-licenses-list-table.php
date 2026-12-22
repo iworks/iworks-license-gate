@@ -148,6 +148,24 @@ class iworks_license_gate_licenses_list_table extends WP_List_Table {
 	}
 
 	/**
+	 * Status column as a colored pill.
+	 *
+	 * @param array $item Row.
+	 * @return string
+	 */
+	public function column_status( array $item ): string {
+		$status = in_array( $item['status'] ?? '', iworks_iworks_license_gate_licenses::STATUSES, true ) ? $item['status'] : '';
+		if ( '' === $status ) {
+			return esc_html( (string) ( $item['status'] ?? '' ) );
+		}
+		return sprintf(
+			'<span class="iwlg-status iwlg-status-%1$s">%2$s</span>',
+			esc_attr( $status ),
+			esc_html( $status )
+		);
+	}
+
+	/**
 	 * Key column with actions.
 	 *
 	 * @param array $item Row.

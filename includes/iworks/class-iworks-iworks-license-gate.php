@@ -267,23 +267,6 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 			return $content;
 		}
 		/**
-		 * Product data box, above the description.
-		 */
-		$box  = '<div class="iworks-license-gate-product-data">';
-		$box .= '<h2 class="iworks-license-gate-product-data__title">' . esc_html( $product['name'] ) . '</h2>';
-		$box .= '<ul class="iworks-license-gate-product-data__list">';
-		if ( '' !== (string) $product['version'] ) {
-			/* translators: %s: product version. */
-			$box .= '<li>' . esc_html( sprintf( __( 'Version: %s', 'iworks-license-gate' ), $product['version'] ) ) . '</li>';
-		}
-		/* translators: %s: product type (plugin or theme). */
-		$box .= '<li>' . esc_html( sprintf( __( 'Type: %s', 'iworks-license-gate' ), $product['type'] ) ) . '</li>';
-		if ( '' !== (string) $product['changelog_url'] ) {
-			$box .= '<li><a href="' . esc_url( (string) $product['changelog_url'] ) . '" target="_blank" rel="noopener">' . esc_html__( 'Changelog', 'iworks-license-gate' ) . '</a></li>';
-		}
-		$box .= '</ul>';
-		$box .= '</div>';
-		/**
 		 * Payment form, below the description.
 		 */
 		$form    = '';
@@ -292,18 +275,16 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 			$form = do_shortcode( '[simpay id="' . $form_id . '"]' );
 		}
 		/**
-		 * Filter the data box and payment form rendered on single
-		 * product description pages.
+		 * Filter the payment form rendered on single product
+		 * description pages.
 		 *
 		 * @since 1.0.0
 		 *
-		 * @param string $box     Product data box HTML (prepended).
 		 * @param string $form    Payment form HTML (appended).
 		 * @param array  $product Product row.
 		 */
-		$box  = apply_filters( 'iworks-license-gate/product/data-box', $box, $form, $product );
-		$form = apply_filters( 'iworks-license-gate/product/payment-form', $form, $box, $product );
-		return $box . $content . $form;
+		$form = apply_filters( 'iworks-license-gate/product/payment-form', $form, $product );
+		return $content . $form;
 	}
 
 	/**

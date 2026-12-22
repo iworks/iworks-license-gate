@@ -434,6 +434,12 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<select name="product_id" id="iwl-product" required>
 							<option value="0"><?php esc_html_e( '— none —', 'iworks-license-gate' ); ?></option>
 							<?php foreach ( $products as $product ) : ?>
+								<?php
+								$flavor = in_array( $product['flavor'] ?? 'paid', iworks_iworks_license_gate_licenses::FLAVORS, true ) ? $product['flavor'] : 'paid';
+								if ( 'free' === $flavor ) {
+									continue;
+								}
+								?>
 								<option value="<?php echo esc_attr( $product['id'] ); ?>" <?php selected( $license ? intval( $license['product_id'] ) : 0, intval( $product['id'] ) ); ?>><?php echo esc_html( $product['name'] ); ?></option>
 							<?php endforeach; ?>
 						</select>

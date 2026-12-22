@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Polski <pl_PL@li.org>\n"
 "Last-Translator: \n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-22T11:33:48+00:00\n"
+"PO-Revision-Date: 2026-12-22T17:11:30+00:00\n"
 "POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
@@ -1511,3 +1511,9 @@ msgstr "Pokaż opis"
 
 msgid "Show free version download link (paid products)"
 msgstr "Pokaż link do pobrania wersji darmowej (produkty płatne)"
+
+msgid "Show title"
+msgstr "Pokaż tytuł"
+
+msgid "Show requirements"
+msgstr "Pokaż wymagania"

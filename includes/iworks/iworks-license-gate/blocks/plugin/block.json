@@ -15,6 +15,14 @@
         "show_free_download": {
             "type": "boolean",
             "default": false
+        },
+        "show_title": {
+            "type": "boolean",
+            "default": true
+        },
+        "show_requirements": {
+            "type": "boolean",
+            "default": true
         }
     },
     "usesContext": ["postId", "postType"],

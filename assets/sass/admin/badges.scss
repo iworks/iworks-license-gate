@@ -1,0 +1,57 @@
+@use "mixin" as *;
+
+// Pill badges (flavor on the products screen, status on the licenses screen).
+.iwlg-flavor,
+.iwlg-status {
+	display: inline-block;
+	padding: 0 8px;
+	border-radius: 12px;
+	font-size: 12px;
+	line-height: 1.8;
+}
+
+.iwlg-flavor-free {
+	background: #edfaef;
+	color: #00a32a;
+	outline: 1px solid #00a32a;
+}
+
+.iwlg-flavor-paid {
+	background: #fcf9e8;
+	color: #8a6116;
+	outline: 1px solid #dba617;
+}
+
+.iwlg-status-active {
+	background: #edfaef;
+	color: #00a32a;
+	outline: 1px solid #00a32a;
+}
+
+.iwlg-status-expired {
+	background: #fcf9e8;
+	color: #8a6116;
+	outline: 1px solid #dba617;
+}
+
+.iwlg-status-revoked {
+	background: #fcf0f1;
+	color: #b32d2e;
+	outline: 1px solid #b32d2e;
+}
+
+.iwlg-status-disabled {
+	background: #f0f0f1;
+	color: #50575e;
+	outline: 1px solid #c3c4c7;
+}
+
+// Row spinner on the licenses screen (after the plugin title).
+.iwlg-spinner {
+	display: inline-block;
+	float: none;
+	vertical-align: middle;
+	margin: 0 0 0 6px;
+	position: static;
+	visibility: visible;
+}
