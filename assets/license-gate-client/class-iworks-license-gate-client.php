@@ -354,6 +354,9 @@ class iworks_license_gate_client {
 				</tbody>
 			</table>
 		</div>
+		<style>
+		.iwlg-spinner{display:inline-block;float:none;vertical-align:middle;margin:0 0 0 6px;position:static;visibility:visible}
+		</style>
 		<script>
 		(function() {
 			var style = document.createElement('style');
@@ -530,14 +533,54 @@ class iworks_license_gate_client {
 				document.body.appendChild(wrap);
 				attachModalBehavior(wrap, close);
 			}
+			function setRowBusy(row, busy) {
+				if (!row) {
+					return;
+				}
+				row.querySelectorAll('button, a').forEach(function(el) {
+					if (el.classList.contains('iwlg-spinner') || el.closest('.iwlg-key-row')) {
+						return;
+					}
+					el.disabled = busy;
+					if (busy) {
+						el.dataset.iwlgPrevPointer = el.style.pointerEvents;
+						el.style.pointerEvents = 'none';
+						el.style.opacity = '0.5';
+					} else {
+						el.style.pointerEvents = el.dataset.iwlgPrevPointer || '';
+						el.style.opacity = '';
+					}
+				});
+				var title = row.querySelector('td strong');
+				if (!title) {
+					return;
+				}
+				var spinner = title.parentNode.querySelector('.iwlg-spinner');
+				if (busy) {
+					if (!spinner) {
+						spinner = document.createElement('span');
+						spinner.className = 'spinner is-active iwlg-spinner';
+						spinner.setAttribute('aria-hidden', 'true');
+						title.insertAdjacentElement('afterend', spinner);
+					}
+				} else if (spinner) {
+					spinner.remove();
+				}
+			}
 			function performCheck(button) {
 				return new Promise(function(resolve) {
 					button.disabled = true;
+					var row = button.closest('tr');
+					setRowBusy(row, true);
+					function finish() {
+						button.disabled = false;
+						setRowBusy(row, false);
+					}
 					var request = new XMLHttpRequest();
 					request.open('POST', <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, true);
 					request.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
 					request.onload = function() {
-						button.disabled = false;
+						finish();
 						try {
 							var response = JSON.parse(request.responseText);
 							if (!response.success) {
@@ -600,7 +643,7 @@ class iworks_license_gate_client {
 						} catch (error) {}
 						resolve();
 					};
-					request.onerror = function() { button.disabled = false; resolve(); };
+					request.onerror = function() { finish(); resolve(); };
 					request.send('action=iworks_license_gate_check_license&slug=' + encodeURIComponent(button.dataset.slug) + '&nonce=' + encodeURIComponent(button.dataset.nonce));
 				});
 			}
