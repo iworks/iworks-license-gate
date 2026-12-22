@@ -1181,7 +1181,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Save a product (create or update).
 	 *
 	 * The package location is not stored — it is computed as
-	 * <storage>/<slug>/<flavor>/<slug>.<version>.zip (see get_product_file_path()).
+	 * <storage>/<type>/<slug>/<flavor>/<slug>.<version>.zip (see get_product_file_path()).
 	 * When a changelog URL is set, the changelog is fetched immediately;
 	 * a fetch failure keeps the previous changelog and does not block saving.
 	 *
@@ -1473,6 +1473,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		}
 		$slug    = sanitize_key( (string) ( $product['slug'] ?? '' ) );
 		$version = sanitize_text_field( (string) ( $product['version'] ?? '' ) );
+		$type    = in_array( (string) ( $product['type'] ?? '' ), self::PRODUCT_TYPES, true ) ? (string) $product['type'] : 'plugin';
 		$flavor  = in_array( (string) ( $product['flavor'] ?? '' ), self::FLAVORS, true ) ? (string) $product['flavor'] : 'paid';
 		if ( '' === $slug ) {
 			return new WP_Error( 'iworks-license-gate/invalid-path', __( 'The product has no slug, so the package path cannot be computed.', 'iworks-license-gate' ) );
@@ -1487,12 +1488,12 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		}
 		$filename = '' === $version ? '' : $slug . '.' . $version . '.zip';
 		/**
-		 * The product directory is created on demand (slug and flavor are
-		 * both sanitized, so the tree stays inside the storage dir); the
-		 * realpath is verified and the filename appended lexically (the
-		 * file may not exist yet).
+		 * The product directory is created on demand (type, slug and
+		 * flavor are all sanitized, so the tree stays inside the
+		 * storage dir); the realpath is verified and the filename
+		 * appended lexically (the file may not exist yet).
 		 */
-		$product_dir = $storage . '/' . $slug . '/' . $flavor;
+		$product_dir = $storage . '/' . $type . '/' . $slug . '/' . $flavor;
 		if ( ! is_dir( $product_dir ) ) {
 			wp_mkdir_p( $product_dir );
 		}

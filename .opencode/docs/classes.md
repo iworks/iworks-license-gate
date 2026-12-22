@@ -227,7 +227,8 @@ Key facts:
   daily changelog-refresh cron. Editable on the product form; exposed by
   `/plugin` when non-empty.
 - `get_product_file_path( $product )` — computes and confines the package path
-  `<storage>/<slug>/<flavor>/<slug>.<version>.zip` (flavor = product flavor):
+  `<storage>/<type>/<slug>/<flavor>/<slug>.<version>.zip` (type = product type,
+  flavor = product flavor):
   the product directory is created on demand (`wp_mkdir_p`), `realpath()`
   checked inside the storage dir, the filename is appended lexically (the ZIP
   may not exist yet; the update server checks `is_file()` on serve).

@@ -518,7 +518,7 @@ class TestSecurity extends WP_UnitTestCase {
 		// A real package file, so stream_package reaches the hook that
 		// proves the stream started (and aborts it before any output).
 		$storage   = get_temp_dir() . 'iwlg-free-dl-storage';
-		$type_dir  = $storage . '/free-dl/free';
+		$type_dir  = $storage . '/plugin/free-dl/free';
 		if ( ! is_dir( $type_dir ) ) {
 			mkdir( $type_dir, 0755, true );
 		}
@@ -593,8 +593,8 @@ class TestSecurity extends WP_UnitTestCase {
 		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.5.0', 'publish_date' => '2026-01-01', 'status' => 'published', 'price_type' => 'free' ) );
 		// A real free-version package file, so the stream hook proves it.
 		$storage   = get_temp_dir() . 'iwlg-fb-storage';
-		$free_dir  = $storage . '/paid-free-fb/free';
-		$paid_dir  = $storage . '/paid-free-fb/paid';
+		$free_dir  = $storage . '/plugin/paid-free-fb/free';
+		$paid_dir  = $storage . '/plugin/paid-free-fb/paid';
 		foreach ( array( $free_dir, $paid_dir ) as $dir ) {
 			if ( ! is_dir( $dir ) ) {
 				mkdir( $dir, 0755, true );
@@ -688,7 +688,7 @@ class TestSecurity extends WP_UnitTestCase {
 		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.0.0', 'publish_date' => '2026-01-01', 'status' => 'published' ) );
 		// A package with a plugin header.
 		$storage = get_temp_dir() . 'iwlg-discover-storage';
-		$dir     = $storage . '/discover/free';
+		$dir     = $storage . '/plugin/discover/free';
 		if ( ! is_dir( $dir ) ) {
 			mkdir( $dir, 0755, true );
 		}

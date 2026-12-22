@@ -193,7 +193,7 @@ class TestProductFields extends WP_UnitTestCase {
 	 */
 	public function test_file_path_confines_hostile_version() {
 		$storage     = get_temp_dir() . 'iwlg-test-storage';
-		$product_dir = $storage . '/hostile/paid';
+		$product_dir = $storage . '/plugin/hostile/paid';
 		// The storage root must exist (get_storage_dir() requires it);
 		// product subdirectories are created on demand.
 		if ( ! is_dir( $storage ) ) {
@@ -208,7 +208,7 @@ class TestProductFields extends WP_UnitTestCase {
 		);
 		$path     = $licenses->get_product_file_path( $product );
 		$this->assertInstanceOf( WP_Error::class, $path, 'Hostile version must not compute a path' );
-		// A clean version lands in <storage>/<slug>/<flavor>/.
+		// A clean version lands in <storage>/<type>/<slug>/<flavor>/.
 		$product['version'] = '1.2.3';
 		$path               = $licenses->get_product_file_path( $product );
 		$this->assertNotInstanceOf( WP_Error::class, $path );
