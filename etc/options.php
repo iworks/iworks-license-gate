@@ -202,7 +202,7 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'info',
 					'value' => (
-						intval( get_option( 'iworks_iworks-license-gate_portal_page_id' ) ) > 0
+						intval( get_option( 'iworks_lg_portal_page_id' ) ) > 0
 						? ''
 						: sprintf(
 							'<div class="notice notice-warning inline"><p><strong>%s</strong> %s</p></div>',

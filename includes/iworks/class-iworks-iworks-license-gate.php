@@ -223,7 +223,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 					esc_attr( $color ),
 					esc_html( $labels[ $mode ] )
 				),
-				'href'  => admin_url( 'admin.php?page=iworks_iworks-license-gate_index' ),
+				'href'  => admin_url( 'admin.php?page=iworks_lg_index' ),
 				'meta'  => array(
 					'title' => __( 'iWorks License Gate mode', 'iworks-license-gate' ),
 				),

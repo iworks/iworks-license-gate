@@ -199,7 +199,7 @@ class TestProductFields extends WP_UnitTestCase {
 		if ( ! is_dir( $storage ) ) {
 			mkdir( $storage, 0755, true );
 		}
-		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
+		update_option( 'iworks_lg_storage_path', $storage );
 		$licenses = new iworks_iworks_license_gate_licenses();
 		$product  = array(
 			'type'    => 'plugin',
@@ -214,6 +214,6 @@ class TestProductFields extends WP_UnitTestCase {
 		$this->assertNotInstanceOf( WP_Error::class, $path );
 		$this->assertStringStartsWith( realpath( $product_dir ) . DIRECTORY_SEPARATOR, $path );
 		$this->assertStringEndsWith( 'hostile.1.2.3.zip', $path );
-		delete_option( 'iworks_iworks-license-gate_storage_path' );
+		delete_option( 'iworks_lg_storage_path' );
 	}
 }

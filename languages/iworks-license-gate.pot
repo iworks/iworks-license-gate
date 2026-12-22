@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T11:00:43+00:00\n"
+"POT-Creation-Date: 2026-12-22T11:32:19+00:00\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
@@ -1560,7 +1560,7 @@ msgstr ""
 msgid "iWorks Licenses"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/integrations/class-iworks-iworks-license-gate-integrations-debug-bar.php:98
+#: includes/iworks/iworks-license-gate/integrations/class-iworks-iworks-license-gate-integrations-debug-bar.php:104
 msgid "No iWorks License Gate options found."
 msgstr ""
 

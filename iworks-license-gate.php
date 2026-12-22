@@ -34,7 +34,7 @@ defined( 'ABSPATH' ) || exit; // Exit if accessed directly
 // Define plugin version constant
 define( 'IWORKS_IWORKS_LICENSE_GATE_VERSION', 'PLUGIN_VERSION' );
 // Define prefix for all plugin options and functions
-define( 'IWORKS_IWORKS_LICENSE_GATE_PREFIX', 'iworks_iworks-license-gate_' );
+define( 'IWORKS_IWORKS_LICENSE_GATE_PREFIX', 'iworks_lg_' );
 // Get the base directory path
 $iworks_license_gate_base = __DIR__;
 // Set vendor directory path (where core classes are located)

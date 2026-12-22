@@ -31,12 +31,12 @@ if ( class_exists( 'iworks_iworks_license_gate_integrations_debug_bar' ) ) {
 class iworks_iworks_license_gate_integrations_debug_bar extends Debug_Bar_Panel {
 
 	/**
-	 * Option names to display, in order.
+	 * Option-name prefixes shown in the panel, one block per option.
 	 *
 	 * @since 1.0.0
-	 * @var string[]
+	 * @var string
 	 */
-	const OPTIONS = array( 'iworks_license_gate' );
+	const SERVER_PREFIX = 'iworks_lg_';
 
 	/**
 	 * Option-name prefixes for the client library, one block per option.
@@ -80,8 +80,14 @@ class iworks_iworks_license_gate_integrations_debug_bar extends Debug_Bar_Panel 
 	 */
 	public function render() {
 		global $wpdb;
-		$blocks = array();
-		foreach ( self::OPTIONS as $option_name ) {
+		$blocks         = array();
+		$server_options = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_name",
+				$wpdb->esc_like( self::SERVER_PREFIX ) . '%'
+			)
+		);
+		foreach ( (array) $server_options as $option_name ) {
 			$blocks[ $option_name ] = get_option( $option_name, array() );
 		}
 		$client_options = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery

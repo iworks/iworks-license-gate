@@ -215,7 +215,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			 */
 			return;
 		}
-		$url = admin_url( 'admin.php?page=iworks_iworks-license-gate_index' );
+		$url = admin_url( 'admin.php?page=iworks_lg_index' );
 		printf(
 			'<div class="notice notice-warning"><p><strong>%s</strong> %s <a href="%s">%s</a></p></div>',
 			esc_html__( 'iWorks License Gate:', 'iworks-license-gate' ),

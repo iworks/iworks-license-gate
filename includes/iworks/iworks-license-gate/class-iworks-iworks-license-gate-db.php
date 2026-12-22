@@ -36,7 +36,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 * @since 1.0.0
 	 * @var string
 	 */
-	private string $_db_version = 'iworks_license_gate_db_version';
+	private string $_db_version = 'iworks_lg_db_version';
 
 	/**
 	 * Current database schema version. Bump with every migration.
@@ -82,7 +82,12 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 		 * page renders are never blocked by a schema check.
 		 */
 		if ( intval( get_option( $this->_db_version ) ) < self::DB_VERSION ) {
-			$this->db_install();
+			/**
+			 * Deferred to init: migrations may call pluggable
+			 * functions (get_user_by), which do not exist yet while
+			 * plugins are being loaded.
+			 */
+			add_action( 'init', array( $this, 'db_install' ) );
 		} else {
 			add_action( 'shutdown', array( $this, 'db_install' ) );
 		}

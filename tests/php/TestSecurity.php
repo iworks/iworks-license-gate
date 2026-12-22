@@ -523,7 +523,7 @@ class TestSecurity extends WP_UnitTestCase {
 			mkdir( $type_dir, 0755, true );
 		}
 		file_put_contents( $type_dir . '/free-dl.1.0.0.zip', 'zip' );
-		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
+		update_option( 'iworks_lg_storage_path', $storage );
 		$licenses->save_product_version(
 			array(
 				'product_id'   => intval( $free_id ),
@@ -573,7 +573,7 @@ class TestSecurity extends WP_UnitTestCase {
 		remove_action( 'iworks-license-gate/update/before_serve_package', $hook, 10 );
 		remove_all_filters( 'wp_die_handler' );
 		unlink( $type_dir . '/free-dl.1.0.0.zip' );
-		delete_option( 'iworks_iworks-license-gate_storage_path' );
+		delete_option( 'iworks_lg_storage_path' );
 		$this->assertContains( 'free-dl', $reached, 'Free product must stream without a key' );
 		$this->assertNotContains( 'paid-dl', $reached, 'Paid product without a key must not stream' );
 		$licenses->delete_product( intval( $free_id ) );
@@ -601,7 +601,7 @@ class TestSecurity extends WP_UnitTestCase {
 			}
 		}
 		file_put_contents( $paid_dir . '/paid-free-fb.1.5.0.zip', 'free-zip' );
-		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
+		update_option( 'iworks_lg_storage_path', $storage );
 		$reached = array();
 		$hook    = function ( $license, $product ) use ( &$reached ) {
 			$reached[] = (string) $product['version'];
@@ -648,7 +648,7 @@ class TestSecurity extends WP_UnitTestCase {
 			$this->assertSame( 'wp-die', $e->getMessage(), 'Paid product without free version must be rejected' );
 		}
 		unlink( $paid_dir . '/paid-free-fb.1.5.0.zip' );
-		delete_option( 'iworks_iworks-license-gate_storage_path' );
+		delete_option( 'iworks_lg_storage_path' );
 		$licenses->delete_product( intval( $id ) );
 		$licenses->delete_product( intval( $paid_id ) );
 	}
@@ -698,7 +698,7 @@ class TestSecurity extends WP_UnitTestCase {
 		$this->assertTrue( $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ) );
 		$zip->addFromString( 'discover/discover.php', $main_php );
 		$zip->close();
-		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
+		update_option( 'iworks_lg_storage_path', $storage );
 		$this->assertTrue( $licenses->discover_package_data( intval( $id ) ) );
 		$product = $licenses->get_product( intval( $id ) );
 		$this->assertSame( 'Discovered description.', $product['description'] );
@@ -718,7 +718,7 @@ class TestSecurity extends WP_UnitTestCase {
 		$this->assertSame( '6.0', $data['requires'] );
 		$this->assertSame( '7.4', $data['requires_php'] );
 		unlink( $zip_path );
-		delete_option( 'iworks_iworks-license-gate_storage_path' );
+		delete_option( 'iworks_lg_storage_path' );
 		$licenses->delete_product( intval( $id ) );
 	}
 

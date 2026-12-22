@@ -155,7 +155,13 @@ never `get_table()` concatenation.
 
 `get_table( $key )` returns the prefixed name; `register_tables()` sets
 `$wpdb->{name}`. `db_install()` runs dbDelta on version bump (option
-`iworks_license_gate_db_version`); `drop_tables()` on the uninstall hook.
+`iworks_lg_db_version`); when the stored version is behind, the install
+is deferred to `init` — migrations call pluggable functions
+(`get_user_by`), which do not exist while plugins load. Every option
+and transient the plugin stores in the options table uses the
+`iworks_lg_` prefix (settings via `IWORKS_IWORKS_LICENSE_GATE_PREFIX`;
+db version `iworks_lg_db_version`; rate-limit transients
+`_transient_iworks_lg_rate_*`); `drop_tables()` on the uninstall hook.
 
 ### class-iworks-iworks-license-gate-licenses.php
 
