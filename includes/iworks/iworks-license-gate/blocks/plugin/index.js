@@ -45,6 +45,13 @@
 						},
 					}),
 					el(ToggleControl, {
+						label: __("Show version", "iworks-license-gate"),
+						checked: !!attributes.show_version,
+						onChange: function (value) {
+							props.setAttributes({ show_version: value });
+						},
+					}),
+					el(ToggleControl, {
 						label: __("Show description", "iworks-license-gate"),
 						checked: !!attributes.show_description,
 						onChange: function (value) {

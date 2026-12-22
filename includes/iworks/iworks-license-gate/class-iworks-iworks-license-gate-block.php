@@ -62,11 +62,16 @@ class iworks_iworks_license_gate_block extends iworks_iworks_license_gate_base {
 		if ( ! is_file( $filename ) ) {
 			return;
 		}
+		$script  = $this->includes_directory . '/blocks/plugin/index.js';
+		$version = (string) IWORKS_IWORKS_LICENSE_GATE_VERSION;
+		if ( is_file( $script ) ) {
+			$version .= '.' . (string) filemtime( $script );
+		}
 		wp_register_script(
 			'iworks-license-gate-block-plugin',
 			$this->url . '/includes/iworks/iworks-license-gate/blocks/plugin/index.js',
 			array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-server-side-render', 'wp-i18n', 'wp-data', 'wp-editor' ),
-			(string) IWORKS_IWORKS_LICENSE_GATE_VERSION,
+			$version,
 			true
 		);
 		register_block_type_from_metadata(
@@ -128,7 +133,7 @@ class iworks_iworks_license_gate_block extends iworks_iworks_license_gate_base {
 		if ( ! empty( $attributes['show_title'] ) ) {
 			$out .= '<h3 class="iwlg-plugin-name">' . esc_html( (string) $product['name'] ) . '</h3>';
 		}
-		if ( ! empty( $version['version'] ) ) {
+		if ( ! empty( $attributes['show_version'] ) && ! empty( $version['version'] ) ) {
 			$out .= '<p class="iwlg-plugin-version">' . esc_html( sprintf( /* translators: %s: version number */ __( 'Version %s', 'iworks-license-gate' ), (string) $version['version'] ) ) . '</p>';
 		}
 		if ( ! empty( $attributes['show_description'] ) && ! empty( $product['description'] ) ) {

@@ -894,6 +894,9 @@
 
 // Product card on single description pages.
 .iwlg-plugin-card {
+	position: sticky;
+	top: 2rem;
+	align-self: flex-start;
 	padding: 10px 20px;
 	border: 1px solid var(--wp--preset--color--light-green-cyan, #7bdcb5);
 	border-radius: 10px;
@@ -904,5 +907,13 @@
 		.wp-block-button__link {
 			border-radius: var(--scm-button-border-radius, 10px);
 		}
+	}
+
+	> :first-child {
+		margin-top: 0;
+	}
+
+	> :last-child {
+		margin-bottom: 0;
 	}
 }

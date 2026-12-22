@@ -598,8 +598,8 @@ Gutenberg block "Gate: list button action" (`iworks-license-gate/plugin`):
   block inside a product description post.
 - Attributes: `show_description` (default true),
   `show_free_download` (default false), `show_title` (default true),
-  `show_requirements` (default true). SSR via `render()`; the editor
-  previews with `ServerSideRender`.
+  `show_requirements` (default true), `show_version` (default true).
+  SSR via `render()`; the editor previews with `ServerSideRender`.
 - Render: optional name, version (latest published), optional
   description (`wp_kses_post`), requirements as a `<ul>` list
   (`.iwlg-plugin-requires`). Free → "Download"
