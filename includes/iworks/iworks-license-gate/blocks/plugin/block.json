@@ -1,0 +1,26 @@
+{
+    "$schema": "https://schemas.wp.org/trunk/block.json",
+    "apiVersion": 3,
+    "name": "iworks-license-gate/plugin",
+    "version": "PLUGIN_VERSION",
+    "title": "Gate: list button action",
+    "category": "widgets",
+    "description": "Show the product of this post with a Download button (free) or a Buy button (paid).",
+    "textdomain": "iworks-license-gate",
+    "attributes": {
+        "show_description": {
+            "type": "boolean",
+            "default": true
+        },
+        "show_free_download": {
+            "type": "boolean",
+            "default": false
+        }
+    },
+    "usesContext": ["postId", "postType"],
+    "supports": {
+        "align": ["wide", "full"],
+        "html": false
+    },
+    "editorScript": "iworks-license-gate-block-plugin"
+}

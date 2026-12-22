@@ -77,7 +77,7 @@ instantiated once in `iworks-license-gate.php`.
     Loads: `licenses` (which creates the `db` instance itself), `api`,
     `update-server`, `integrations/class-iworks-iworks-license-gate-integrations-simpay.php`,
     `integrations/class-iworks-iworks-license-gate-integrations-debug-bar.php`,
-    `accounts`, `portal`, `cron`, `privacy`;
+    `accounts`, `portal`, `cron`, `privacy`, `block`;
     `wp-admin` only
     inside `is_admin()`. Do **not** add `db` to the list — `licenses`
     instantiates it; a second `new iworks_iworks_license_gate_db()` is harmless
@@ -571,6 +571,30 @@ Admin layer (`manage_options`, filter `iworks_iworks_license_gate_capability`):
   `require_list_table()`): search by key/email, status views, activations column.
 - `admin_enqueue_scripts` (priority 0) → admin CSS; `wp_loaded` →
   options init.
+
+### class-iworks-iworks-license-gate-block.php
+
+Gutenberg block "Gate: list button action" (`iworks-license-gate/plugin`):
+
+- Registered on `init` via `register_block_type_from_metadata()` from
+  `includes/iworks/iworks-license-gate/blocks/plugin/block.json`; the
+  editor script (`blocks/plugin/index.js`, no build step, plain ES5) is
+  registered manually (`iworks-license-gate-block-plugin`).
+- **Post-bound, no product select**: the product is looked up by the
+  current post ID via `get_product_by_description_post()`
+  (products.post_id). Post ID comes from the block context
+  (`usesContext: postId/postType`; the editor passes `postId` to
+  `ServerSideRender`) with a `get_the_ID()` loop fallback. Use the
+  block inside a product description post.
+- Attributes: `show_description` (default true),
+  `show_free_download` (default false). SSR via `render()`; the editor
+  previews with `ServerSideRender`.
+- Render: name, version (latest published), optional description
+  (`wp_kses_post`), requires/requires_php line. Free → "Download"
+  button on the keyless `/?update=<slug>` URL; paid → "Buy" button on
+  the post permalink. Paid with a published free version and
+  `show_free_download` on gets a secondary free-download link.
+  No product, no published version or a draft post → renders nothing.
 
 ## Vendored frameworks (includes/iworks/)
 

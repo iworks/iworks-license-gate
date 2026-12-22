@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Polski <pl_PL@li.org>\n"
 "Last-Translator: \n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-22T09:01:24+00:00\n"
+"PO-Revision-Date: 2026-12-22T11:00:44+00:00\n"
 "POT-Creation-Date: 2026-12-14T19:14:18+00:00\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
@@ -1470,3 +1470,48 @@ msgstr "Gdy puste, pobierane z nagłówka głównego pliku pakietu."
 
 msgid "Minimum WordPress and PHP versions. Discovered from the package main file header when empty."
 msgstr "Minimalne wersje WordPressa i PHP. Gdy puste, pobierane z nagłówka głównego pliku pakietu."
+
+msgid "Version %s"
+msgstr "Wersja %s"
+
+msgid "Requires WordPress %s"
+msgstr "Wymaga WordPressa w wersji %s"
+
+msgid "Requires PHP %s"
+msgstr "Wymaga PHP w wersji %s"
+
+msgid "Download the free plugin"
+msgstr "Pobierz darmową wtyczkę"
+
+msgid "Buy the plugin"
+msgstr "Kup wtyczkę"
+
+msgid "Download the free version"
+msgstr "Pobierz wersję darmową"
+
+msgid "Download the free version of the plugin"
+msgstr "Pobierz darmową wersję wtyczki"
+
+
+
+
+
+msgctxt "block title"
+msgid "Gate: list button action"
+msgstr "Gate: lista z akcją przycisku"
+
+msgctxt "block description"
+msgid "Show a plugin with a Download button (free) or a Buy button (paid)."
+msgstr "Wyświetla wtyczkę z przyciskiem Pobierz (darmowe) lub Kup (płatne)."
+
+msgid "This block shows the product connected to this post."
+msgstr "Blok wyświetla produkt połączony z tym wpisem."
+
+msgid "Save the post to see the preview."
+msgstr "Zapisz wpis, aby zobaczyć podgląd."
+
+msgid "Show description"
+msgstr "Pokaż opis"
+
+msgid "Show free version download link (paid products)"
+msgstr "Pokaż link do pobrania wersji darmowej (produkty płatne)"

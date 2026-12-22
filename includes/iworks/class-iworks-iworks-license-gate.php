@@ -60,6 +60,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 			'class-iworks-iworks-license-gate-portal.php',
 			'class-iworks-iworks-license-gate-cron.php',
 			'class-iworks-iworks-license-gate-privacy.php',
+			'class-iworks-iworks-license-gate-block.php',
 		) as $file ) {
 			$filename = $this->includes_directory . '/' . $file;
 			if ( is_file( $filename ) ) {
