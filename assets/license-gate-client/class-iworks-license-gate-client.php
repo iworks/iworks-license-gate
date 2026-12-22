@@ -278,14 +278,30 @@ class iworks_license_gate_client {
 					$name        = isset( $row['name'] ) && '' !== $row['name'] ? $row['name'] : $slug;
 					$key         = isset( $row['key'] ) ? (string) $row['key'] : '';
 					$update_data = $this->get_update_data();
-					$available   = is_array( $update_data ) ? (string) ( $update_data['data']['version'] ?? '' ) : '';
+					if ( $slug === $this->slug && ( ! is_array( $update_data ) || '' === ( $update_data['data']['flavor'] ?? '' ) ) ) {
+						/**
+						 * The cached answer carries no flavor (never
+						 * checked, or checked by an older client): ask
+						 * the server once; a failure keeps the cache.
+						 */
+						$this->check_version();
+						$update_data = $this->get_update_data();
+					}
+					$available = is_array( $update_data ) ? (string) ( $update_data['data']['version'] ?? '' ) : '';
+					/**
+					 * A free flavor product needs no license key at all;
+					 * the cached /version answer carries its flavor.
+					 */
+					$is_free = is_array( $update_data ) && 'free' === ( $update_data['data']['flavor'] ?? '' ) && $slug === $this->slug;
 					?>
 					<tr id="<?php echo esc_attr( $slug ); ?>">
 						<td><strong><?php echo esc_html( $name ); ?></strong></td>
 						<td><?php echo esc_html( $row['version'] ?? '' ); ?></td>
 						<td class="iwlg-available-version" data-slug="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( '' !== $available ? $available : '—' ); ?></td>
 						<td>
-							<?php if ( '' === $key ) : ?>
+							<?php if ( $is_free ) : ?>
+								<span style="color:#00a32a;"><?php esc_html_e( 'This plugin is free. No license key is needed.', 'iworks-license-gate-client' ); ?></span>
+							<?php elseif ( '' === $key ) : ?>
 								<span style="color:#b32d2e;"><?php esc_html_e( 'No license key yet. Enter it to unlock updates and support.', 'iworks-license-gate-client' ); ?></span>
 							<?php elseif ( false === ( $row['valid'] ?? null ) ) : ?>
 								<span style="color:#b32d2e;"><?php esc_html_e( 'This license key doesn’t seem to be valid. Please double-check it.', 'iworks-license-gate-client' ); ?></span>
@@ -311,8 +327,11 @@ class iworks_license_gate_client {
 						</td>
 						<td class="iwlg-valid-till" data-slug="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( self::valid_till_label_for( $slug ) ); ?></td>
 						<td>
-							<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter key', 'iworks-license-gate-client' ); ?></a>
-							| <button type="button" class="button-link iwlg-check-license"
+							<?php if ( ! $is_free ) : ?>
+								<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter key', 'iworks-license-gate-client' ); ?></a>
+								|
+							<?php endif; ?>
+							<button type="button" class="button-link iwlg-check-license"
 								data-slug="<?php echo esc_attr( $slug ); ?>"
 								data-nonce="<?php echo esc_attr( wp_create_nonce( 'iworks-license-gate-check-license' ) ); ?>"><?php esc_html_e( 'Check', 'iworks-license-gate-client' ); ?></button>
 						</td>
@@ -848,6 +867,14 @@ class iworks_license_gate_client {
 				continue;
 			}
 			/**
+			 * A free flavor product needs no license key: no nag, no
+			 * "invalid key" warnings (there is nothing to validate).
+			 */
+			$update_data = $this->get_update_data();
+			if ( is_array( $update_data ) && 'free' === ( $update_data['data']['flavor'] ?? '' ) ) {
+				continue;
+			}
+			/**
 			 * The "Almost there" prompt makes no sense on development
 			 * environments: suppressed for any environment other than
 			 * production, unless IWORKS_DEV_MODE is defined and true.
@@ -959,14 +986,21 @@ class iworks_license_gate_client {
 			return $transient;
 		}
 		/**
-		 * A valid key attached to a different site gets no update offer;
-		 * the server would refuse the package anyway.
+		 * A free flavor product needs no license: updates are always
+		 * offered, even with a mismatched or missing key.
 		 */
-		if ( 'yes' === ( $this->get_license_status()['result']['site_mismatch'] ?? '' ) ) {
-			return $transient;
-		}
 		$result = $this->check_version();
 		if ( is_wp_error( $result ) ) {
+			return $transient;
+		}
+		$free = 'free' === ( $result['flavor'] ?? '' ) || ! empty( $result['has_free'] );
+		/**
+		 * A valid key attached to a different site gets no update offer;
+		 * the server would refuse the package anyway. Free and paid
+		 * products with a free version are always offered: the server
+		 * serves the free package when the license check fails.
+		 */
+		if ( ! $free && 'yes' === ( $this->get_license_status()['result']['site_mismatch'] ?? '' ) ) {
 			return $transient;
 		}
 		$latest = (string) ( $result['version'] ?? '' );
@@ -1203,7 +1237,10 @@ class iworks_license_gate_client {
 	public function check_version() {
 		$result = $this->request(
 			$this->api_path( '/version' ),
-			array( 'slug' => $this->slug ),
+			array(
+				'slug' => $this->slug,
+				'key'  => $this->get_license_key(),
+			),
 			'GET'
 		);
 		if ( ! is_wp_error( $result ) ) {
@@ -1383,6 +1420,7 @@ class iworks_license_gate_client {
 			$url  = add_query_arg( array_map( 'rawurlencode', $body ), $url );
 			$body = array();
 		}
+		$this->debug_log( sprintf( 'request: %s %s', $method, $url ) );
 		// Self-signed local environments (.test) skip certificate
 		// verification; real hosts (e.g. premium.iworks.pl) are always
 		// verified. The filter allows a manual override.
@@ -1406,12 +1444,18 @@ class iworks_license_gate_client {
 				)
 			);
 		if ( is_wp_error( $response ) ) {
+			$this->debug_log(
+				sprintf( 'request failed: %s %s error: %s', $method, $path, $response->get_error_message() )
+			);
 			return $response;
 		}
 		$code = intval( wp_remote_retrieve_response_code( $response ) );
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( $code < 200 || $code >= 300 ) {
 			$message = is_array( $body ) ? (string) ( $body['message'] ?? '' ) : '';
+			$this->debug_log(
+				sprintf( 'request failed: %s %s status: %d body: %s', $method, $path, $code, wp_json_encode( $body ) )
+			);
 			return new WP_Error(
 				'iworks-license-gate-client/http-' . $code,
 				'' !== $message ? $message : sprintf( /* translators: %d: HTTP status code */ __( 'Unexpected server response: %d.', 'omnibus' ), $code )

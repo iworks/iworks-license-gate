@@ -38,7 +38,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Allowed product types.
 	 *
 	 * The type also selects the package subdirectory inside the storage
-	 * directory: <storage>/<type>/<slug>-<version>.zip.
+	 * directory: <storage>/<slug>/<flavor>/<slug>.<version>.zip.
 	 *
 	 * @since 1.0.0
 	 * @var string[]
@@ -1089,6 +1089,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 */
 	private function delete_latest_version_cache( int $product_id ): void {
 		delete_transient( 'iwlg_latest_version_' . $product_id );
+		delete_transient( 'iwlg_latest_version_' . $product_id . '_free' );
+		delete_transient( 'iwlg_latest_version_' . $product_id . '_paid' );
 	}
 
 	/**
@@ -1096,27 +1098,30 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param int $product_id Product ID.
+	 * @param int    $product_id Product ID.
+	 * @param string $price_type Optional. Restrict to a version price
+	 *                           type ('free' or 'paid'); empty means any.
 	 * @return array|null Version row (version, publish_date) or null.
 	 */
-	public function get_latest_published_version( int $product_id ) {
+	public function get_latest_published_version( int $product_id, string $price_type = '' ) {
 		global $wpdb;
 		/**
 		 * Cached like the changelog HTML: 7 days, invalidated whenever
 		 * the product or any of its versions is saved or deleted.
 		 */
-		$key    = 'iwlg_latest_version_' . $product_id;
-		$cached = get_transient( $key );
+		$price_type = in_array( $price_type, self::VERSION_PRICE_TYPES, true ) ? $price_type : '';
+		$key        = 'iwlg_latest_version_' . $product_id . ( '' !== $price_type ? '_' . $price_type : '' );
+		$cached     = get_transient( $key );
 		if ( false !== $cached && is_array( $cached ) ) {
 			return $cached;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				'SELECT version, publish_date FROM %i WHERE product_id = %d AND status = %s ORDER BY LPAD(SUBSTRING_INDEX(version, ".", 1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(SUBSTRING_INDEX(version, ".", 2), ".", -1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(version, ".", -1), 5, "0") DESC LIMIT 1',
-				$wpdb->iworks_license_gate_product_versions,
-				$product_id,
-				'published'
+				'SELECT version, publish_date FROM %i WHERE product_id = %d AND status = %s' . ( '' !== $price_type ? ' AND price_type = %s' : '' ) . ' ORDER BY LPAD(SUBSTRING_INDEX(version, ".", 1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(SUBSTRING_INDEX(version, ".", 2), ".", -1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(version, ".", -1), 5, "0") DESC LIMIT 1',
+				'' !== $price_type
+					? array( $wpdb->iworks_license_gate_product_versions, $product_id, 'published', $price_type )
+					: array( $wpdb->iworks_license_gate_product_versions, $product_id, 'published' )
 			),
 			ARRAY_A
 		);
@@ -1176,7 +1181,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Save a product (create or update).
 	 *
 	 * The package location is not stored — it is computed as
-	 * <storage>/<type>/<slug>-<version>.zip (see get_product_file_path()).
+	 * <storage>/<slug>/<flavor>/<slug>.<version>.zip (see get_product_file_path()).
 	 * When a changelog URL is set, the changelog is fetched immediately;
 	 * a fetch failure keeps the previous changelog and does not block saving.
 	 *
@@ -1232,6 +1237,15 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( ! in_array( $flavor, self::FLAVORS, true ) ) {
 			return new WP_Error( 'iworks-license-gate/invalid-flavor', __( 'Invalid product flavor.', 'iworks-license-gate' ) );
 		}
+		/**
+		 * A paid product may also publish a free version; when the
+		 * license check fails, the free version is served instead.
+		 */
+		$has_free = ! empty( $args['has_free'] ) ? 1 : 0;
+		/**
+		 * Package-discovered fields are editable on the form too; the
+		 * package discovery may refresh them whenever the ZIP changes.
+		 */
 		$changelog_url = $this->normalize_changelog_url( sanitize_text_field( (string) ( $args['changelog_url'] ?? '' ) ) );
 		$now           = current_time( 'mysql' );
 		$data          = array(
@@ -1239,6 +1253,11 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			'name'              => sanitize_text_field( $args['name'] ?? $slug ),
 			'type'              => $type,
 			'flavor'            => $flavor,
+			'has_free'          => $has_free,
+			'description'       => sanitize_textarea_field( (string) ( $args['description'] ?? '' ) ),
+			'author'            => sanitize_text_field( (string) ( $args['author'] ?? '' ) ),
+			'requires'          => sanitize_text_field( (string) ( $args['requires'] ?? '' ) ),
+			'requires_php'      => sanitize_text_field( (string) ( $args['requires_php'] ?? '' ) ),
 			'changelog_url'     => $changelog_url,
 			'changelog'         => $this->sanitize_changelog( (string) ( $args['changelog'] ?? '' ) ),
 			'post_id'           => absint( $args['post_id'] ?? 0 ),
@@ -1284,7 +1303,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$inserted = $wpdb->insert(
 			$wpdb->iworks_license_gate_products,
 			$data,
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' )
+			array( '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to save the product.', 'iworks-license-gate' ) );
@@ -1439,8 +1458,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	/**
 	 * Compute the package path for a product.
 	 *
-	 * Convention: <storage>/<type>/<slug>-<version>.zip. The path is
-	 * validated against the storage directory on every use.
+	 * Convention: <storage>/<slug>/<flavor>/<slug>.<version>.zip. The
+	 * path is validated against the storage directory on every use.
 	 *
 	 * @since 1.0.0
 	 *
@@ -1452,9 +1471,12 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( '' === $storage ) {
 			return new WP_Error( 'iworks-license-gate/no-storage', __( 'The update storage directory is not configured.', 'iworks-license-gate' ) );
 		}
-		$type    = in_array( (string) ( $product['type'] ?? '' ), self::PRODUCT_TYPES, true ) ? (string) $product['type'] : 'plugin';
 		$slug    = sanitize_key( (string) ( $product['slug'] ?? '' ) );
 		$version = sanitize_text_field( (string) ( $product['version'] ?? '' ) );
+		$flavor  = in_array( (string) ( $product['flavor'] ?? '' ), self::FLAVORS, true ) ? (string) $product['flavor'] : 'paid';
+		if ( '' === $slug ) {
+			return new WP_Error( 'iworks-license-gate/invalid-path', __( 'The product has no slug, so the package path cannot be computed.', 'iworks-license-gate' ) );
+		}
 		/**
 		 * The version lands in the package file name; anything outside
 		 * the safe charset (including path separators and dots-dots) is
@@ -1463,31 +1485,125 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( '' !== $version && ! preg_match( '/^[A-Za-z0-9._-]+$/', $version ) ) {
 			$version = '';
 		}
-		$filename = '' === $version ? '' : $slug . '-' . $version . '.zip';
+		$filename = '' === $version ? '' : $slug . '.' . $version . '.zip';
 		/**
-		 * The type directory must exist and be confined to the storage dir;
-		 * the filename is appended lexically (the file may not exist yet).
+		 * The product directory is created on demand (slug and flavor are
+		 * both sanitized, so the tree stays inside the storage dir); the
+		 * realpath is verified and the filename appended lexically (the
+		 * file may not exist yet).
 		 */
-		$real_type_dir = realpath( $storage . '/' . $type );
-		if ( false === $real_type_dir || 0 !== strpos( $real_type_dir, $storage . DIRECTORY_SEPARATOR ) ) {
+		$product_dir = $storage . '/' . $slug . '/' . $flavor;
+		if ( ! is_dir( $product_dir ) ) {
+			wp_mkdir_p( $product_dir );
+		}
+		$real_product_dir = realpath( $product_dir );
+		if ( false === $real_product_dir || 0 !== strpos( $real_product_dir, $storage . DIRECTORY_SEPARATOR ) ) {
 			return new WP_Error(
 				'iworks-license-gate/invalid-path',
 				sprintf(
-					/* translators: %s: type directory path. */
-					__( 'The package directory (%s) does not exist inside the storage directory. Create it and upload the ZIP there.', 'iworks-license-gate' ),
-					$storage . '/' . $type
+					/* translators: %s: product directory path. */
+					__( 'The package directory (%s) could not be created inside the storage directory.', 'iworks-license-gate' ),
+					$product_dir
 				)
 			);
 		}
 		if ( '' === $filename ) {
 			return new WP_Error( 'iworks-license-gate/invalid-path', __( 'The product has no version, so the package file name cannot be computed.', 'iworks-license-gate' ) );
 		}
-		return $real_type_dir . DIRECTORY_SEPARATOR . $filename;
+		return $real_product_dir . DIRECTORY_SEPARATOR . $filename;
+	}
+
+	/**
+	 * Discover product data (description, author, requires, requires_php)
+	 * from the package ZIP main file header.
+	 *
+	 * Reads PHP files from the archive (the main plugin file is the one
+	 * carrying a `Plugin Name:` header), parses the standard plugin
+	 * headers and stores the discovered values in the product row.
+	 * Fields the header does not carry are left untouched; a missing or
+	 * unreadable package is a silent no-op.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $product_id Product ID.
+	 * @return bool True when any product data was updated.
+	 */
+	public function discover_package_data( int $product_id ): bool {
+		$product = $this->get_product( $product_id );
+		if ( ! $product ) {
+			return false;
+		}
+		$path = $this->get_product_file_path( $product );
+		if ( is_wp_error( $path ) || ! is_file( $path ) || ! is_readable( $path ) || ! class_exists( 'ZipArchive' ) ) {
+			return false;
+		}
+		$zip = new ZipArchive();
+		if ( true !== $zip->open( $path, ZipArchive::RDONLY ) ) {
+			return false;
+		}
+		$headers = array(
+			'Description' => 'Description',
+			'Author'      => 'Author',
+			'RequiresWP'  => 'Requires at least',
+			'RequiresPHP' => 'Requires PHP',
+		);
+		$found   = array();
+		$scanned = 0;
+		for ( $i = 0; $i < $zip->numFiles && $scanned < 20; $i++ ) {
+			$name = (string) $zip->getNameIndex( $i );
+			/**
+			 * Only PHP files one level inside the single top directory
+			 * (the package layout <slug>/<slug>.php); skip assets.
+			 */
+			if ( ! preg_match( '#^[^/]+/[^/]+\.php$#', $name ) ) {
+				continue;
+			}
+			++$scanned;
+			$stream = $zip->getStream( $name );
+			if ( false === $stream ) {
+				continue;
+			}
+			$chunk = (string) fread( $stream, 8192 );
+			fclose( $stream );
+			if ( false === strpos( $chunk, 'Plugin Name:' ) ) {
+				continue;
+			}
+			foreach ( $headers as $key => $header ) {
+				if ( preg_match( '/' . preg_quote( $header, '/' ) . '\s*:\s*(.+)/', $chunk, $matches ) ) {
+					$found[ $key ] = trim( $matches[1] );
+				}
+			}
+			break;
+		}
+		$zip->close();
+		if ( empty( $found ) ) {
+			return false;
+		}
+		$data = array();
+		if ( ! empty( $found['Description'] ) && '' === trim( (string) ( $product['description'] ?? '' ) ) ) {
+			$data['description'] = sanitize_textarea_field( $found['Description'] );
+		}
+		if ( ! empty( $found['Author'] ) && '' === trim( (string) ( $product['author'] ?? '' ) ) ) {
+			$data['author'] = sanitize_text_field( $found['Author'] );
+		}
+		if ( ! empty( $found['RequiresWP'] ) && '' === trim( (string) ( $product['requires'] ?? '' ) ) ) {
+			$data['requires'] = sanitize_text_field( $found['RequiresWP'] );
+		}
+		if ( ! empty( $found['RequiresPHP'] ) && '' === trim( (string) ( $product['requires_php'] ?? '' ) ) ) {
+			$data['requires_php'] = sanitize_text_field( $found['RequiresPHP'] );
+		}
+		if ( empty( $data ) ) {
+			return false;
+		}
+		global $wpdb;
+		$data['updated_at'] = current_time( 'mysql' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->update( $wpdb->iworks_license_gate_products, $data, array( 'id' => $product_id ) );
+		return true;
 	}
 
 	/**
 	 * Normalize a changelog URL to a directly fetchable form.
-	 *
 	 * GitHub blob URLs (github.com/<user>/<repo>/blob/<ref>/<path>) are
 	 * converted to raw.githubusercontent.com URLs.
 	 *
@@ -1561,6 +1677,11 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	public function refresh_changelogs(): int {
 		$refreshed = 0;
 		foreach ( $this->get_products() as $product ) {
+			/**
+			 * Refresh the package-discovered fields too, in case the
+			 * admin replaced the ZIP since the last discovery.
+			 */
+			$this->discover_package_data( intval( $product['id'] ) );
 			$url = (string) ( $product['changelog_url'] ?? '' );
 			if ( '' === $url ) {
 				continue;
@@ -1619,6 +1740,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->delete( $wpdb->iworks_license_gate_product_versions, array( 'product_id' => $id ), array( '%d' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( $wpdb->iworks_license_gate_licenses, array( 'product_id' => $id ), array( '%d' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return false !== $wpdb->delete( $wpdb->iworks_license_gate_products, array( 'id' => $id ), array( '%d' ) );
 	}

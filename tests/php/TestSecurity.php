@@ -429,6 +429,300 @@ class TestSecurity extends WP_UnitTestCase {
 	}
 
 	/**
+	 * GET /plugin and GET /version expose the product flavor.
+	 */
+	public function test_rest_public_endpoints_expose_flavor() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'flavorapi', 'name' => 'Flavor API', 'type' => 'plugin', 'flavor' => 'free' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.0.0', 'publish_date' => '2026-12-01', 'status' => 'published' ) );
+		foreach ( array( 'plugin', 'version' ) as $route ) {
+			$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/' . $route );
+			$request->set_param( 'slug', 'flavorapi' );
+			$data = $this->server->dispatch( $request )->get_data();
+			$this->assertSame( 'free', $data['flavor'], 'Route: ' . $route );
+		}
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * The public /plugin answer carries the full free-package data:
+	 * version, last_update, a keyless download URL and a homepage. A
+	 * paid product exposes no download URL and, with has_free, reports
+	 * the free version to keyless callers; a valid key in /version
+	 * lifts that cap.
+	 */
+	public function test_rest_public_endpoints_expose_free_package_data() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		// Free product.
+		$free_id = $licenses->save_product( array( 'slug' => 'freedata', 'name' => 'Free Data', 'type' => 'plugin', 'flavor' => 'free' ) );
+		$licenses->save_product_version( array( 'product_id' => $free_id, 'version' => '1.2.0', 'publish_date' => '2026-12-01', 'status' => 'published' ) );
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/plugin' );
+		$request->set_param( 'slug', 'freedata' );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( '1.2.0', $data['version'] );
+		$this->assertSame( '2026-12-01', $data['last_update'] );
+		$this->assertStringContainsString( '?update=freedata', $data['download_url'] );
+		$this->assertNotEmpty( $data['homepage'] );
+		// Paid product with a free version: keyless callers see the free version.
+		$paid_id = $licenses->save_product( array( 'slug' => 'paiddata', 'name' => 'Paid Data', 'type' => 'plugin', 'has_free' => true ) );
+		$licenses->save_product_version( array( 'product_id' => $paid_id, 'version' => '2.0.0', 'publish_date' => '2026-02-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$licenses->save_product_version( array( 'product_id' => $paid_id, 'version' => '1.5.0', 'publish_date' => '2026-01-01', 'status' => 'published', 'price_type' => 'free' ) );
+		// A valid license key on the paid product.
+		$license = $licenses->create_license(
+			array(
+				'product_id'  => intval( $paid_id ),
+				'owner_email' => 'paiddata@example.com',
+				'expiry_date' => gmdate( 'Y-m-d H:i:s', time() + YEAR_IN_SECONDS ),
+			)
+		);
+		$this->assertIsArray( $license );
+		$license_key = (string) $license['license_key'];
+		$license_id  = intval( $license['id'] );
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/plugin' );
+		$request->set_param( 'slug', 'paiddata' );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( '1.5.0', $data['version'], 'Keyless /plugin reports the free version' );
+		$this->assertStringContainsString( '?update=paiddata', $data['download_url'] );
+		// /version without a key: free version; with a valid key: paid version.
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/version' );
+		$request->set_param( 'slug', 'paiddata' );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( '1.5.0', $data['version'], 'Keyless /version reports the free version' );
+		$request->set_param( 'key', $license_key );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( '2.0.0', $data['version'], 'A valid key lifts the free-version cap' );
+		// Paid without a free version: no download URL for keyless callers.
+		$plain_id = $licenses->save_product( array( 'slug' => 'plainpaid', 'name' => 'Plain Paid', 'type' => 'plugin' ) );
+		$licenses->save_product_version( array( 'product_id' => $plain_id, 'version' => '1.0.0', 'publish_date' => '2026-01-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/plugin' );
+		$request->set_param( 'slug', 'plainpaid' );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( '1.0.0', $data['version'] );
+		$this->assertArrayNotHasKey( 'download_url', $data, 'A paid product exposes no keyless download URL' );
+		$licenses->delete_product( intval( $free_id ) );
+		$licenses->delete_product( intval( $paid_id ) );
+		$licenses->delete_product( intval( $plain_id ) );
+	}
+
+	/**
+	 * GET /download for a free flavor product streams the package
+	 * without any key or site; a paid product without a key stays
+	 * blocked.
+	 */
+	public function test_rest_download_allows_free_without_key() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$free_id  = $licenses->save_product( array( 'slug' => 'free-dl', 'name' => 'Free DL', 'type' => 'plugin', 'flavor' => 'free' ) );
+		$paid_id  = $licenses->save_product( array( 'slug' => 'paid-dl', 'name' => 'Paid DL', 'type' => 'plugin' ) );
+		$this->assertNotInstanceOf( WP_Error::class, $free_id );
+		$this->assertNotInstanceOf( WP_Error::class, $paid_id );
+		// A real package file, so stream_package reaches the hook that
+		// proves the stream started (and aborts it before any output).
+		$storage   = get_temp_dir() . 'iwlg-free-dl-storage';
+		$type_dir  = $storage . '/free-dl/free';
+		if ( ! is_dir( $type_dir ) ) {
+			mkdir( $type_dir, 0755, true );
+		}
+		file_put_contents( $type_dir . '/free-dl.1.0.0.zip', 'zip' );
+		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
+		$licenses->save_product_version(
+			array(
+				'product_id'   => intval( $free_id ),
+				'version'      => '1.0.0',
+				'publish_date' => '2026-01-01',
+				'status'       => 'published',
+			)
+		);
+		// The hook fires inside stream_package before any output; throw
+		// from it to stop the stream (which would exit the process).
+		$reached = array();
+		$hook    = function ( $license, $product ) use ( &$reached ) {
+			$reached[] = (string) $product['slug'];
+			throw new Exception( 'stream-stopped' );
+		};
+		add_action( 'iworks-license-gate/update/before_serve_package', $hook, 10, 2 );
+		/**
+		 * The failure path calls wp_send_json(), which hard-dies outside
+		 * AJAX. In AJAX mode wp_die() consults a filterable handler, so
+		 * the paid-path rejection becomes catchable.
+		 */
+		if ( ! defined( 'DOING_AJAX' ) ) {
+			define( 'DOING_AJAX', true );
+		}
+		add_filter(
+			'wp_die_ajax_handler',
+			static function () {
+				return static function () {
+					throw new Exception( 'wp-die' );
+				};
+			}
+		);
+		foreach ( array( 'free-dl', 'paid-dl' ) as $slug ) {
+			$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/download' );
+			$request->set_param( 'slug', $slug );
+			try {
+				ob_start();
+				$this->server->dispatch( $request );
+				ob_end_clean();
+			} catch ( Exception $e ) {
+				ob_end_clean();
+				if ( ! in_array( $e->getMessage(), array( 'stream-stopped', 'wp-die' ), true ) ) {
+					throw $e;
+				}
+			}
+		}
+		remove_action( 'iworks-license-gate/update/before_serve_package', $hook, 10 );
+		remove_all_filters( 'wp_die_handler' );
+		unlink( $type_dir . '/free-dl.1.0.0.zip' );
+		delete_option( 'iworks_iworks-license-gate_storage_path' );
+		$this->assertContains( 'free-dl', $reached, 'Free product must stream without a key' );
+		$this->assertNotContains( 'paid-dl', $reached, 'Paid product without a key must not stream' );
+		$licenses->delete_product( intval( $free_id ) );
+		$licenses->delete_product( intval( $paid_id ) );
+	}
+
+	/**
+	 * GET /download for a paid product with a published free version
+	 * falls back to the free package when the license check fails; a
+	 * paid product without a free version stays blocked.
+	 */
+	public function test_rest_download_free_version_fallback() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'paid-free-fb', 'name' => 'Paid Free FB', 'type' => 'plugin', 'has_free' => true ) );
+		$this->assertNotInstanceOf( WP_Error::class, $id );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '2.0.0', 'publish_date' => '2026-02-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.5.0', 'publish_date' => '2026-01-01', 'status' => 'published', 'price_type' => 'free' ) );
+		// A real free-version package file, so the stream hook proves it.
+		$storage   = get_temp_dir() . 'iwlg-fb-storage';
+		$free_dir  = $storage . '/paid-free-fb/free';
+		$paid_dir  = $storage . '/paid-free-fb/paid';
+		foreach ( array( $free_dir, $paid_dir ) as $dir ) {
+			if ( ! is_dir( $dir ) ) {
+				mkdir( $dir, 0755, true );
+			}
+		}
+		file_put_contents( $paid_dir . '/paid-free-fb.1.5.0.zip', 'free-zip' );
+		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
+		$reached = array();
+		$hook    = function ( $license, $product ) use ( &$reached ) {
+			$reached[] = (string) $product['version'];
+			throw new Exception( 'stream-stopped' );
+		};
+		add_action( 'iworks-license-gate/update/before_serve_package', $hook, 10, 2 );
+		if ( ! defined( 'DOING_AJAX' ) ) {
+			define( 'DOING_AJAX', true );
+		}
+		add_filter(
+			'wp_die_ajax_handler',
+			static function () {
+				return static function () {
+					throw new Exception( 'wp-die' );
+				};
+			}
+		);
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/download' );
+		$request->set_param( 'slug', 'paid-free-fb' );
+		try {
+			ob_start();
+			$this->server->dispatch( $request );
+			ob_end_clean();
+		} catch ( Exception $e ) {
+			ob_end_clean();
+			if ( ! in_array( $e->getMessage(), array( 'stream-stopped', 'wp-die' ), true ) ) {
+				throw $e;
+			}
+		}
+		remove_action( 'iworks-license-gate/update/before_serve_package', $hook, 10 );
+		$this->assertSame( array( '1.5.0' ), $reached, 'The free version must be served without a key' );
+		// Without a free version, the paid product stays blocked.
+		$paid_id = $licenses->save_product( array( 'slug' => 'paid-nofb', 'name' => 'Paid NoFB', 'type' => 'plugin' ) );
+		$licenses->save_product_version( array( 'product_id' => $paid_id, 'version' => '2.0.0', 'publish_date' => '2026-02-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/download' );
+		$request->set_param( 'slug', 'paid-nofb' );
+		try {
+			ob_start();
+			$this->server->dispatch( $request );
+			ob_end_clean();
+			$this->fail( 'Paid product without free version must be rejected' );
+		} catch ( Exception $e ) {
+			ob_end_clean();
+			$this->assertSame( 'wp-die', $e->getMessage(), 'Paid product without free version must be rejected' );
+		}
+		unlink( $paid_dir . '/paid-free-fb.1.5.0.zip' );
+		delete_option( 'iworks_iworks-license-gate_storage_path' );
+		$licenses->delete_product( intval( $id ) );
+		$licenses->delete_product( intval( $paid_id ) );
+	}
+
+	/**
+	 * GET /plugin exposes the has_free flag and the latest published
+	 * version helper filters by price type.
+	 */
+	public function test_has_free_flag_and_price_type_filter() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'hasfree', 'name' => 'Has Free', 'type' => 'plugin', 'has_free' => true ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '3.0.0', 'publish_date' => '2026-03-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '2.0.0', 'publish_date' => '2026-02-01', 'status' => 'published', 'price_type' => 'free' ) );
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/plugin' );
+		$request->set_param( 'slug', 'hasfree' );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertTrue( $data['has_free'] );
+		$free = $licenses->get_latest_published_version( intval( $id ), 'free' );
+		$this->assertSame( '2.0.0', (string) ( $free['version'] ?? '' ) );
+		$paid = $licenses->get_latest_published_version( intval( $id ), 'paid' );
+		$this->assertSame( '3.0.0', (string) ( $paid['version'] ?? '' ) );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * Package discovery: description, author, requires and requires_php
+	 * are parsed from the package ZIP main file header, fill only empty
+	 * product fields, and are exposed by the public /plugin answer.
+	 */
+	public function test_package_discovery_fills_public_data() {
+		if ( ! class_exists( 'ZipArchive' ) ) {
+			$this->markTestSkipped( 'ZipArchive not available' );
+		}
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'discover', 'name' => 'Discover', 'type' => 'plugin', 'flavor' => 'free' ) );
+		$this->assertNotInstanceOf( WP_Error::class, $id );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.0.0', 'publish_date' => '2026-01-01', 'status' => 'published' ) );
+		// A package with a plugin header.
+		$storage = get_temp_dir() . 'iwlg-discover-storage';
+		$dir     = $storage . '/discover/free';
+		if ( ! is_dir( $dir ) ) {
+			mkdir( $dir, 0755, true );
+		}
+		$zip_path = $dir . '/discover.1.0.0.zip';
+		$main_php = "===HEADER===\n<?php\n/**\n * Plugin Name: Discover\n * Description: Discovered description.\n * Author: iWorks\n * Requires at least: 6.0\n * Requires PHP: 7.4\n */\n";
+		$zip      = new ZipArchive();
+		$this->assertTrue( $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ) );
+		$zip->addFromString( 'discover/discover.php', $main_php );
+		$zip->close();
+		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
+		$this->assertTrue( $licenses->discover_package_data( intval( $id ) ) );
+		$product = $licenses->get_product( intval( $id ) );
+		$this->assertSame( 'Discovered description.', $product['description'] );
+		$this->assertSame( 'iWorks', $product['author'] );
+		$this->assertSame( '6.0', $product['requires'] );
+		$this->assertSame( '7.4', $product['requires_php'] );
+		// Discovery does not overwrite manually set fields.
+		$licenses->update_product( intval( $id ), array( 'author' => 'Manual Author' ) );
+		$this->assertFalse( $licenses->discover_package_data( intval( $id ) ), 'All fields are filled, so nothing changes' );
+		$product = $licenses->get_product( intval( $id ) );
+		$this->assertSame( 'Manual Author', $product['author'], 'Manual edits must win over discovery' );
+		// The public /plugin answer exposes the discovered data.
+		$request = new WP_REST_Request( 'GET', '/iworks-license-gate/v1/plugin' );
+		$request->set_param( 'slug', 'discover' );
+		$data = $this->server->dispatch( $request )->get_data();
+		$this->assertSame( 'Discovered description.', $data['description'] );
+		$this->assertSame( '6.0', $data['requires'] );
+		$this->assertSame( '7.4', $data['requires_php'] );
+		unlink( $zip_path );
+		delete_option( 'iworks_iworks-license-gate_storage_path' );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
 	 * GET /plugin for an unknown slug answers a generic 404, missing
 	 * slug is a 400.
 	 */

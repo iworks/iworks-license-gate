@@ -146,13 +146,66 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 		if ( is_wp_error( $rate ) ) {
 			$this->fail( 429, $rate->get_error_message() );
 		}
+		$product = $this->licenses->get_product_by_slug( $slug );
+		if ( ! $product ) {
+			$this->fail( 404, __( 'Unknown plugin.', 'iworks-license-gate' ) );
+		}
+		/**
+		 * A free flavor product needs no license: anyone may fetch the
+		 * update info and the package.
+		 */
+		$license = array();
+		if ( 'free' !== ( $product['flavor'] ?? 'paid' ) ) {
+			$gate = $this->gate( $product, $key, $site );
+			if ( is_wp_error( $gate ) ) {
+				/**
+				 * A paid product with a published free version falls
+				 * back to it when the license check fails; without a
+				 * free version the error stands.
+				 */
+				$free_version = null;
+				if ( ! empty( $product['has_free'] ) ) {
+					$free_version = $this->licenses->get_latest_published_version( intval( $product['id'] ), 'free' );
+				}
+				if ( $free_version ) {
+					$product['version']     = (string) $free_version['version'];
+					$product['_price_type'] = 'free';
+				} else {
+					$this->fail( 403, $gate->get_error_message() );
+				}
+			} else {
+				$license = $gate;
+			}
+		}
+		/**
+		 * JSON info mode: Accept: application/json or ?info=1.
+		 */
+		$accept    = isset( $_SERVER['HTTP_ACCEPT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT'] ) ) : '';
+		$want_info = isset( $_GET['info'] ) || false !== strpos( $accept, 'application/json' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( $want_info ) {
+			$this->serve_info( $license, $product, (string) ( $product['_price_type'] ?? '' ) );
+		}
+		$this->serve_package( $license, $product );
+	}
+
+	/**
+	 * Run the license gate for a paid product.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array  $product Product row.
+	 * @param string $key     License key.
+	 * @param string $site    Site URL.
+	 * @return array|WP_Error License row on success, error on failure.
+	 */
+	private function gate( array $product, string $key, string $site ) {
 		$license = $this->licenses->get_license_by_key( $key );
 		if ( ! $license ) {
-			$this->fail( 403, __( 'Invalid license key.', 'iworks-license-gate' ) );
+			return new WP_Error( 'iworks-license-gate/invalid-key', __( 'Invalid license key.', 'iworks-license-gate' ) );
 		}
 		$valid = $this->licenses->validate_license( $license );
 		if ( is_wp_error( $valid ) ) {
-			$this->fail( 403, $valid->get_error_message() );
+			return $valid;
 		}
 		/**
 		 * The site must be the one registered on the license or an
@@ -164,12 +217,8 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 			$bound      = $this->licenses->normalize_site( (string) ( $license['site_url'] ?? '' ) );
 			$activation = $this->licenses->find_activation( intval( $license['id'] ), $normalized );
 			if ( $normalized !== $bound && ( ! $activation || 'active' !== $activation['status'] ) ) {
-				$this->fail( 403, __( 'This site is not registered on this license.', 'iworks-license-gate' ) );
+				return new WP_Error( 'iworks-license-gate/site-mismatch', __( 'This site is not registered on this license.', 'iworks-license-gate' ) );
 			}
-		}
-		$product = $this->licenses->get_product_by_slug( $slug );
-		if ( ! $product ) {
-			$this->fail( 404, __( 'Unknown plugin.', 'iworks-license-gate' ) );
 		}
 		/**
 		 * Filter whether the license covers the requested product.
@@ -185,7 +234,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 		 */
 		$covers = apply_filters( 'iworks-license-gate/update/license_covers_product', $this->licenses->license_covers_product( $license, $product ), $license, $product );
 		if ( ! $covers ) {
-			$this->fail( 403, __( 'This license does not cover the requested plugin.', 'iworks-license-gate' ) );
+			return new WP_Error( 'iworks-license-gate/not-covered', __( 'This license does not cover the requested plugin.', 'iworks-license-gate' ) );
 		}
 		/**
 		 * Update the activation heartbeat when a site is provided.
@@ -203,15 +252,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 				);
 			}
 		}
-		/**
-		 * JSON info mode: Accept: application/json or ?info=1.
-		 */
-		$accept    = isset( $_SERVER['HTTP_ACCEPT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT'] ) ) : '';
-		$want_info = isset( $_GET['info'] ) || false !== strpos( $accept, 'application/json' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( $want_info ) {
-			$this->serve_info( $license, $product );
-		}
-		$this->serve_package( $license, $product );
+		return $license;
 	}
 
 	/**
@@ -223,15 +264,24 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	 * @param array $product Product row.
 	 * @return void This method always exits.
 	 */
-	private function serve_info( array $license, array $product ) {
-		$url        = home_url(
-			'/update/' . rawurlencode( $product['slug'] ) . '/' . rawurlencode( $license['license_key'] ) . '/'
-		);
+	private function serve_info( array $license, array $product, string $price_type = '' ) {
+		$key        = (string) ( $license['license_key'] ?? '' );
 		$product_id = intval( $product['id'] );
-		$latest     = $this->licenses->get_latest_published_version( $product_id );
+		$latest     = $this->licenses->get_latest_published_version( $product_id, $price_type );
 		$version    = (string) ( $latest['version'] ?? '' );
 		if ( '' === $version ) {
 			$this->fail( 404, __( 'No published version available.', 'iworks-license-gate' ) );
+		}
+		/**
+		 * A free product has no license: the download URL uses the
+		 * keyless query-string form of the update endpoint.
+		 */
+		if ( '' === $key ) {
+			$url = add_query_arg( 'update', rawurlencode( $product['slug'] ), home_url( '/' ) );
+		} else {
+			$url = home_url(
+				'/update/' . rawurlencode( $product['slug'] ) . '/' . rawurlencode( $key ) . '/'
+			);
 		}
 		$changelog = $this->licenses->get_changelog_section( (string) ( $product['changelog'] ?? '' ), $version );
 		$this->log( 'Update info served', array( 'slug' => $product['slug'] ) );

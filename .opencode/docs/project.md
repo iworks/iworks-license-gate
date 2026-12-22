@@ -105,7 +105,9 @@ version lives only in `package.json`.
    or the ZIP streamed by PHP from the storage dir outside the doc root.
    The request doubles as a heartbeat. Auto-updates use the REST
    `GET /download` route (key + site + slug, same authz) via the client's
-   `download_url()`.
+   `download_url()`. **Free-flavor products need no key**: the server
+   streams without any license, and the client skips the site-mismatch
+   suppression when the `/version` answer carries `flavor: "free"`.
 5. **Reminders**: daily cron emails at `renewal_reminder_days` before expiry
    (default `14`; CSV list for a sequence; deduplicated via `reminders_sent`).
 6. **Accounts**: confirmation link `/?iwlg-confirm=<token>`; reminders at

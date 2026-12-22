@@ -181,6 +181,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		wp_add_inline_script(
 			'iworks-license-gate-product-form',
 			"(function(){var n=document.querySelector('#iwp-name'),s=document.querySelector('#iwp-slug');if(!n||!s){return;}var dirty=''!==s.value;function make(v){return v.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}function fill(){if(!dirty){s.value=make(n.value);}}n.addEventListener('input',fill);n.addEventListener('change',fill);s.addEventListener('input',function(){dirty=''!==s.value;});s.closest('form').addEventListener('submit',function(){if(''===s.value){s.value=make(n.value);}});})();"
+			. "(function(){var row=document.querySelector('.iwlg-has-free-row');if(!row){return;}function u(){var paid=true;document.querySelectorAll('input[name=flavor]').forEach(function(r){if(r.checked&&r.value==='free'){paid=false;}});row.style.display=paid?'':'none';}document.querySelectorAll('input[name=flavor]').forEach(function(r){r.addEventListener('change',u);});u();})();"
 		);
 		wp_register_script( 'iworks-license-gate-license-form', false, array(), $this->get_version(), true );
 		wp_enqueue_script( 'iworks-license-gate-license-form' );
@@ -606,6 +607,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<th><?php esc_html_e( 'Name', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Slug', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Type', 'iworks-license-gate' ); ?></th>
+						<th><?php esc_html_e( 'Flavor', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Current version', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Published', 'iworks-license-gate' ); ?></th>
 						<th><?php esc_html_e( 'Description', 'iworks-license-gate' ); ?></th>
@@ -620,6 +622,16 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 							<td><?php echo esc_html( $product['name'] ); ?></td>
 							<td><code><?php echo esc_html( $product['slug'] ); ?></code></td>
 							<td><?php echo esc_html( $product['type'] ?? 'plugin' ); ?></td>
+							<td>
+								<?php
+								$flavor = in_array( $product['flavor'] ?? 'paid', iworks_iworks_license_gate_licenses::FLAVORS, true ) ? $product['flavor'] : 'paid';
+								printf(
+									'<span class="iwlg-flavor iwlg-flavor-%1$s">%2$s</span>',
+									esc_attr( $flavor ),
+									esc_html( $flavor )
+								);
+								?>
+							</td>
 							<?php
 							$latest = $licenses->get_latest_published_version( intval( $product['id'] ) );
 							?>
@@ -794,6 +806,39 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						</td>
 					</tr>
 					<tr>
+						<th><?php esc_html_e( 'Description', 'iworks-license-gate' ); ?></th>
+						<td>
+							<textarea name="description" rows="3" class="large-text"><?php echo esc_textarea( (string) ( $product['description'] ?? '' ) ); ?></textarea>
+							<p class="description"><?php esc_html_e( 'Shown by the public plugin API. Discovered from the package main file header when empty.', 'iworks-license-gate' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Author', 'iworks-license-gate' ); ?></th>
+						<td>
+							<input type="text" name="author" value="<?php echo esc_attr( (string) ( $product['author'] ?? '' ) ); ?>" class="regular-text" />
+							<p class="description"><?php esc_html_e( 'Discovered from the package main file header when empty.', 'iworks-license-gate' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Requires', 'iworks-license-gate' ); ?></th>
+						<td>
+							<input type="text" name="requires" value="<?php echo esc_attr( (string) ( $product['requires'] ?? '' ) ); ?>" class="regular-text" placeholder="6.0" style="width:6em;" />
+							<label style="margin-left:1em;"><?php esc_html_e( 'PHP', 'iworks-license-gate' ); ?>
+								<input type="text" name="requires_php" value="<?php echo esc_attr( (string) ( $product['requires_php'] ?? '' ) ); ?>" placeholder="7.4" style="width:6em;" />
+							</label>
+							<p class="description"><?php esc_html_e( 'Minimum WordPress and PHP versions. Discovered from the package main file header when empty.', 'iworks-license-gate' ); ?></p>
+						</td>
+					</tr>
+					<tr class="iwlg-has-free-row">
+						<th><?php esc_html_e( 'Free version', 'iworks-license-gate' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="has_free" value="1" <?php checked( ! empty( $product['has_free'] ) ); ?> />
+								<?php esc_html_e( 'Publish a free version; it is served when the license check fails.', 'iworks-license-gate' ); ?>
+							</label>
+						</td>
+					</tr>
+					<tr>
 						<th><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th>
 						<td>
 							<?php
@@ -815,9 +860,9 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 								<p class="description">
 									<?php
 									printf(
-										/* translators: 1: product type, 2: storage directory */
-										esc_html__( 'Upload the ZIP to this path. The path is <storage>/%1$s/<slug>-<version>.zip inside the storage directory (%2$s).', 'iworks-license-gate' ),
-										esc_html( (string) ( $product['type'] ?? 'plugin' ) ),
+										/* translators: 1: product flavor, 2: storage directory */
+										esc_html__( 'Upload the ZIP to this path. The path is <storage>/<slug>/%1$s/<slug>.<version>.zip inside the storage directory (%2$s).', 'iworks-license-gate' ),
+										esc_html( (string) ( $product['flavor'] ?? 'paid' ) ),
 										'<code>' . esc_html( $storage ) . '</code>'
 									);
 									?>
@@ -1310,6 +1355,11 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				'slug'              => isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '',
 				'type'              => isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'plugin',
 				'flavor'            => isset( $_POST['flavor'] ) ? sanitize_key( wp_unslash( $_POST['flavor'] ) ) : 'paid',
+				'has_free'          => isset( $_POST['has_free'] ),
+				'description'       => isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '',
+				'author'            => isset( $_POST['author'] ) ? sanitize_text_field( wp_unslash( $_POST['author'] ) ) : '',
+				'requires'          => isset( $_POST['requires'] ) ? sanitize_text_field( wp_unslash( $_POST['requires'] ) ) : '',
+				'requires_php'      => isset( $_POST['requires_php'] ) ? sanitize_text_field( wp_unslash( $_POST['requires_php'] ) ) : '',
 				'changelog_url'     => $changelog_url,
 				'changelog'         => isset( $_POST['changelog'] ) ? wp_unslash( $_POST['changelog'] ) : '',
 				'post_id'           => isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0,

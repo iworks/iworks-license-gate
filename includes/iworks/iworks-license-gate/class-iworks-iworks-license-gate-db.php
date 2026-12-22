@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 18;
+	const DB_VERSION = 20;
 
 	/**
 	 * Array of database table names without prefix.
@@ -212,7 +212,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 		}
 		/**
 		 * Version 2: drop the stored file_path column — replaced by the
-		 * computed <storage>/<type>/<slug>-<version>.zip convention.
+		 * computed <storage>/<slug>/<flavor>/<slug>.<version>.zip convention.
 		 */
 		$version_to_update = 2;
 		if ( $db_version < $version_to_update ) {
@@ -238,7 +238,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			dbDelta( $sql );
 			/**
 			 * Drop the stored file_path column — replaced by the computed
-			 * <storage>/<type>/<slug>-<version>.zip convention.
+			 * <storage>/<slug>/<flavor>/<slug>.<version>.zip convention.
 			 */
 			$file_path_exists = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare( 'SHOW COLUMNS FROM ' . $this->get_table( 'products' ) . ' LIKE %s', 'file_path' ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
@@ -714,6 +714,51 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			if ( empty( $exists ) ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN flavor varchar(10) NOT NULL DEFAULT 'paid'" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 19: has_free flag on products — a paid product may
+		 * also publish a free version served when the license check
+		 * fails.
+		 */
+		$version_to_update = 19;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'products' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$exists = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'has_free' )
+			);
+			if ( empty( $exists ) ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN has_free tinyint(1) NOT NULL DEFAULT 0" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 20: package-discovered product data — description,
+		 * author, requires (WP) and requires_php, auto-parsed from the
+		 * package ZIP main file header and editable on the form.
+		 */
+		$version_to_update = 20;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'products' );
+			foreach (
+				array(
+					'description'  => 'longtext NULL',
+					'author'       => "varchar(190) NOT NULL DEFAULT ''",
+					'requires'     => "varchar(20) NOT NULL DEFAULT ''",
+					'requires_php' => "varchar(20) NOT NULL DEFAULT ''",
+				) as $column => $definition
+			) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$exists = $wpdb->get_results(
+					$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column )
+				);
+				if ( empty( $exists ) ) {
+					// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
+					$wpdb->query( "ALTER TABLE {$table} ADD COLUMN {$column} {$definition}" );
+				}
 			}
 			update_option( $this->_db_version, $version_to_update );
 		}

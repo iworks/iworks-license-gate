@@ -198,12 +198,36 @@ Key facts:
 - `FLAVORS` constant (`paid`, `free`) — product flavor, `paid` is the
   default. Stored in the products table `flavor` column (db version 18);
   validated in `save_product()` against `iworks-license-gate/invalid-flavor`;
-  chosen with radios on the product form.
+  chosen with radios on the product form. A **free** flavor product skips
+  the license gate everywhere: the public `/plugin` and `/version`
+  endpoints answer its flavor, the update rewrite serves info + package
+  without a key (keyless `?update=<slug>` download URL in info mode) and
+  REST `/download` streams without key/site.
+- `has_free` flag (products table, db version 19) — a **paid** product may
+  also publish a free version (a published product-version with
+  `price_type='free'`). Checkbox on the product form (paid only, toggled
+  by the flavor radios). When the license gate fails for such a product,
+  the update rewrite and REST `/download` fall back to the latest
+  published free version's package; without a free version the usual
+  error stands. The public `/plugin` and `/version` endpoints answer
+  `has_free`, and the client skips the site-mismatch suppression when it
+  is set.
+- Package-discovered fields (products table, db version 20):
+  `description`, `author`, `requires` (WP), `requires_php`.
+  `discover_package_data()` parses the standard plugin headers from the
+  package ZIP's main file (`Plugin Name:` carrier, ≤20 PHP files
+  scanned) and fills **only empty** fields — manual edits win. Triggered
+  on the public `/plugin` request when fields are missing and by the
+  daily changelog-refresh cron. Editable on the product form; exposed by
+  `/plugin` when non-empty.
 - `get_product_file_path( $product )` — computes and confines the package path
-  `<storage>/<type>/<slug>-<version>.zip`: the type directory is `realpath()`
+  `<storage>/<slug>/<flavor>/<slug>.<version>.zip` (flavor = product flavor):
+  the product directory is created on demand (`wp_mkdir_p`), `realpath()`
   checked inside the storage dir, the filename is appended lexically (the ZIP
-  may not exist yet; the update server checks `is_file()` on serve). The
-  directory must be created manually (admin form shows the expected path).
+  may not exist yet; the update server checks `is_file()` on serve).
+- `get_latest_published_version( $product_id, $price_type = '' )` — newest
+  published version row, optionally restricted to a version `price_type`
+  ('free' / 'paid'); each variant cached in its own transient.
 - `normalize_changelog_url()` — converts GitHub blob URLs to
   raw.githubusercontent.com; `fetch_changelog()` — `wp_safe_remote_get`,
   5s timeout, response-code check; `refresh_changelogs()` — daily cron refresh
@@ -242,9 +266,14 @@ REST namespace `iworks-license-gate/v1`:
 `POST /activate` (key + site_url), `POST /check` (token), `POST /deactivate`
 (token). Public GET endpoints (no license required, rate-limited, drafts never
 exposed, unknown slug → generic 404, missing slug → 400): `GET /version`
-(latest published version) and `GET /plugin` (full public data:
-slug, name, type, version, last_update, homepage, changelog_url —
-no download_url, packages stay license-gated). Both serve `changelog`
+(latest published version; optional `key` — a valid key lifts the
+free-version cap) and `GET /plugin` (full public data: slug, name,
+type, version, last_update, homepage, changelog_url, download_url,
+changelog — the `version` and keyless `?update=<slug>` `download_url`
+reflect what an anonymous visitor can obtain: everything for a free
+flavor product, only the free version for a paid product with
+`has_free`; a plain paid product exposes no `download_url`). Both
+serve `changelog`
 as only the current version's section, extracted by
 `get_changelog_section()` (heading `X.Y.Z - date` / `X.Y.Z (date)`,
 body until the next heading of the same or higher level); the key is

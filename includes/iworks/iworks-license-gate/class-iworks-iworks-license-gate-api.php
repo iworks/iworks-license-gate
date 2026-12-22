@@ -140,6 +140,12 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
+					'key'  => array(
+						// Optional: a valid key lifts the free-version cap.
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => array( $this->licenses, 'normalize_key' ),
+					),
 				),
 			)
 		);
@@ -189,12 +195,14 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 				'permission_callback' => '__return_true',
 				'args'                => array(
 					'key'  => array(
-						'required'          => true,
+						// Not required: a free flavor product needs no key.
+						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => array( $this->licenses, 'normalize_key' ),
 					),
 					'site' => array(
-						'required'          => true,
+						// Not required: a free flavor product needs no site.
+						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
@@ -238,19 +246,62 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		}
 		$product_id = intval( $product['id'] );
 		$type       = in_array( (string) ( $product['type'] ?? '' ), iworks_iworks_license_gate_licenses::PRODUCT_TYPES, true ) ? (string) $product['type'] : 'plugin';
+		$flavor     = (string) ( $product['flavor'] ?? 'paid' );
+		$has_free   = ! empty( $product['has_free'] );
 		$data       = array(
-			'slug' => (string) $product['slug'],
-			'name' => (string) $product['name'],
-			'type' => $type,
+			'slug'     => (string) $product['slug'],
+			'name'     => (string) $product['name'],
+			'type'     => $type,
+			'flavor'   => $flavor,
+			'has_free' => $has_free,
 		);
-		$latest     = $this->licenses->get_latest_published_version( $product_id );
+		/**
+		 * A keyless visitor can only obtain a free package: a free
+		 * flavor product reports its latest published version; a paid
+		 * product with a free version reports the free one (the paid
+		 * versions stay behind the license gate). Without either, no
+		 * version is exposed and there is no download URL.
+		 */
+		$price_type = '';
+		if ( 'free' === $flavor ) {
+			$price_type = '';
+		} elseif ( $has_free ) {
+			$price_type = 'free';
+		}
+		$latest = $this->licenses->get_latest_published_version( $product_id, $price_type );
 		if ( $latest ) {
 			$data['version']     = (string) $latest['version'];
 			$data['last_update'] = (string) $latest['publish_date'];
 		}
+		if ( 'free' === $flavor || ( 'paid' === $flavor && $has_free ) ) {
+			$data['download_url'] = add_query_arg( 'update', rawurlencode( (string) $product['slug'] ), home_url( '/' ) );
+		}
 		$post_id = intval( $product['post_id'] ?? 0 );
 		if ( $post_id > 0 && get_post( $post_id ) ) {
 			$data['homepage'] = (string) get_permalink( $post_id );
+		} else {
+			$data['homepage'] = home_url( '/' );
+		}
+		/**
+		 * Fill package-discovered fields (description, author,
+		 * requires, requires_php) from the package ZIP when they are
+		 * not stored yet; the parse runs once and its result is saved.
+		 */
+		if ( empty( $product['description'] ) || empty( $product['author'] ) ) {
+			$this->licenses->discover_package_data( $product_id );
+			$product = $this->licenses->get_product( $product_id ) ?? $product;
+		}
+		if ( '' !== (string) ( $product['description'] ?? '' ) ) {
+			$data['description'] = (string) $product['description'];
+		}
+		if ( '' !== (string) ( $product['author'] ?? '' ) ) {
+			$data['author'] = (string) $product['author'];
+		}
+		if ( '' !== (string) ( $product['requires'] ?? '' ) ) {
+			$data['requires'] = (string) $product['requires'];
+		}
+		if ( '' !== (string) ( $product['requires_php'] ?? '' ) ) {
+			$data['requires_php'] = (string) $product['requires_php'];
 		}
 		$changelog_url = trim( (string) ( $product['changelog_url'] ?? '' ) );
 		if ( '' !== $changelog_url ) {
@@ -404,10 +455,55 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		if ( is_wp_error( $rate ) ) {
 			$this->download_fail( 429, $rate->get_error_message() );
 		}
+		$product = $this->licenses->get_product_by_slug( $slug );
+		if ( ! $product ) {
+			$this->download_fail( 404, __( 'Unknown product.', 'iworks-license-gate' ) );
+		}
+		/**
+		 * A free flavor product needs no license: anyone may download it.
+		 */
+		if ( 'free' === ( $product['flavor'] ?? 'paid' ) ) {
+			$this->debug_log( 'download answer: free product, streaming package' );
+			$this->licenses->stream_package( array(), $product );
+		}
+		/**
+		 * The paid gate: on any failure a paid product with a published
+		 * free version falls back to it; without a free version the
+		 * error stands.
+		 */
+		$gate = $this->download_gate( $product, $key, $site );
+		if ( is_wp_error( $gate ) ) {
+			$free_version = null;
+			if ( ! empty( $product['has_free'] ) ) {
+				$free_version = $this->licenses->get_latest_published_version( intval( $product['id'] ), 'free' );
+			}
+			if ( $free_version ) {
+				$product['version'] = (string) $free_version['version'];
+				$this->debug_log( 'download answer: license check failed, serving free version' );
+				$this->licenses->stream_package( array(), $product );
+			}
+			$this->download_fail( 403, $gate->get_error_message() );
+		}
+		$license = $gate;
+		$this->debug_log( 'download answer: streaming package' );
+		$this->licenses->stream_package( $license, $product );
+	}
+
+	/**
+	 * Run the license gate for a paid product download.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array  $product Product row.
+	 * @param string $key     License key.
+	 * @param string $site    Normalized site URL.
+	 * @return array|WP_Error License row on success, error on failure.
+	 */
+	private function download_gate( array $product, string $key, string $site ) {
 		$license = $this->licenses->get_license_by_key( $key );
 		$valid   = $license ? $this->licenses->validate_license( $license ) : new WP_Error( 'x', 'y' );
 		if ( ! $license || is_wp_error( $valid ) || '' === $site ) {
-			$this->download_fail( 403, __( 'Invalid license key or site.', 'iworks-license-gate' ) );
+			return new WP_Error( 'iworks-license-gate/invalid-credentials', __( 'Invalid license key or site.', 'iworks-license-gate' ) );
 		}
 		/**
 		 * The site must be the one registered on the license or an active
@@ -416,11 +512,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		$bound      = $this->licenses->normalize_site( (string) ( $license['site_url'] ?? '' ) );
 		$activation = $this->licenses->find_activation( intval( $license['id'] ), $site );
 		if ( $bound !== $site && ( ! $activation || 'active' !== $activation['status'] ) ) {
-			$this->download_fail( 403, __( 'This site is not registered on this license.', 'iworks-license-gate' ) );
-		}
-		$product = $this->licenses->get_product_by_slug( $slug );
-		if ( ! $product ) {
-			$this->download_fail( 404, __( 'Unknown product.', 'iworks-license-gate' ) );
+			return new WP_Error( 'iworks-license-gate/site-mismatch', __( 'This site is not registered on this license.', 'iworks-license-gate' ) );
 		}
 		/**
 		 * Same rule as the update rewrite: the license must cover the
@@ -428,10 +520,9 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		 */
 		$covers = apply_filters( 'iworks-license-gate/update/license_covers_product', $this->licenses->license_covers_product( $license, $product ), $license, $product );
 		if ( ! $covers ) {
-			$this->download_fail( 403, __( 'This license does not cover the requested plugin.', 'iworks-license-gate' ) );
+			return new WP_Error( 'iworks-license-gate/not-covered', __( 'This license does not cover the requested plugin.', 'iworks-license-gate' ) );
 		}
-		$this->debug_log( 'download answer: streaming package' );
-		$this->licenses->stream_package( $license, $product );
+		return $license;
 	}
 
 	/**
@@ -476,10 +567,30 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 				array( 'status' => 404 )
 			);
 		}
-		$latest = $this->licenses->get_latest_published_version( intval( $product['id'] ) );
+		/**
+		 * A keyless visitor can only obtain a free package: a paid
+		 * product with a free version reports the free version here
+		 * (the paid versions stay behind the license gate). A valid
+		 * license key lifts that: the answer covers all published
+		 * versions, so the client sees the newest paid release.
+		 */
+		$flavor   = (string) ( $product['flavor'] ?? 'paid' );
+		$has_free = ! empty( $product['has_free'] );
+		$price    = '';
+		if ( 'paid' === $flavor && $has_free ) {
+			$price   = 'free';
+			$key     = (string) $request->get_param( 'key' );
+			$license = '' !== $key ? $this->licenses->get_license_by_key( $key ) : null;
+			if ( $license && ! is_wp_error( $this->licenses->validate_license( $license ) ) ) {
+				$price = '';
+			}
+		}
+		$latest = $this->licenses->get_latest_published_version( intval( $product['id'] ), $price );
 		$data   = array(
-			'slug' => (string) $product['slug'],
-			'name' => (string) $product['name'],
+			'slug'     => (string) $product['slug'],
+			'name'     => (string) $product['name'],
+			'flavor'   => $flavor,
+			'has_free' => $has_free,
 		);
 		if ( $latest ) {
 			$data['version']     = (string) $latest['version'];

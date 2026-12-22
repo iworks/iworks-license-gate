@@ -188,15 +188,12 @@ class TestProductFields extends WP_UnitTestCase {
 
 	/**
 	 * Package file path: even a version smuggled into the DB row with
-	 * path characters cannot escape the type directory; the filename
+	 * path characters cannot escape the product directory; the filename
 	 * charset is enforced.
 	 */
 	public function test_file_path_confines_hostile_version() {
-		$storage  = get_temp_dir() . 'iwlg-test-storage';
-		$type_dir = $storage . '/plugin';
-		if ( ! is_dir( $type_dir ) ) {
-			mkdir( $type_dir, 0755, true );
-		}
+		$storage     = get_temp_dir() . 'iwlg-test-storage';
+		$product_dir = $storage . '/hostile/paid';
 		update_option( 'iworks_iworks-license-gate_storage_path', $storage );
 		$licenses = new iworks_iworks_license_gate_licenses();
 		$product  = array(
@@ -206,11 +203,12 @@ class TestProductFields extends WP_UnitTestCase {
 		);
 		$path     = $licenses->get_product_file_path( $product );
 		$this->assertInstanceOf( WP_Error::class, $path, 'Hostile version must not compute a path' );
-		// A clean version stays inside the type directory.
+		// A clean version lands in <storage>/<slug>/<flavor>/.
 		$product['version'] = '1.2.3';
 		$path               = $licenses->get_product_file_path( $product );
 		$this->assertNotInstanceOf( WP_Error::class, $path );
-		$this->assertStringStartsWith( realpath( $type_dir ) . DIRECTORY_SEPARATOR, $path );
+		$this->assertStringStartsWith( realpath( $product_dir ) . DIRECTORY_SEPARATOR, $path );
+		$this->assertStringEndsWith( 'hostile.1.2.3.zip', $path );
 		delete_option( 'iworks_iworks-license-gate_storage_path' );
 	}
 }
