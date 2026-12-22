@@ -897,9 +897,10 @@
 	position: sticky;
 	top: 2rem;
 	align-self: flex-start;
-	padding: 10px 20px;
-	border: 1px solid var(--wp--preset--color--light-green-cyan, #7bdcb5);
+	padding: 20px;
+	border: 1px solid var(--wp--preset--color--base, #fff);
 	border-radius: 10px;
+	box-shadow: var(--wp--preset--shadow--soft, 0 2px 8px rgba(0, 0, 0, 0.08));
 
 	.iwlg-plugin-button {
 		text-align: center;

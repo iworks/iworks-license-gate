@@ -268,8 +268,8 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 * @return void
 	 */
 	public function admin_menu() {
-		$capability              = $this->get_this_capability();
-		$this->pages['licenses'] = add_menu_page(
+		$capability               = $this->get_this_capability();
+		$this->pages['licenses']  = add_menu_page(
 			__( 'License Gate', 'iworks-license-gate' ),
 			__( 'License Gate', 'iworks-license-gate' ),
 			$capability,
@@ -277,7 +277,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			array( $this, 'render_licenses_page' ),
 			'dashicons-admin-network'
 		);
-		$this->pages['licenses'] = add_submenu_page(
+		$this->pages['licenses']  = add_submenu_page(
 			'iworks-license-gate',
 			__( 'Licenses', 'iworks-license-gate' ),
 			__( 'Licenses', 'iworks-license-gate' ),
@@ -285,7 +285,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			'iworks-license-gate',
 			array( $this, 'render_licenses_page' )
 		);
-		$this->pages['products'] = add_submenu_page(
+		$this->pages['products']  = add_submenu_page(
 			'iworks-license-gate',
 			__( 'Products', 'iworks-license-gate' ),
 			__( 'Products', 'iworks-license-gate' ),
@@ -293,7 +293,69 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			'iworks-license-gate-products',
 			array( $this, 'render_products_page' )
 		);
+		$this->pages['downloads'] = add_submenu_page(
+			'iworks-license-gate',
+			__( 'Downloads', 'iworks-license-gate' ),
+			__( 'Downloads', 'iworks-license-gate' ),
+			$capability,
+			'iworks-license-gate-downloads',
+			array( $this, 'render_downloads_page' )
+		);
 		add_action( 'load-' . $this->pages['licenses'], array( $this, 'prepare_licenses_table' ) );
+		add_action( 'load-' . $this->pages['downloads'], array( $this, 'prepare_downloads_table' ) );
+	}
+
+	/**
+	 * Instantiate and prepare the downloads list table.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	public function prepare_downloads_table() {
+		$this->require_downloads_list_table();
+		new iworks_license_gate_downloads_list_table( $this->get_licenses() );
+	}
+
+	/**
+	 * Load the downloads list table class.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	private function require_downloads_list_table() {
+		if ( class_exists( 'iworks_license_gate_downloads_list_table' ) ) {
+			return;
+		}
+		$filename = $this->includes_directory . '/class-iworks-iworks-license-gate-downloads-list-table.php';
+		if ( is_file( $filename ) ) {
+			include_once $filename;
+		}
+	}
+
+	/**
+	 * Render the downloads page.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	public function render_downloads_page() {
+		if ( ! current_user_can( $this->get_this_capability() ) ) {
+			wp_die( esc_html__( 'You are not allowed to access this page.', 'iworks-license-gate' ) );
+		}
+		$this->require_downloads_list_table();
+		$table = new iworks_license_gate_downloads_list_table( $this->get_licenses() );
+		$table->prepare_items();
+		?>
+		<div class="wrap">
+			<h1 class="wp-heading-inline"><?php esc_html_e( 'Downloads', 'iworks-license-gate' ); ?></h1>
+			<hr class="wp-header-end" />
+			<form method="get">
+				<input type="hidden" name="page" value="iworks-license-gate-downloads" />
+				<?php $table->views(); ?>
+				<?php $table->display(); ?>
+			</form>
+		</div>
+		<?php
 	}
 
 	/**

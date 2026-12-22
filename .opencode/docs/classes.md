@@ -149,6 +149,13 @@ never `get_table()` concatenation.
   subscription ↔ site (UNIQUE `license_id`, KEY `site_id`): one site per
   subscription, but a user can have any number of sites, including
   unconnected ones.
+- `download_log` → `iworks_license_gate_download_log` (DB v21) — one row
+  per served package: `product_id`, `version`, `flavor`, `wp_version`,
+  `php_version`, `locale`, `ip`, `license_id` (0 for free downloads),
+  `user_agent`, `request_data` (allowlisted `$_GET` JSON; the license key
+  is stripped), `created_at` (GMT). Written by
+  `log_download()` from `serve_package()`; queried by
+  `get_download_logs()` / `count_download_logs()`.
 
 `get_table( $key )` returns the prefixed name; `register_tables()` sets
 `$wpdb->{name}`. `db_install()` runs dbDelta on version bump (option
@@ -607,6 +614,14 @@ Gutenberg block "Gate: list button action" (`iworks-license-gate/plugin`):
   the post permalink. Paid with a published free version and
   `show_free_download` on gets a secondary free-download link.
   No product, no published version or a draft post → renders nothing.
+
+- `iworks_license_gate_downloads_list_table` (WP_List_Table, defined in
+  `class-iworks-iworks-license-gate-downloads-list-table.php`, loaded lazily
+  via `require_downloads_list_table()`): read-only download log on the
+  "Downloads" submenu page (`iworks-license-gate-downloads`). Columns:
+  date (GMT → `wp_date`), product, version, flavor pill, environment
+  (WP/PHP/locale), IP, request data (allowlisted `$_GET` JSON, collapsed in
+  a `<details>`). Product filter dropdown.
 
 ## Vendored frameworks (includes/iworks/)
 

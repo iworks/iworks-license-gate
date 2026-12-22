@@ -21,6 +21,10 @@ class TestSecurity extends WP_UnitTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
+		// wp_login_form() and core URL helpers read REQUEST_URI; the
+		// CLI test runner does not provide it.
+		$_SERVER['REQUEST_URI'] = '/';
+		$_SERVER['HTTP_HOST']   = 'example.org';
 		// The main class instantiates the API on a later hook; construct
 		// it directly so the REST routes are registered for the test.
 		new iworks_iworks_license_gate_api();

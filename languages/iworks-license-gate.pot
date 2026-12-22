@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T17:24:28+00:00\n"
+"POT-Creation-Date: 2026-12-22T18:09:23+00:00\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
@@ -365,12 +365,12 @@ msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:243
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:460
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:566
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:569
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1272
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1808
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2015
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1401
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1405
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1463
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1467
 msgid "Unknown product."
 msgstr ""
 
@@ -382,93 +382,141 @@ msgstr ""
 msgid "Unknown license key."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:506
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:509
 msgid "Invalid license key or site."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:515
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:220
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:518
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:241
 msgid "This site is not registered on this license."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:523
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:237
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:526
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:258
 msgid "This license does not cover the requested plugin."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:723
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:373
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:726
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:395
 msgid "Too many requests."
 msgstr ""
 
 #. translators: %s: version number
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:137
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:140
 #, php-format
 msgid "Version %s"
 msgstr ""
 
 #. translators: %s: WordPress version
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:146
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:149
 #, php-format
 msgid "Requires WordPress %s"
 msgstr ""
 
 #. translators: %s: PHP version
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:150
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:153
 #, php-format
 msgid "Requires PHP %s"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:163
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:166
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2200
 msgid "Download"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:164
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:167
 msgid "Download the free plugin"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:171
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:174
 msgid "Buy"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:172
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:175
 msgid "Buy the plugin"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:179
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:182
 msgid "Download the free version"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:180
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:183
 msgid "Download the free version of the plugin"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:56
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:540
-msgid "Key"
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:103
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2234
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2278
+msgid "Date"
 msgstr ""
 
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:104
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:57
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2095
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2186
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2235
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2281
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:432
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:542
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:494
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:604
 #: includes/iworks/iworks-license-gate/blocks/plugin/index.js:29
 msgid "Product"
 msgstr ""
 
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:105
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2188
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1140
+msgid "Version"
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:106
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:678
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:866
+msgid "Flavor"
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:107
+msgid "Environment"
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:108
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:620
+msgid "IP"
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:109
+msgid "Request data"
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:239
+msgid "No downloads logged yet."
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:259
+msgid "Filter by product"
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:261
+msgid "All products"
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:266
+msgid "Filter"
+msgstr ""
+
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:56
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:602
+msgid "Key"
+msgstr ""
+
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:58
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1967
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:544
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:553
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:606
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:615
 msgid "Site"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:59
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:543
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:605
 msgid "Owner"
 msgstr ""
 
@@ -476,22 +524,22 @@ msgstr ""
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1968
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2096
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2237
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:421
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:541
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:556
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1080
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1139
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:483
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:603
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:618
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1142
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1201
 msgid "Status"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:61
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:545
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:607
 msgid "Expiry"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:62
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:492
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:546
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:554
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:608
 msgid "Activations"
 msgstr ""
 
@@ -506,8 +554,8 @@ msgstr ""
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:179
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2124
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2490
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:686
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1096
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:748
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1158
 msgid "Edit"
 msgstr ""
 
@@ -706,6 +754,9 @@ msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1725
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2173
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:298
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:299
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:350
 msgid "Downloads"
 msgstr ""
 
@@ -793,7 +844,7 @@ msgid "Copy license key to clipboard"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1943
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:708
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:770
 msgid "Copy to clipboard"
 msgstr ""
 
@@ -814,7 +865,7 @@ msgid "Website name"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1969
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:557
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:619
 msgid "Last check"
 msgstr ""
 
@@ -885,16 +936,16 @@ msgid "Delete this website permanently?"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2118
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1161
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1219
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1223
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1281
 msgid "Cancel"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2118
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2496
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:687
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1098
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1219
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:749
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1160
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1281
 msgid "Delete"
 msgstr ""
 
@@ -915,29 +966,19 @@ msgid "No downloads available. Purchase a license first."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2187
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:615
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:701
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:794
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:677
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:763
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:856
 msgid "Type"
-msgstr ""
-
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2188
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1078
-msgid "Version"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2226
 msgid "No orders yet."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2234
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2278
-msgid "Date"
-msgstr ""
-
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2236
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2279
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:504
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:566
 msgid "Payment reference"
 msgstr ""
 
@@ -1063,7 +1104,7 @@ msgid "License keys"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-privacy.php:110
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:549
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:611
 msgid "Activated sites"
 msgstr ""
 
@@ -1079,15 +1120,15 @@ msgstr ""
 msgid "License %s was deleted (no billing records attached)."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:151
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:172
 msgid "Unknown plugin."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:204
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:225
 msgid "Invalid license key."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:273
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-update-server.php:294
 msgid "No published version available."
 msgstr ""
 
@@ -1096,7 +1137,7 @@ msgid "My Account (portal)"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:92
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:974
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1036
 msgid "Changelog"
 msgstr ""
 
@@ -1107,7 +1148,7 @@ msgstr ""
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:109
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:282
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:283
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:341
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:403
 msgid "Licenses"
 msgstr ""
 
@@ -1134,412 +1175,404 @@ msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:290
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:291
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:605
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:667
 msgid "Products"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:334
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:588
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:343
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:396
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:650
 msgid "You are not allowed to access this page."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:343
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:405
 msgid "Add license"
 msgstr ""
 
 #. translators: %s: license key.
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:357
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:419
 #, php-format
 msgid "License %s was added."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:384
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:446
 msgid "Search licenses"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:407
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:469
 msgid "The update storage directory is inside the WordPress root. Packages stored there can be downloaded directly, without a license key. Move it outside the document root."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:417
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:479
 msgid "License key"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:435
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:888
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:919
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:497
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:950
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:981
 msgid "— none —"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:449
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:511
 msgid "Owner email"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:453
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:515
 msgid "Expiry date"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:458
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:520
 msgid "Site URL"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:461
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:523
 msgid "The site this license is activated on. Cleared when the license is not bound to any site."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:465
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:554
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:527
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:616
 msgid "Registered"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:484
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:546
 msgid "Created"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:488
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:550
 msgid "Last updated"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:496
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:558
 msgid "Owner user ID"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:500
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:562
 msgid "Reminders sent"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:508
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:570
 msgid "Subscription ID"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:513
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:575
 msgid "Save license"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:513
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:575
 msgid "Create license"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:530
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:592
 msgid "License not found."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:536
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:598
 msgid "&larr; Back to licenses"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:555
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:617
 msgid "Token"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:558
-msgid "IP"
-msgstr ""
-
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:559
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:621
 msgid "Browser"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:607
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:775
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:669
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:837
 msgid "Add product"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:613
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:782
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:675
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:844
 msgid "Name"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:614
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:786
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:676
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:848
 msgid "Slug"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:616
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:804
-msgid "Flavor"
-msgstr ""
-
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:617
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:702
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:679
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:764
 msgid "Current version"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:618
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1093
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1143
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:680
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1155
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1205
 msgid "Published"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:619
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:703
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:815
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:884
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:681
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:765
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:877
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:946
 msgid "Description"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:620
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:705
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:915
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:682
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:767
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:977
 msgid "Payment Form"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:621
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:706
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:848
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:683
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:768
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:910
 msgid "Package"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:622
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1082
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:684
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1144
 msgid "Actions"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:685
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:747
 msgid "Preview"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:704
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:944
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:766
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1006
 msgid "Changelog page"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:707
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:962
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:769
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1024
 msgid "Changelog URL"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:708
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:770
 msgid "API URL"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:709
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1071
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:771
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1133
 msgid "Versions"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:712
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:774
 msgid "Close"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:713
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:775
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:837
 msgid "Edit product"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:790
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:852
 msgid "Leave empty to build it from the name: lower case, non-alphanumeric characters become one dash."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:818
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:880
 msgid "Shown by the public plugin API. Discovered from the package main file header when empty."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:822
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:884
 msgid "Author"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:825
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:887
 msgid "Discovered from the package main file header when empty."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:829
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:891
 msgid "Requires"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:832
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:894
 msgid "PHP"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:835
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:897
 msgid "Minimum WordPress and PHP versions. Discovered from the package main file header when empty."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:839
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:901
 msgid "Free version"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:843
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:905
 msgid "Publish a free version; it is served when the license check fails."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:862
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:924
 msgid "(file not found)"
 msgstr ""
 
 #. translators: 1: product flavor, 2: storage directory
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:870
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:932
 #, php-format
 msgid "Upload the ZIP to this path. The path is <storage>/<slug>/%1$s/<slug>.<version>.zip inside the storage directory (%2$s)."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:878
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:940
 msgid "Configure the storage directory on the settings page first."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:902
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:964
 msgid "Attach a product description written in the block editor. Each description can be used by one product only; published and draft descriptions that are not attached yet are listed."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:907
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:969
 msgid "Write a new description"
 msgstr ""
 
 #. translators: %d: form ID
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:924
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:986
 #, php-format
 msgid "Form #%d"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:931
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:993
 msgid "Attach the WP Simple Pay payment form used to buy this product. Purchases made with an attached form automatically create a license for this product. Each form can be used by one product only."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:936
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:998
 msgid "Create a new payment form"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:951
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1013
 msgid "— select a page —"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:958
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1020
 msgid "Pick a WordPress page where the cached changelog is displayed. The page does not change the Changelog URL — that stays a separate file."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:966
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1028
 msgid "Fetch"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:967
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1029
 msgid "Fetch the file now and put its content in the textarea below."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:970
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1032
 msgid "URL of a separate changelog file (raw markdown). Fetched when saving and refreshed once a day. GitHub blob URLs are converted to raw automatically. Leave empty to maintain the changelog manually below."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:976
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1038
 msgid "Used as-is when no Changelog URL is set; with a URL set, this field shows the cached remote changelog."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:996
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1466
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1058
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1528
 msgid "Enter a changelog URL first."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1001
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1063
 msgid "Fetching…"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1007
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1069
 msgid "Changelog fetched. Click \"Save\" to store it."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1046
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1108
 msgid "Version was added."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1047
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1109
 msgid "Version was updated."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1048
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1110
 msgid "Version was deleted."
 msgstr ""
 
 #. translators: 1: number of imported versions, 2: number of updated versions.
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1055
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1117
 #, php-format
 msgid "Imported %1$s version from the changelog (%2$s updated)."
 msgid_plural "Imported %1$s versions from the changelog (%2$s updated)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1072
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1134
 msgid "Import versions from the changelog?"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1072
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1134
 msgid "Import from changelog"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1073
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1192
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1198
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1135
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1254
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1260
 msgid "Add version"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1079
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1135
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1141
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1197
 msgid "Publish date"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1081
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1143
 msgid "Price"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1087
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1149
 msgid "No versions added yet."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1093
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1143
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1155
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1205
 msgid "Draft"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1094
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1154
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1156
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1216
 msgid "Free"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1094
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1154
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1156
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1216
 msgid "Paid"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1098
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1160
 msgid "Delete this version?"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1131
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1193
 msgid "Version number"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1149
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1211
 msgid "Price type"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1205
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1267
 msgid "Edit version"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1211
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1273
 msgid "Update version"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1219
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1281
 msgid "Delete version"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1242
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1281
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1312
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1340
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1394
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1460
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1487
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1304
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1343
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1374
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1402
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1456
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1522
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1549
 msgid "You are not allowed to do this."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1430
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1492
 #, php-format
 msgid "%d version"
 msgid_plural "%d versions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1470
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1532
 msgid "Something went wrong."
 msgstr ""
 
@@ -1559,27 +1592,27 @@ msgstr ""
 msgid "This block shows the product connected to this post."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/blocks/plugin/index.js
+#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:41
 msgid "Show title"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/blocks/plugin/index.js
+#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:48
 msgid "Show version"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:48
+#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:55
 msgid "Show description"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:55
+#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:62
 msgid "Show free version download link (paid products)"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:65
+#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:72
 msgid "Show requirements"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:79
+#: includes/iworks/iworks-license-gate/blocks/plugin/index.js:86
 msgid "Save the post to see the preview."
 msgstr ""
 

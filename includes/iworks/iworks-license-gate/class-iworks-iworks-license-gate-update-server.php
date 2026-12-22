@@ -55,6 +55,27 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 		add_filter( 'query_vars', array( $this, 'filter_query_vars' ) );
 		add_action( 'template_redirect', array( $this, 'handle_request' ) );
 		add_action( 'iworks/iworks-license-gate/register_activation_hook', array( $this, 'flush_rewrite_rules' ) );
+		/**
+		 * Keep browsers from speculatively prefetching download URLs:
+		 * a hover-triggered prefetch serves (and logs) the package
+		 * before the user actually clicks.
+		 */
+		add_filter( 'wp_speculation_rules_href_exclude_paths', array( $this, 'exclude_speculative_loading' ) );
+	}
+
+	/**
+	 * Exclude the download endpoints from speculative loading.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string[] $paths Excluded path patterns.
+	 * @return string[]
+	 */
+	public function exclude_speculative_loading( array $paths ): array {
+		$paths[] = '/*\\?*(^|&)*update=*';
+		$paths[] = '/update/*';
+		$paths[] = '/wp-json/iworks-license-gate/*';
+		return $paths;
 	}
 
 	/**
@@ -312,6 +333,7 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 	 */
 	private function serve_package( array $license, array $product ) {
 		$this->log( 'Package served', array( 'slug' => $product['slug'] ) );
+		$this->licenses->log_download( $product, $license );
 		$this->licenses->stream_package( $license, $product );
 	}
 

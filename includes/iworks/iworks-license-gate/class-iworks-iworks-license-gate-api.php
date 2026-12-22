@@ -464,6 +464,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		 */
 		if ( 'free' === ( $product['flavor'] ?? 'paid' ) ) {
 			$this->debug_log( 'download answer: free product, streaming package' );
+			$this->licenses->log_download( $product );
 			$this->licenses->stream_package( array(), $product );
 		}
 		/**
@@ -480,12 +481,14 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 			if ( $free_version ) {
 				$product['version'] = (string) $free_version['version'];
 				$this->debug_log( 'download answer: license check failed, serving free version' );
+				$this->licenses->log_download( $product );
 				$this->licenses->stream_package( array(), $product );
 			}
 			$this->download_fail( 403, $gate->get_error_message() );
 		}
 		$license = $gate;
 		$this->debug_log( 'download answer: streaming package' );
+		$this->licenses->log_download( $product, $license );
 		$this->licenses->stream_package( $license, $product );
 	}
 

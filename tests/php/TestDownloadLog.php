@@ -1,0 +1,151 @@
+<?php
+/**
+ * Download log tests.
+ *
+ * @package Iworks_License_Gate
+ */
+
+/**
+ * Test the download log: schema, insertion and queries.
+ */
+class TestDownloadLog extends WP_UnitTestCase {
+
+	/**
+	 * Licenses service.
+	 *
+	 * @var iworks_iworks_license_gate_licenses
+	 */
+	private $licenses;
+
+	/**
+	 * Set up.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		require_once dirname( __DIR__, 2 ) . '/includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php';
+		$this->licenses = new iworks_iworks_license_gate_licenses();
+	}
+
+	/**
+	 * A product row fixture.
+	 *
+	 * @return array
+	 */
+	private function product(): array {
+		return array(
+			'id'      => 42,
+			'slug'    => 'test-product',
+			'name'    => 'Test Product',
+			'version' => '1.2.3',
+			'flavor'  => 'free',
+		);
+	}
+
+	/**
+	 * Logging a free download inserts a row with the expected fields.
+	 */
+	public function test_log_download_inserts_row() {
+		$_GET     = array(
+			'update' => 'test-product',
+			'site'   => 'https://example.org',
+			'key'    => 'secret-key',
+		);
+		$_SERVER  = array(
+			'REMOTE_ADDR'     => '203.0.113.7',
+			'HTTP_USER_AGENT' => 'WordPress/6.9; test',
+		);
+		$licenses = $this->licenses;
+		$licenses->log_download( $this->product() );
+		global $wpdb;
+		$table = $wpdb->prefix . 'iworks_license_gate_download_log';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( "SELECT * FROM {$table} ORDER BY id DESC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$this->assertIsArray( $row );
+		$this->assertSame( 42, intval( $row['product_id'] ) );
+		$this->assertSame( '1.2.3', $row['version'] );
+		$this->assertSame( 'free', $row['flavor'] );
+		$this->assertSame( '203.0.113.7', $row['ip'] );
+		$this->assertSame( 0, intval( $row['license_id'] ) );
+		$this->assertSame( 'WordPress/6.9; test', $row['user_agent'] );
+		$request = json_decode( $row['request_data'], true );
+		$this->assertSame( 'https://example.org', $request['site'] );
+		/**
+		 * The license key must never be stored in the log.
+		 */
+		$this->assertArrayNotHasKey( 'key', $request );
+	}
+
+	/**
+	 * Logging a licensed download stores the license id and flavor.
+	 */
+	public function test_log_download_with_license() {
+		$_GET    = array(
+			'update' => 'paid-product',
+		);
+		$_SERVER = array(
+			'REMOTE_ADDR' => '198.51.100.2',
+		);
+		$product = $this->product();
+		$product = array_merge(
+			$product,
+			array(
+				'id'           => 43,
+				'flavor'       => 'paid',
+				'_price_type'  => 'paid',
+			)
+		);
+		$this->licenses->log_download(
+			$product,
+			array( 'id' => 7 )
+		);
+		global $wpdb;
+		$table = $wpdb->prefix . 'iworks_license_gate_download_log';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( "SELECT * FROM {$table} ORDER BY id DESC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$this->assertSame( 43, intval( $row['product_id'] ) );
+		$this->assertSame( 7, intval( $row['license_id'] ) );
+		$this->assertSame( 'paid', $row['flavor'] );
+	}
+
+	/**
+	 * An invalid IP address is stored empty.
+	 */
+	public function test_log_download_invalid_ip() {
+		$_GET    = array();
+		$_SERVER = array(
+			'REMOTE_ADDR' => 'not-an-ip',
+		);
+		$this->licenses->log_download( $this->product() );
+		global $wpdb;
+		$table = $wpdb->prefix . 'iworks_license_gate_download_log';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( "SELECT * FROM {$table} ORDER BY id DESC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$this->assertSame( '', $row['ip'] );
+	}
+
+	/**
+	 * Query helpers return and count rows.
+	 */
+	public function test_get_and_count_download_logs() {
+		$_GET    = array();
+		$_SERVER = array();
+		$this->licenses->log_download( $this->product() );
+		$rows = $this->licenses->get_download_logs();
+		$this->assertNotEmpty( $rows );
+		$count = $this->licenses->count_download_logs();
+		$this->assertGreaterThan( 0, $count );
+		$filtered = $this->licenses->get_download_logs( array( 'product_id' => 42 ) );
+		foreach ( $filtered as $row ) {
+			$this->assertSame( 42, intval( $row['product_id'] ) );
+		}
+		$this->assertSame( 0, count( $this->licenses->get_download_logs( array( 'product_id' => 999999 ) ) ) );
+	}
+
+	/**
+	 * Logging without a product id is a no-op.
+	 */
+	public function test_log_download_requires_product() {
+		$this->licenses->log_download( array() );
+		$this->assertSame( 0, count( $this->licenses->get_download_logs( array( 'product_id' => 0 ) ) ) );
+	}
+}

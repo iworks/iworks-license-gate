@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 20;
+	const DB_VERSION = 21;
 
 	/**
 	 * Array of database table names without prefix.
@@ -58,6 +58,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 		'activations'      => 'iworks_license_gate_activations',
 		'sites'            => 'iworks_license_gate_sites',
 		'license_sites'    => 'iworks_license_gate_license_sites',
+		'download_log'     => 'iworks_license_gate_download_log',
 	);
 
 	/**
@@ -765,6 +766,34 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 					$wpdb->query( "ALTER TABLE {$table} ADD COLUMN {$column} {$definition}" );
 				}
 			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 21: download log — one row per served package, with
+		 * dedicated columns for the data we aggregate in stats.
+		 */
+		$version_to_update = 21;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'download_log' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				version varchar(64) NOT NULL DEFAULT '',
+				flavor varchar(20) NOT NULL DEFAULT '',
+				wp_version varchar(20) NOT NULL DEFAULT '',
+				php_version varchar(20) NOT NULL DEFAULT '',
+				locale varchar(20) NOT NULL DEFAULT '',
+				ip varchar(45) NOT NULL DEFAULT '',
+				license_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				user_agent text NULL,
+				request_data longtext NULL,
+				created_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				KEY product_id (product_id),
+				KEY created_at (created_at)
+			) {$charset_collate};";
+			dbDelta( $sql );
 			update_option( $this->_db_version, $version_to_update );
 		}
 	}

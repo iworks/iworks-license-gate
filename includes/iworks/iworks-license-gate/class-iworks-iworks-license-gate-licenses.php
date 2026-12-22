@@ -2158,4 +2158,132 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	private function log( string $message, array $data = array() ) {
 		$this->simple_history_logger_helper( $message, $data, 'notice' );
 	}
+
+	/**
+	 * Record a served package in the download log.
+	 *
+	 * One row per actual package delivery (not per update-info
+	 * request). Never breaks the download: any failure is silent.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $product Product row.
+	 * @param array $license License row (empty for free downloads).
+	 * @return void
+	 */
+	public function log_download( array $product, array $license = array() ) {
+		global $wpdb;
+		if ( empty( $product['id'] ) || ! isset( $this->db ) ) {
+			return;
+		}
+		$allowed = array( 'update', 'slug', 'site', 'site-url', 'key', 'wp', 'php', 'locale', 'multisite', 'info' );
+		$request = array();
+		$get     = isset( $_GET ) ? wp_unslash( $_GET ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- sanitized per-field below.
+		$server  = isset( $_SERVER ) ? wp_unslash( $_SERVER ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized per-field below.
+		foreach ( $allowed as $key ) {
+			if ( isset( $get[ $key ] ) ) {
+				$request[ $key ] = sanitize_text_field( (string) $get[ $key ] );
+			}
+		}
+		if ( isset( $request['key'] ) ) {
+			unset( $request['key'] );
+		}
+		$ip = isset( $server['REMOTE_ADDR'] ) ? sanitize_text_field( (string) $server['REMOTE_ADDR'] ) : '';
+		$ip = filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+		/**
+		 * Browsers can hit the download URL twice (speculative prefetch
+		 * on hover, retry). Collapse identical requests from the same
+		 * client within one minute into a single log entry.
+		 */
+		$request_data = (string) wp_json_encode( $request );
+		$table        = $this->db->get_table( 'download_log' );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal, placeholders used.
+		$recent = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT id FROM {$table} WHERE product_id = %d AND ip = %s AND request_data = %s AND created_at > %s LIMIT 1",
+				intval( $product['id'] ),
+				$ip,
+				$request_data,
+				gmdate( 'Y-m-d H:i:s', time() - 60 )
+			)
+		);
+		if ( $recent ) {
+			return;
+		}
+		$data = array(
+			'product_id'   => intval( $product['id'] ),
+			'version'      => substr( sanitize_text_field( (string) ( $product['version'] ?? '' ) ), 0, 64 ),
+			'flavor'       => sanitize_key( (string) ( $product['_price_type'] ?? $product['flavor'] ?? '' ) ),
+			'wp_version'   => substr( sanitize_text_field( (string) ( $request['wp'] ?? '' ) ), 0, 20 ),
+			'php_version'  => substr( sanitize_text_field( (string) ( $request['php'] ?? '' ) ), 0, 20 ),
+			'locale'       => substr( sanitize_text_field( (string) ( $request['locale'] ?? '' ) ), 0, 20 ),
+			'ip'           => $ip,
+			'license_id'   => empty( $license['id'] ) ? 0 : intval( $license['id'] ),
+			'user_agent'   => sanitize_text_field( (string) ( $server['HTTP_USER_AGENT'] ?? '' ) ),
+			'request_data' => $request_data,
+			'created_at'   => current_time( 'mysql', true ),
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert(
+			$this->db->get_table( 'download_log' ),
+			$data,
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
+		);
+	}
+
+	/**
+	 * Query download log rows.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $args {product_id, per_page, offset}.
+	 * @return array[] Rows.
+	 */
+	public function get_download_logs( array $args = array() ): array {
+		global $wpdb;
+		if ( ! isset( $this->db ) ) {
+			return array();
+		}
+		$table  = $this->db->get_table( 'download_log' );
+		$where  = 'WHERE 1=1';
+		$params = array();
+		if ( ! empty( $args['product_id'] ) ) {
+			$where   .= ' AND product_id = %d';
+			$params[] = intval( $args['product_id'] );
+		}
+		$per_page = max( 1, min( 100, intval( $args['per_page'] ?? 20 ) ) );
+		$offset   = max( 0, intval( $args['offset'] ?? 0 ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal, placeholders used.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} {$where} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
+				array_merge( $params, array( $per_page, $offset ) )
+			),
+			ARRAY_A
+		);
+		// phpcs:enable
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Count download log rows.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $product_id Optional product filter.
+	 * @return int
+	 */
+	public function count_download_logs( int $product_id = 0 ): int {
+		global $wpdb;
+		if ( ! isset( $this->db ) ) {
+			return 0;
+		}
+		$table = $this->db->get_table( 'download_log' );
+		if ( $product_id > 0 ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal, placeholder used.
+			return intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE product_id = %d", $product_id ) ) );
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal.
+		return intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ) );
+	}
 }

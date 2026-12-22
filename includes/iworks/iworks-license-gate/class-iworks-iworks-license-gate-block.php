@@ -129,18 +129,21 @@ class iworks_iworks_license_gate_block extends iworks_iworks_license_gate_base {
 		if ( isset( $attributes['align'] ) && is_string( $attributes['align'] ) && '' !== $attributes['align'] ) {
 			$classes[] = 'align' . sanitize_key( $attributes['align'] );
 		}
-		$out = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '">';
-		if ( ! empty( $attributes['show_title'] ) ) {
+		$out               = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '">';
+		$show_title        = ! isset( $attributes['show_title'] ) || $attributes['show_title'];
+		$show_version      = ! isset( $attributes['show_version'] ) || $attributes['show_version'];
+		$show_requirements = ! isset( $attributes['show_requirements'] ) || $attributes['show_requirements'];
+		if ( $show_title ) {
 			$out .= '<h3 class="iwlg-plugin-name">' . esc_html( (string) $product['name'] ) . '</h3>';
 		}
-		if ( ! empty( $attributes['show_version'] ) && ! empty( $version['version'] ) ) {
+		if ( $show_version && ! empty( $version['version'] ) ) {
 			$out .= '<p class="iwlg-plugin-version">' . esc_html( sprintf( /* translators: %s: version number */ __( 'Version %s', 'iworks-license-gate' ), (string) $version['version'] ) ) . '</p>';
 		}
 		if ( ! empty( $attributes['show_description'] ) && ! empty( $product['description'] ) ) {
 			$out .= '<div class="iwlg-plugin-description">' . wp_kses_post( wpautop( (string) $product['description'] ) ) . '</div>';
 		}
 		$requires = array();
-		if ( ! empty( $attributes['show_requirements'] ) ) {
+		if ( $show_requirements ) {
 			if ( ! empty( $product['requires'] ) ) {
 				/* translators: %s: WordPress version */
 				$requires[] = esc_html( sprintf( __( 'Requires WordPress %s', 'iworks-license-gate' ), (string) $product['requires'] ) );
