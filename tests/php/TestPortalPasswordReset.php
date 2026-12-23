@@ -26,6 +26,13 @@ class TestPortalPasswordReset extends WP_UnitTestCase {
 	private $redirect;
 
 	/**
+	 * Captured outgoing emails.
+	 *
+	 * @var array
+	 */
+	private $emails = array();
+
+	/**
 	 * Set up.
 	 */
 	public function set_up(): void {
@@ -35,6 +42,15 @@ class TestPortalPasswordReset extends WP_UnitTestCase {
 		$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 		require_once dirname( __DIR__, 2 ) . '/includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php';
 		$this->portal = new iworks_iworks_license_gate_portal();
+		add_filter(
+			'pre_wp_mail',
+			function ( $return, $atts ) {
+				$this->emails[] = $atts;
+				return true;
+			},
+			10,
+			2
+		);
 		/**
 		 * Capture the redirect target; the exception stops the exit
 		 * so the test can assert on it.
@@ -52,7 +68,11 @@ class TestPortalPasswordReset extends WP_UnitTestCase {
 	 * Tear down.
 	 */
 	public function tear_down(): void {
+		remove_all_filters( 'pre_wp_mail' );
 		remove_all_filters( 'wp_redirect' );
+		$_POST    = array();
+		$_GET     = array();
+		$_REQUEST = array();
 		parent::tear_down();
 	}
 
@@ -83,6 +103,9 @@ class TestPortalPasswordReset extends WP_UnitTestCase {
 			}
 			$this->assertStringContainsString( 'iwlg-lost=sent', $this->redirect, "notice must be generic for $email" );
 		}
+		$this->assertCount( 1, $this->emails, 'Only the existing account should receive a reset email.' );
+		$this->assertSame( 'reset@example.com', $this->emails[0]['to'] );
+		$this->assertStringContainsString( 'iwlg-rp=', $this->emails[0]['message'] );
 	}
 
 	/**
