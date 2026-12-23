@@ -345,6 +345,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			'save_billing',
 			'delete_billing',
 			'save_settings',
+			'change_password',
 		);
 		if ( ! in_array( $action, $valid, true ) ) {
 			return;
@@ -377,6 +378,9 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				break;
 			case 'save_settings':
 				$this->action_save_settings();
+				break;
+			case 'change_password':
+				$this->action_change_password();
 				break;
 		}
 	}
@@ -1061,6 +1065,42 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		);
 		wp_update_user( $data );
 		$this->redirect_to_section( array( 'iwlg-settings' => 'saved' ) );
+	}
+
+	/**
+	 * Change the password from the profile dialog.
+	 *
+	 * The current password is required, so a hijacked session cannot
+	 * silently take over the account. The user stays logged in.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	private function action_change_password() {
+		$user    = wp_get_current_user();
+		$current = isset( $_POST['password_current'] ) ? (string) wp_unslash( $_POST['password_current'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified by the caller; password goes straight to the hash check.
+		$pass1   = isset( $_POST['password_1'] ) ? (string) wp_unslash( $_POST['password_1'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified by the caller; password goes straight to the hash.
+		$pass2   = isset( $_POST['password_2'] ) ? (string) wp_unslash( $_POST['password_2'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified by the caller; password goes straight to the hash.
+		if ( '' === $current || ! wp_check_password( $current, $user->user_pass, $user->ID ) ) {
+			$this->redirect_to_section( array( 'iwlg-settings' => 'password_wrong' ) );
+		}
+		if ( '' === $pass1 || $pass1 !== $pass2 ) {
+			$this->redirect_to_section( array( 'iwlg-settings' => 'password_mismatch' ) );
+		}
+		wp_update_user(
+			array(
+				'ID'        => $user->ID,
+				'user_pass' => $pass1,
+			)
+		);
+		$this->simple_history_logger_helper( 'Password changed from portal', array( 'user' => $user->user_email ), 'notice' );
+		/**
+		 * Mirror core's reset_password(): the update itself emails the
+		 * user (branded), and this sends the admin copy.
+		 */
+		do_action( 'after_password_reset', $user );
+		wp_password_change_notification( $user );
+		$this->redirect_to_section( array( 'iwlg-settings' => 'password_changed' ) );
 	}
 
 	/**
@@ -1898,6 +1938,34 @@ If this was not you, you can safely ignore this message — no changes were made
 			openCallback(close);
 		}
 	};
+	var changePasswordDialog = document.querySelector('#iwlg-portal .iwlg-change-password-dialog');
+	if (changePasswordDialog) {
+		dialogSetup(changePasswordDialog, function() {
+			document.querySelectorAll('#iwlg-portal .iwlg-change-password').forEach(function(button) {
+				button.addEventListener('click', function() {
+					changePasswordDialog.querySelectorAll('input[type="password"]').forEach(function(field) {
+						field.value = '';
+					});
+					changePasswordDialog.showModal();
+					var first = changePasswordDialog.querySelector('input[type="password"]');
+					if (first) {
+						first.focus();
+					}
+				});
+			});
+			/**
+			 * Re-open after a failed change (wrong current password,
+			 * mismatch) so the user can fix it.
+			 */
+			if (changePasswordDialog.dataset.open) {
+				changePasswordDialog.showModal();
+				var first = changePasswordDialog.querySelector('input[type="password"]');
+				if (first) {
+					first.focus();
+				}
+			}
+		});
+	}
 	var addDialog = document.querySelector('#iwlg-portal .iwlg-add-website-dialog');
 	if (addDialog) {
 		dialogSetup(addDialog, function() {
@@ -3100,13 +3168,18 @@ HTML;
 		$user          = wp_get_current_user();
 		$settings_note = isset( $_GET['iwlg-settings'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-settings'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		ob_start();
-		$notes = array(
-			'saved' => __( 'Profile saved.', 'iworks-license-gate' ),
+		$notes         = array(
+			'saved'             => __( 'Profile saved.', 'iworks-license-gate' ),
+			'password_changed'  => __( 'Password changed.', 'iworks-license-gate' ),
+			'password_wrong'    => __( 'The current password is not correct.', 'iworks-license-gate' ),
+			'password_mismatch' => __( 'The new passwords do not match.', 'iworks-license-gate' ),
 		);
+		$password_note = in_array( $settings_note, array( 'password_wrong', 'password_mismatch' ), true );
 		if ( $settings_note && isset( $notes[ $settings_note ] ) ) {
+			$success = in_array( $settings_note, array( 'saved', 'password_changed' ), true );
 			printf(
 				'<p class="%1$s">%2$s</p>',
-				esc_attr( 'saved' === $settings_note ? 'iworks-license-gate-notice' : 'iworks-license-gate-error' ),
+				esc_attr( $success ? 'iworks-license-gate-notice' : 'iworks-license-gate-error' ),
 				esc_html( $notes[ $settings_note ] )
 			);
 		}
@@ -3141,13 +3214,35 @@ HTML;
 				<label for="iwlg-profile-description"><?php esc_html_e( 'Description (optional)', 'iworks-license-gate' ); ?></label>
 				<textarea name="profile_description" id="iwlg-profile-description" rows="3"><?php echo esc_textarea( $user->description ); ?></textarea>
 			</p>
-			<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Save profile', 'iworks-license-gate' ); ?></button></div>
+			<div class="iworks-license-gate-profile-buttons">
+				<button type="button" class="iwlg-change-password"><?php esc_html_e( 'Change password', 'iworks-license-gate' ); ?></button>
+				<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Save profile', 'iworks-license-gate' ); ?></button></div>
+			</div>
 		</form>
-		<p>
-			<a class="iworks-license-gate-button" href="<?php echo esc_url( admin_url( 'profile.php#password' ) ); ?>">
-				<?php esc_html_e( 'Change password', 'iworks-license-gate' ); ?>
-			</a>
-		</p>
+		<dialog class="iworks-license-gate-dialog iwlg-change-password-dialog" aria-labelledby="iwlg-change-password-title"<?php echo $password_note ? ' data-open="1"' : ''; ?>>
+			<form method="post" class="iworks-license-gate-form">
+				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+				<input type="hidden" name="iworks_license_gate_action" value="change_password" />
+				<input type="hidden" name="iwlg_section" value="settings" />
+				<h3 id="iwlg-change-password-title"><?php esc_html_e( 'Change password', 'iworks-license-gate' ); ?></h3>
+				<p>
+					<label for="iwlg-password-current"><?php esc_html_e( 'Current password', 'iworks-license-gate' ); ?></label>
+					<input type="password" name="password_current" id="iwlg-password-current" autocomplete="current-password" required />
+				</p>
+				<p>
+					<label for="iwlg-password-1"><?php esc_html_e( 'New password', 'iworks-license-gate' ); ?></label>
+					<input type="password" name="password_1" id="iwlg-password-1" autocomplete="new-password" required />
+				</p>
+				<p>
+					<label for="iwlg-password-2"><?php esc_html_e( 'Repeat new password', 'iworks-license-gate' ); ?></label>
+					<input type="password" name="password_2" id="iwlg-password-2" autocomplete="new-password" required />
+				</p>
+				<div class="iworks-license-gate-dialog-buttons">
+					<button type="button" class="iwlg-dialog-cancel"><?php esc_html_e( 'Cancel', 'iworks-license-gate' ); ?></button>
+					<button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Change password', 'iworks-license-gate' ); ?></button>
+				</div>
+			</form>
+		</dialog>
 		<?php
 		return (string) ob_get_clean();
 	}

@@ -138,7 +138,10 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			self::rename_role( self::ROLE_CUSTOMER, __( 'Customer (IWL)', 'iworks-license-gate' ) );
 		}
 		if ( ! get_role( self::ROLE_AWAITING ) ) {
-			add_role( self::ROLE_AWAITING, __( 'Awaiting', 'iworks-license-gate' ), array( 'read' => true ) );
+			add_role( self::ROLE_AWAITING, __( 'Awaiting (IWL)', 'iworks-license-gate' ), array( 'read' => true ) );
+		} else {
+			// Keep the label in sync with Customer (IWL).
+			self::rename_role( self::ROLE_AWAITING, __( 'Awaiting (IWL)', 'iworks-license-gate' ) );
 		}
 	}
 
