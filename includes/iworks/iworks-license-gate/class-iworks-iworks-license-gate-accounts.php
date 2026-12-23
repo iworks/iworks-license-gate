@@ -426,7 +426,6 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			'{site_name}'   => get_bloginfo( 'name' ),
 		);
 		$subject      = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $subject );
-		$body         = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $body );
 		/**
 		 * Prefix the subject with the site name, like the core
 		 * notifications do — it identifies the sender at a glance.
@@ -435,7 +434,20 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		if ( '' !== $site_name && ! str_starts_with( $subject, '[' . $site_name . ']' ) ) {
 			$subject = '[' . $site_name . '] ' . $subject;
 		}
-		return wp_mail( $user->user_email, $subject, $body );
+		/**
+		 * The body keeps the raw {confirm_url} placeholder — the email
+		 * builder renders it as a clickable link inside the template.
+		 */
+		return wp_mail(
+			$user->user_email,
+			$subject,
+			$this->build_email_html(
+				$body,
+				$placeholders,
+				array( '{confirm_url}' )
+			),
+			$this->get_email_headers()
+		);
 	}
 
 	/**

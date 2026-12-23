@@ -483,56 +483,32 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 		if ( '' === $subject || '' === $body ) {
 			return false;
 		}
-		$subject = $this->replace_placeholders(
-			$subject,
-			array(
-				'{key}'       => $license['license_key'],
-				'{email}'     => $to,
-				'{expiry}'    => $license['expiry_date'],
-				'{site_name}' => get_bloginfo( 'name' ),
-			)
+		$placeholders = array(
+			'{key}'        => $license['license_key'],
+			'{email}'      => $to,
+			'{expiry}'     => $license['expiry_date'],
+			'{site_name}'  => get_bloginfo( 'name' ),
+			'{portal_url}' => $this->get_portal_url(),
 		);
-		$body    = $this->replace_placeholders(
-			$body,
-			array(
-				'{key}'        => $license['license_key'],
-				'{email}'      => $to,
-				'{expiry}'     => $license['expiry_date'],
-				'{site_name}'  => get_bloginfo( 'name' ),
-				'{portal_url}' => $this->get_portal_url(),
-			)
-		);
+		$subject = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $subject );
+		/**
+		 * Prefix the subject with the site name, like the other
+		 * notifications do — it identifies the sender at a glance.
+		 */
+		$site_name = (string) $placeholders['{site_name}'];
+		if ( '' !== $site_name && ! str_starts_with( $subject, '[' . $site_name . ']' ) ) {
+			$subject = '[' . $site_name . '] ' . $subject;
+		}
+		/**
+		 * The body keeps its raw placeholders — the email builder
+		 * renders the portal URL as a link and the key as a monospace box.
+		 */
 		return wp_mail(
 			$to,
 			$subject,
-			$this->build_email_html(
-				$body,
-				array(
-					'{key}'        => $license['license_key'],
-					'{email}'      => $to,
-					'{portal_url}' => $this->get_portal_url(),
-				),
-				array( '{portal_url}' )
-			),
+			$this->build_email_html( $body, $placeholders, array( '{portal_url}' ), array(), array( '{key}' ) ),
 			$this->get_email_headers()
 		);
-	}
-
-	/**
-	 * Portal page URL (page containing the portal shortcode).
-	 *
-	 * @since 1.0.0
-	 * @return string
-	 */
-	private function get_portal_url(): string {
-		$page_id = intval( $this->get_option_value( 'portal_page_id' ) );
-		if ( $page_id > 0 ) {
-			$url = get_permalink( $page_id );
-			if ( $url ) {
-				return $url;
-			}
-		}
-		return home_url( '/' );
 	}
 
 	/**

@@ -194,6 +194,15 @@ class iworks_iworks_license_gate_cron extends iworks_iworks_license_gate_base {
 		if ( ! is_email( $to ) ) {
 			return false;
 		}
+		/**
+		 * The product bound to this license: its name goes into the
+		 * placeholders, linked to the product page when one is set.
+		 */
+		$licenses     = new iworks_iworks_license_gate_licenses();
+		$product      = $licenses->get_product( intval( $license['product_id'] ) );
+		$product_id   = intval( $product['post_id'] ?? 0 );
+		$product_url  = $product_id ? (string) get_permalink( $product_id ) : '';
+		$product_name = $product ? (string) $product['name'] : '';
 		$placeholders = array(
 			'{key}'        => $license['license_key'],
 			'{email}'      => $to,
@@ -201,26 +210,24 @@ class iworks_iworks_license_gate_cron extends iworks_iworks_license_gate_base {
 			'{days}'       => $days,
 			'{site_name}'  => get_bloginfo( 'name' ),
 			'{portal_url}' => $this->get_portal_url(),
+			'{product}'    => '' !== $product_url
+				? '<a href="' . esc_url( $product_url ) . '">' . esc_html( $product_name ) . '</a>'
+				: esc_html( $product_name ),
 		);
 		$subject      = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $subject );
-		$body         = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $body );
-		return wp_mail( $to, $subject, $body );
-	}
-
-	/**
-	 * Portal page URL.
-	 *
-	 * @since 1.0.0
-	 * @return string
-	 */
-	private function get_portal_url(): string {
-		$page_id = intval( $this->get_option_value( 'portal_page_id' ) );
-		if ( $page_id > 0 ) {
-			$url = get_permalink( $page_id );
-			if ( $url ) {
-				return $url;
-			}
+		/**
+		 * Prefix the subject with the site name, like the core
+		 * notifications do — it identifies the sender at a glance.
+		 */
+		$site_name = (string) $placeholders['{site_name}'];
+		if ( '' !== $site_name && ! str_starts_with( $subject, '[' . $site_name . ']' ) ) {
+			$subject = '[' . $site_name . '] ' . $subject;
 		}
-		return home_url( '/' );
+		return wp_mail(
+			$to,
+			$subject,
+			$this->build_email_html( $body, $placeholders, array( '{portal_url}' ), array( '{product}' ), array( '{key}' ) ),
+			$this->get_email_headers()
+		);
 	}
 }

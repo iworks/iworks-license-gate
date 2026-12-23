@@ -457,19 +457,43 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			$body    = (string) $this->get_option_value( 'resend_body' );
 			$portal  = $this->get_portal_permalink();
 			if ( '' !== $subject && '' !== $body ) {
+				/**
+				 * The product bound to this license: its name goes into
+				 * the placeholders, linked to the product page when one
+				 * is set — same shape as the renewal reminder.
+				 */
+				$product      = $licenses->get_product( intval( $license['product_id'] ) );
+				$product_id   = intval( $product['post_id'] ?? 0 );
+				$product_url  = $product_id ? (string) get_permalink( $product_id ) : '';
+				$product_name = $product ? (string) $product['name'] : '';
 				$placeholders = array(
 					'{key}'        => (string) $license['license_key'],
 					'{email}'      => (string) $license['owner_email'],
 					'{expiry}'     => (string) $license['expiry_date'],
 					'{site_name}'  => get_bloginfo( 'name' ),
 					'{portal_url}' => $portal ? $portal : home_url( '/' ),
+					'{product}'    => '' !== $product_url
+						? '<a href="' . esc_url( $product_url ) . '">' . esc_html( $product_name ) . '</a>'
+						: esc_html( $product_name ),
 				);
-				$subject      = strtr( $subject, $placeholders );
-				$body         = strtr( $body, $placeholders );
+				$subject = strtr( $subject, $placeholders );
+				/**
+				 * Prefix the subject with the site name, like the other
+				 * notifications do — it identifies the sender at a glance.
+				 */
+				$site_name = (string) $placeholders['{site_name}'];
+				if ( '' !== $site_name && ! str_starts_with( $subject, '[' . $site_name . ']' ) ) {
+					$subject = '[' . $site_name . '] ' . $subject;
+				}
+				/**
+				 * The body keeps its raw placeholders — the email builder
+				 * renders the portal URL as a link and the key as a
+				 * monospace box.
+				 */
 				$sent         = wp_mail(
 					$license['owner_email'],
 					$subject,
-					$this->build_email_html( $body, $placeholders, array( '{portal_url}' ) ),
+					$this->build_email_html( $body, $placeholders, array( '{portal_url}' ), array( '{product}' ), array( '{key}' ) ),
 					$this->get_email_headers()
 				);
 			}

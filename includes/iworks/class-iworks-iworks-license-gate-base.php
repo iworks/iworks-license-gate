@@ -452,12 +452,22 @@ class iworks_iworks_license_gate_base {
 	 * @param string                $body         Plain-text body with placeholders.
 	 * @param array<string, string> $placeholders Placeholder replacements; URL values become links.
 	 * @param array<string, string> $url_placeholders Placeholders that should render as links.
+	 * @param string[]              $html_placeholders Placeholders whose values are pre-built, trusted HTML.
+	 * @param string[]              $code_placeholders Placeholders rendered as a monospace key box.
 	 * @return string HTML email content.
 	 */
-	protected function build_email_html( string $body, array $placeholders = array(), array $url_placeholders = array() ): string {
+	protected function build_email_html( string $body, array $placeholders = array(), array $url_placeholders = array(), array $html_placeholders = array(), array $code_placeholders = array() ): string {
 		$site_name = get_bloginfo( 'name' );
 		// Escape first, then inject placeholder values as HTML links.
 		$html = nl2br( esc_html( $body ) );
+		/**
+		 * Bold the first line when it reads like a greeting (short,
+		 * no punctuation-heavy content): "Hello!" becomes the visual
+		 * headline of the email.
+		 */
+		if ( preg_match( '/^([^<\n]{1,32})(<br[^>]*>)/', $html, $greeting ) ) {
+			$html = '<span style="font-size:19px;font-weight:700;color:#1d2327;">' . $greeting[1] . '</span>' . $greeting[2] . substr( $html, strlen( $greeting[0] ) );
+		}
 		foreach ( $placeholders as $name => $value ) {
 			if ( in_array( $name, $url_placeholders, true ) && esc_url( $value ) ) {
 				$html = str_replace(
@@ -465,6 +475,14 @@ class iworks_iworks_license_gate_base {
 					'<a href="' . esc_url( $value ) . '">' . esc_html( $value ) . '</a>',
 					$html
 				);
+			} elseif ( in_array( $name, $code_placeholders, true ) && '' !== (string) $value ) {
+				$html = str_replace(
+					esc_html( $name ),
+					'<span style="display:block;text-align:center;background:#f0f0f1;padding:.8em;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;letter-spacing:.05em;color:#1d2327;">' . esc_html( $value ) . '</span>',
+					$html
+				);
+			} elseif ( in_array( $name, $html_placeholders, true ) ) {
+				$html = str_replace( esc_html( $name ), (string) $value, $html );
 			} else {
 				$html = str_replace( esc_html( $name ), esc_html( $value ), $html );
 			}
@@ -474,8 +492,8 @@ class iworks_iworks_license_gate_base {
 			$footer = str_replace(
 				array( '{site_name}', '{portal_url}', '{email}' ),
 				array(
-					esc_html( $site_name ),
-					esc_url( (string) ( $placeholders['{portal_url}'] ?? home_url( '/' ) ) ),
+					'<a href="' . esc_url( home_url( '/' ) ) . '" style="color:#757575;">' . esc_html( $site_name ) . '</a>',
+					esc_url( (string) ( $placeholders['{portal_url}'] ?? $this->get_portal_url() ) ),
 					esc_html( (string) ( $placeholders['{email}'] ?? '' ) ),
 				),
 				$footer
@@ -495,16 +513,16 @@ class iworks_iworks_license_gate_base {
 		}
 		$header = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;"><tr>';
 		if ( '' !== $logo_url ) {
-			$header .= '<td style="padding:0 8px 0 0;vertical-align:middle;"><img src="' . esc_url( $logo_url ) . '" alt="' . esc_attr( $site_name ) . '" width="40" height="40" style="display:block;border:none;max-height:40px;" /></td>';
+			$header .= '<td style="padding:0 10px 0 0;vertical-align:middle;"><img src="' . esc_url( $logo_url ) . '" alt="' . esc_attr( $site_name ) . '" width="44" height="44" style="display:block;border:none;max-height:44px;" /></td>';
 		}
-		$header .= '<td style="padding:0;vertical-align:middle;"><span style="font-size:22px;font-weight:700;line-height:1.2;color:#1d2327;">' . esc_html( $site_name ) . '</span></td>';
+		$header .= '<td style="padding:0;vertical-align:middle;"><span style="font-size:24px;font-weight:700;line-height:1.2;color:#1d2327;">' . esc_html( $site_name ) . '</span></td>';
 		$header .= '</tr></table>';
 		/**
 		 * Layout: gray page, white content card, small footer.
 		 */
-		$out  = '<div style="background:#f0f0f1;padding:32px 16px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;">';
-		$out .= '<div style="text-align:center;padding:0 0 24px;">' . $header . '</div>';
-		$out .= '<div style="box-sizing:border-box;max-width:560px;margin:0 auto;padding:32px;font-size:15px;line-height:1.6;color:#1e1e1e;background:#ffffff;border:1px solid #e2e4e7;border-radius:8px;">';
+		$out  = '<div style="background:#f0f0f1;padding:40px 16px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;">';
+		$out .= '<div style="text-align:center;padding:0 0 28px;">' . $header . '</div>';
+		$out .= '<div style="box-sizing:border-box;max-width:560px;margin:0 auto;padding:40px;font-size:15px;line-height:1.7;color:#1e1e1e;background:#ffffff;border:1px solid #e2e4e7;border-radius:8px;">';
 		$out .= $html;
 		$out .= '</div>';
 		if ( '' !== $footer ) {
@@ -512,6 +530,26 @@ class iworks_iworks_license_gate_base {
 		}
 		$out .= '</div>';
 		return $out;
+	}
+
+	/**
+	 * Customer portal URL.
+	 *
+	 * Returns the permalink of the configured portal page, falling
+	 * back to the site home when the page is not set or unpublished.
+	 *
+	 * @since 1.0.0
+	 * @return string
+	 */
+	protected function get_portal_url(): string {
+		$portal_page_id = (int) $this->get_option_value( 'portal_page_id' );
+		if ( $portal_page_id > 0 && 'publish' === get_post_status( $portal_page_id ) ) {
+			$permalink = get_permalink( $portal_page_id );
+			if ( $permalink ) {
+				return $permalink;
+			}
+		}
+		return home_url( '/' );
 	}
 
 	/**
