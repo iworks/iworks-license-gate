@@ -1895,6 +1895,11 @@ HTML;
 				'label_username' => __( 'Email', 'iworks-license-gate' ),
 			)
 		);
+		?>
+		<p class="iworks-license-gate-lost-password">
+			<a href="<?php echo esc_url( wp_lostpassword_url( get_permalink() ? get_permalink() : home_url( '/' ) ) ); ?>"><?php esc_html_e( 'Forgot your password?', 'iworks-license-gate' ); ?></a>
+		</p>
+		<?php
 		if ( 1 === intval( $this->get_option_value( 'portal_allow_registration' ) ) ) {
 			if ( 1 !== intval( $this->get_option_value( 'create_account' ) ) ) {
 				?>

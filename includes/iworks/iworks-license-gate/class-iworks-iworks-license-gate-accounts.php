@@ -113,6 +113,8 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		 */
 		add_filter( 'password_change_email', array( $this, 'brand_core_password_change_email' ), 10, 2 );
 		add_filter( 'wp_password_change_notification_email', array( $this, 'brand_core_admin_password_change_email' ), 10, 2 );
+		add_filter( 'retrieve_password_message', array( $this, 'brand_core_reset_password_email' ), 10, 4 );
+		add_filter( 'retrieve_password_notification_email', array( $this, 'reset_password_email_headers' ), 10, 1 );
 		/**
 		 * Roles: register on init (translations must be loaded before
 		 * add_role labels) and on activation; unregister on uninstall.
@@ -546,6 +548,54 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		/* translators: %s: User login name. */
 		$email['message'] = sprintf( __( 'Password changed for user: %s', 'iworks-license-gate' ), $user->user_login );
 		return $this->brand_core_email( $email, array() );
+	}
+
+	/**
+	 * Wrap the core password-reset email (sent on "Lost your password?")
+	 * in the branded HTML template.
+	 *
+	 * The reset link in the plain-text body is swapped for a placeholder
+	 * and rendered by the email builder as a clickable link. An empty
+	 * message keeps the core short-circuit (email not sent).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string  $message    Email message.
+	 * @param string  $key        The password reset key.
+	 * @param string  $user_login The username for the user.
+	 * @param WP_User $user_data  WP_User object.
+	 * @return string
+	 */
+	public function brand_core_reset_password_email( string $message, string $key, string $user_login, WP_User $user_data ): string {
+		if ( '' === trim( $message ) ) {
+			return $message;
+		}
+		if ( ! preg_match( '#https?://\S+#', $message, $matches ) ) {
+			return $message;
+		}
+		$body = str_replace( $matches[0], '{reset_url}', $message );
+		return $this->build_email_html(
+			$body,
+			array(
+				'{email}'     => $user_data->user_email,
+				'{reset_url}' => $matches[0],
+			),
+			array( '{reset_url}' )
+		);
+	}
+
+	/**
+	 * Declare the branded reset-password email as HTML (core sends it
+	 * with plain-text headers by default).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $notification_email Email data: to, subject, message, headers.
+	 * @return array
+	 */
+	public function reset_password_email_headers( array $notification_email ): array {
+		$notification_email['headers'] = $this->get_email_headers();
+		return $notification_email;
 	}
 
 	/**

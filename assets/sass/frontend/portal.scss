@@ -8,6 +8,7 @@
 	// theme via its global-styles custom properties, with fallbacks.
 	form[name="loginform"] {
 		max-width: 24rem;
+		margin-inline: auto;
 		padding: 1.5rem;
 		background: var(--wp--preset--color--base, #fff);
 		border: 1px solid var(--wp--preset--color--accent-6, #0a0a0a33);
@@ -158,11 +159,27 @@
 		}
 	}
 
+	// Lost-password link (logged-out view), under the login form.
+	.iworks-license-gate-lost-password {
+		max-width: calc(24rem + 3rem + 2px);
+		margin: 0.75rem auto 0;
+		text-align: center;
+		font-size: var(--wp--preset--font-size--small, 0.875rem);
+
+		a {
+			color: var(--wp--preset--color--accent-1, #3355ff);
+
+			&:hover {
+				text-decoration: underline;
+			}
+		}
+	}
+
 	// Registration toggle (logged-out view) — same visible card width as the
-	// login form above (24rem content + its padding + border).
+	// login form above (24rem content + its padding + border), centered too.
 	.iworks-license-gate-register {
 		max-width: calc(24rem + 3rem + 2px);
-		margin-top: 1.25rem;
+		margin: 1.25rem auto 0;
 
 		summary {
 			cursor: pointer;
@@ -1024,4 +1041,11 @@
 	> :last-child {
 		margin-bottom: 0;
 	}
+}
+
+// Center the page title on pages that show the portal (the title is the
+// theme's post-title block, outside the portal markup, so match it with
+// :has() instead of touching the theme).
+body:has(.iworks-license-gate-portal) .wp-block-post-title {
+	text-align: center;
 }
