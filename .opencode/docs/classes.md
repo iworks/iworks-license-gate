@@ -413,12 +413,12 @@ _reminders`):
 - Confirmation link: `home_url( '/?iwlg-confirm=<token>' )`, handled on
   `template_redirect`, single use (token deleted after confirmation). Valid
   token → account confirmed, then `get_password_reset_key()` redirect to
-  `wp-login.php?action=rp` (native set-password screen — the link proves the
-  email, so the user picks a password immediately). Stale/invalid token →
-  portal with `iwlg-confirm-status=failed` error notice (must NOT reuse the
-  `iwlg-confirm` var — it re-triggers the handler and loops). Success/failure
-  notices render in both portal views (logged-in `render_section()` and
-  `render_logged_out()`).
+  the portal set-password form (`/my-account/?iwlg-rp=<key>&login=<login>`;
+  the link proves the email, so the user picks a password immediately).
+  Stale/invalid token → portal with `iwlg-confirm-status=failed` error
+  notice (must NOT reuse the `iwlg-confirm` var — it re-triggers the
+  handler and loops). Success/failure notices render in both portal views
+  (logged-in `render_section()` and `render_logged_out()`).
 - Daily cron: reminders at `confirm_reminder_days` (CSV, e.g. `7,10`) and
   **deletion** of unconfirmed accounts after `confirm_delete_days` (default
   14, 0 = off). Deletion keeps licenses (they carry owner_email and re-attach
@@ -465,6 +465,25 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
   authenticated in place with `wp_signon()` on init — failed logins return
   to the portal with an inline `?iwlg-login=failed` notice, never to
   wp-login.php.
+- **Password reset lives in the portal** (never wp-login.php): a
+  "Forgot your password?" `<details>` toggle posts to
+  `handle_lost_password()` (nonce `iworks-license-gate-lost`, reuses the
+  register rate limit) which calls core `retrieve_password()` and
+  redirects with `?iwlg-lost=sent` — the same generic notice for existing
+  and unknown addresses (no enumeration). The branded reset email links
+  to `/my-account/?iwlg-rp=<key>&login=<login>`; a valid key (checked
+  with `check_password_reset_key()`) replaces the whole logged-out view
+  with the set-password form (`render_reset_password_form()`), which
+  posts to `handle_reset_password()` (nonce, pass1/pass2 match) →
+  `reset_password()` + auto-login (`wp_set_auth_cookie` + `wp_login`
+  action). Consumed/invalid keys redirect with `?iwlg-lost=invalid`.
+- **wp-login.php is redirected to the portal** on `login_init`
+  (`redirect_wp_login()`): plain GETs (login, lostpassword, register,
+  checkemail) go to the portal, old `?action=rp&key=...` links are
+  forwarded to the portal set-password form, and after a lost-password
+  request the user sees the `iwlg-lost=sent` notice. POSTs and the
+  logout/confirm actions still reach wp-login.php; nothing redirects
+  when no portal page is configured.
 - Logged in → **My Account area**: left dashed-border menu card
   (`.iworks-license-gate-account-menu`, inline SVG icons, `is-active` state)
     - content panel (`.iworks-license-gate-account-content`); sections via

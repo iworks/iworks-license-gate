@@ -1,0 +1,200 @@
+<?php
+/**
+ * Portal lost-password and set-password flow tests.
+ *
+ * @package Iworks_License_Gate
+ */
+
+/**
+ * Test that the portal handles the lost-password request and the
+ * set-password step without ever sending the user to wp-login.php.
+ */
+class TestPortalPasswordReset extends WP_UnitTestCase {
+
+	/**
+	 * Portal instance.
+	 *
+	 * @var iworks_iworks_license_gate_portal
+	 */
+	private $portal;
+
+	/**
+	 * Captured redirect target.
+	 *
+	 * @var string
+	 */
+	private $redirect;
+
+	/**
+	 * Set up.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$_SERVER['REQUEST_URI'] = '/';
+		$_SERVER['HTTP_HOST']   = 'example.org';
+		$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+		require_once dirname( __DIR__, 2 ) . '/includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php';
+		$this->portal = new iworks_iworks_license_gate_portal();
+		/**
+		 * Capture the redirect target; the exception stops the exit
+		 * so the test can assert on it.
+		 */
+		add_filter(
+			'wp_redirect',
+			function ( $location ) {
+				$this->redirect = $location;
+				throw new Exception( 'redirect: ' . $location );
+			}
+		);
+	}
+
+	/**
+	 * Tear down.
+	 */
+	public function tear_down(): void {
+		remove_all_filters( 'wp_redirect' );
+		parent::tear_down();
+	}
+
+	/**
+	 * The lost-password form redirects to the same generic notice for
+	 * an existing and an unknown email address (no enumeration).
+	 */
+	public function test_lost_password_generic_notice() {
+		wp_insert_user(
+			array(
+				'user_email' => 'reset@example.com',
+				'user_login' => 'resetuser',
+				'user_pass'  => 'x',
+				'role'       => 'subscriber',
+			)
+		);
+		$nonce = wp_create_nonce( 'iworks-license-gate-lost' );
+		foreach ( array( 'reset@example.com', 'nobody@example.com' ) as $email ) {
+			$_POST = array(
+				'iworks_license_gate_lost' => '1',
+				'_wpnonce'                 => $nonce,
+				'email'                    => $email,
+			);
+			try {
+				$this->invoke_private( 'handle_lost_password' );
+			} catch ( Exception $e ) {
+				// expected: redirect interception.
+			}
+			$this->assertStringContainsString( 'iwlg-lost=sent', $this->redirect, "notice must be generic for $email" );
+		}
+	}
+
+	/**
+	 * A valid reset key renders the set-password form; after posting
+	 * matching passwords the user is signed in and back on the portal.
+	 */
+	public function test_reset_password_sets_password_and_logs_in() {
+		$user_id = wp_insert_user(
+			array(
+				'user_email' => 'setpass@example.com',
+				'user_login' => 'setpass',
+				'user_pass'  => 'x',
+				'role'       => 'subscriber',
+			)
+		);
+		$user = get_user_by( 'id', $user_id );
+		$key  = get_password_reset_key( $user );
+		$_GET = array(
+			'iwlg-rp' => $key,
+			'login'   => 'setpass',
+		);
+		$_REQUEST = $_GET;
+		$_POST    = array(
+			'iworks_license_gate_reset' => '1',
+			'_wpnonce'                  => wp_create_nonce( 'iworks-license-gate-reset' ),
+			'pass1'                     => 'StrongPassword123!',
+			'pass2'                     => 'StrongPassword123!',
+		);
+		try {
+			$this->invoke_private( 'handle_reset_password' );
+		} catch ( Exception $e ) {
+			// expected: redirect interception.
+		}
+		$this->assertTrue( wp_check_password( 'StrongPassword123!', get_user_by( 'id', $user_id )->user_pass, $user_id ), 'password must be updated' );
+		$this->assertStringNotContainsString( 'iwlg-lost', $this->redirect, 'successful reset must not show an error' );
+		$this->assertEquals( $user_id, get_current_user_id(), 'user must be signed in after reset' );
+		wp_clear_auth_cookie();
+	}
+
+	/**
+	 * A mismatched second password redirects back with an error and
+	 * does not change the password.
+	 */
+	public function test_reset_password_rejects_mismatch() {
+		$user_id = wp_insert_user(
+			array(
+				'user_email' => 'mismatch@example.com',
+				'user_login' => 'mismatch',
+				'user_pass'  => 'OriginalPass123!',
+				'role'       => 'subscriber',
+			)
+		);
+		$user = get_user_by( 'id', $user_id );
+		$key  = get_password_reset_key( $user );
+		$_GET = array(
+			'iwlg-rp' => $key,
+			'login'   => 'mismatch',
+		);
+		$_REQUEST = $_GET;
+		$_POST    = array(
+			'iworks_license_gate_reset' => '1',
+			'_wpnonce'                  => wp_create_nonce( 'iworks-license-gate-reset' ),
+			'pass1'                     => 'StrongPassword123!',
+			'pass2'                     => 'DifferentPassword123!',
+		);
+		try {
+			$this->invoke_private( 'handle_reset_password' );
+		} catch ( Exception $e ) {
+			// expected: redirect interception.
+		}
+		$this->assertStringContainsString( 'iwlg-lost=mismatch', $this->redirect );
+		$this->assertTrue( wp_check_password( 'OriginalPass123!', $user->user_pass, $user_id ), 'password must be unchanged' );
+	}
+
+	/**
+	 * An invalid or consumed reset key redirects to the "request a new
+	 * link" error instead of rendering the form.
+	 */
+	public function test_reset_password_rejects_stale_key() {
+		$user_id = wp_insert_user(
+			array(
+				'user_email' => 'stalekey@example.com',
+				'user_login' => 'stalekey',
+				'user_pass'  => 'x',
+				'role'       => 'subscriber',
+			)
+		);
+		$user = get_user_by( 'id', $user_id );
+		$key  = get_password_reset_key( $user );
+		reset_password( $user, 'ConsumedPass123!' );
+		$_GET = array(
+			'iwlg-rp' => $key,
+			'login'   => 'stalekey',
+		);
+		$_REQUEST = $_GET;
+		$_POST    = array();
+		try {
+			$this->invoke_private( 'handle_reset_password' );
+		} catch ( Exception $e ) {
+			// expected: redirect interception.
+		}
+		$this->assertStringContainsString( 'iwlg-lost=invalid', $this->redirect );
+	}
+
+	/**
+	 * Call a private method on the portal.
+	 *
+	 * @param string $method Method name.
+	 * @return mixed
+	 */
+	private function invoke_private( string $method ) {
+		$reflection = new ReflectionMethod( $this->portal, $method );
+		return $reflection->invoke( $this->portal );
+	}
+}

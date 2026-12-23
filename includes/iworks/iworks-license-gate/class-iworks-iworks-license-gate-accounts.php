@@ -316,11 +316,10 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'action' => 'rp',
-					'key'    => rawurlencode( $key ),
-					'login'  => rawurlencode( $user->user_login ),
+					'iwlg-rp' => $key,
+					'login'   => rawurlencode( $user->user_login ),
 				),
-				wp_login_url()
+				$this->get_portal_url()
 			)
 		);
 		exit;
@@ -570,6 +569,18 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		if ( '' === trim( $message ) ) {
 			return $message;
 		}
+		/**
+		 * The reset link points to the customer portal, which renders
+		 * the set-password form with the site layout — the user never
+		 * sees the bare wp-login.php screen.
+		 */
+		$reset_url = add_query_arg(
+			array(
+				'iwlg-rp' => $key,
+				'login'   => rawurlencode( $user_login ),
+			),
+			$this->get_portal_url()
+		);
 		if ( ! preg_match( '#https?://\S+#', $message, $matches ) ) {
 			return $message;
 		}
@@ -578,7 +589,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			$body,
 			array(
 				'{email}'     => $user_data->user_email,
-				'{reset_url}' => $matches[0],
+				'{reset_url}' => esc_url( $reset_url ),
 			),
 			array( '{reset_url}' )
 		);

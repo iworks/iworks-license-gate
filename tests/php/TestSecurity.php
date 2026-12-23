@@ -190,7 +190,7 @@ class TestSecurity extends WP_UnitTestCase {
 		$portal = new iworks_iworks_license_gate_portal();
 		$method = new ReflectionMethod( $portal, 'render_logged_out' );
 		$html = $method->invoke( $portal );
-		$this->assertStringNotContainsString( 'type="email"', $html, 'The registration email input must not render' );
+		$this->assertStringNotContainsString( 'iworks_license_gate_register', $html, 'The registration form must not render' );
 		$this->assertStringContainsString( 'iworks-license-gate-register', $html );
 	}
 

@@ -71,6 +71,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		add_action( 'init', array( $this, 'handle_actions' ) );
 		add_filter( 'the_content', array( $this, 'append_changelog_to_content' ), 20 );
 		add_filter( 'login_form_bottom', array( $this, 'login_form_marker' ), 10, 2 );
+		add_action( 'login_init', array( $this, 'redirect_wp_login' ) );
 		add_action( 'iworks-license-gate/cron/daily/run', array( $this, 'recheck_unverified_sites' ) );
 		add_action( 'wp_ajax_iwlg_fetch_vat', array( $this, 'ajax_fetch_vat' ) );
 	}
@@ -93,6 +94,48 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			return $html;
 		}
 		return $html . wp_nonce_field( 'iworks-license-gate-login', 'iwlg_login_nonce', true, false );
+	}
+
+	/**
+	 * Redirect wp-login.php to the portal login.
+	 *
+	 * All account flows (log in, lost password, set password) live on
+	 * the portal, so plain GET visits to wp-login.php are sent there.
+	 * POSTs (core login processing, other plugins' hooks) and the
+	 * logout / confirm actions still reach wp-login.php untouched, and
+	 * nothing is redirected when no portal page is configured.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	public function redirect_wp_login() {
+		$portal = $this->get_portal_permalink();
+		if ( ! $portal ) {
+			return;
+		}
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		if ( 'POST' === $method ) {
+			return;
+		}
+		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing of a GET request.
+		if ( in_array( $action, array( 'logout', 'confirmaction' ), true ) ) {
+			return;
+		}
+		$args = array();
+		if ( 'rp' === $action && isset( $_GET['key'], $_GET['login'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing of a GET request.
+			/**
+			 * Reset links still pointing at wp-login.php (old emails)
+			 * keep working: forward the key to the portal form.
+			 */
+			$args = array(
+				'iwlg-rp' => sanitize_text_field( wp_unslash( $_GET['key'] ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing of a GET request.
+				'login'   => rawurlencode( sanitize_user( wp_unslash( $_GET['login'] ), true ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing of a GET request.
+			);
+		} elseif ( 'checkemail' === $action && isset( $_GET['checkemail'] ) && 'confirm' === sanitize_key( wp_unslash( $_GET['checkemail'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing of a GET request.
+			$args = array( 'iwlg-lost' => 'sent' );
+		}
+		wp_safe_redirect( add_query_arg( $args, $portal ) . '#iwlg-portal' );
+		exit;
 	}
 
 	/**
@@ -280,11 +323,14 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 */
 	public function handle_actions() {
 		/**
-		 * Portal login (wrong credentials stay on this page) and
-		 * registration both work for logged-out visitors.
+		 * Portal login (wrong credentials stay on this page),
+		 * registration, lost password and reset password all work
+		 * for logged-out visitors.
 		 */
 		$this->handle_login();
 		$this->handle_registration();
+		$this->handle_lost_password();
+		$this->handle_reset_password();
 		$this->handle_download();
 		if ( ! is_user_logged_in() || ! isset( $_POST['iworks_license_gate_action'] ) ) {
 			return;
@@ -1116,12 +1162,64 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				do_action( 'iworks-license-gate/account/created', intval( $user_id ) );
 				$this->simple_history_logger_helper( 'Account registered from portal', array( 'email' => $email ), 'notice' );
 			}
+		} else {
+			/**
+			 * The email is already registered: tell the owner so the
+			 * duplicate attempt is not a silent dead end. The portal
+			 * notice stays generic (no enumeration).
+			 */
+			$this->send_account_exists_email( $existing );
 		}
 		/**
 		 * Generic notice — same for "created" and "already exists" so the
 		 * form cannot be used to enumerate accounts.
 		 */
 		$this->redirect_after_registration( 'ok' );
+	}
+
+	/**
+	 * Email the owner of an existing account when someone tries to
+	 * register again with the same address.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user Existing account owner.
+	 * @return void
+	 */
+	private function send_account_exists_email( WP_User $user ) {
+		$site_name = (string) get_bloginfo( 'name' );
+		/* translators: %s: Site title. */
+		$subject = sprintf( __( '[%s] An account with this email already exists', 'iworks-license-gate' ), $site_name );
+		$body    = sprintf(
+			/* translators: %s: Site title. */
+			__(
+				'Hello,
+
+someone just tried to create a new account with your email address on %1$s. An account with this email already exists, so no new account was created and nothing has changed.
+
+If it was you, you can log in here:
+{login_url}
+
+If you forgot your password, use the "Forgot your password?" link on that page.
+
+If this was not you, you can safely ignore this message — no changes were made to your account.',
+				'iworks-license-gate'
+			),
+			$site_name
+		);
+		wp_mail(
+			$user->user_email,
+			$subject,
+			$this->build_email_html(
+				$body,
+				array(
+					'{email}'     => $user->user_email,
+					'{login_url}' => $this->get_portal_url(),
+				),
+				array( '{login_url}' )
+			),
+			$this->get_email_headers()
+		);
 	}
 
 	/**
@@ -1161,6 +1259,111 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		}
 		$target = add_query_arg( 'iwlg-register', $status, $target );
 		wp_safe_redirect( $target . '#iwlg-portal' );
+		exit;
+	}
+
+	/**
+	 * Handle the lost-password form: email a reset link pointing at the
+	 * portal.
+	 *
+	 * The notice is the same whether the address exists or not, so the
+	 * form cannot be used to enumerate accounts (matches core behavior).
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	private function handle_lost_password() {
+		if ( is_user_logged_in() || ! isset( $_POST['iworks_license_gate_lost'] ) ) {
+			return;
+		}
+		$back = $this->get_portal_permalink();
+		if ( ! $back ) {
+			$back = wp_get_referer() ? wp_get_referer() : home_url( '/' );
+		}
+		$back  = remove_query_arg( array( 'iwlg-lost', 'iwlg-rp', 'login' ), $back );
+		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-lost' ) ) {
+			wp_safe_redirect( add_query_arg( 'iwlg-lost', 'failed', $back ) . '#iwlg-portal' );
+			exit;
+		}
+		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+		if ( ! is_email( $email ) || ! $this->register_rate_limit( $email ) ) {
+			wp_safe_redirect( add_query_arg( 'iwlg-lost', 'busy', $back ) . '#iwlg-portal' );
+			exit;
+		}
+		/**
+		 * Core sends the branded reset email. Both outcomes redirect to
+		 * the same generic notice — no account enumeration.
+		 */
+		retrieve_password( $email );
+		wp_safe_redirect( add_query_arg( 'iwlg-lost', 'sent', $back ) . '#iwlg-portal' );
+		exit;
+	}
+
+	/**
+	 * Handle the set-password form reached from a reset link.
+	 *
+	 * The link carries the one-time reset key; a valid key shows the
+	 * form, a valid POST sets the password, signs the user in and
+	 * returns to the portal.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	private function handle_reset_password() {
+		if ( is_user_logged_in() ) {
+			return;
+		}
+		$login = isset( $_REQUEST['login'] ) ? sanitize_user( wp_unslash( $_REQUEST['login'] ), true ) : '';
+		$key   = isset( $_REQUEST['iwlg-rp'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['iwlg-rp'] ) ) : '';
+		if ( '' === $login || '' === $key ) {
+			return;
+		}
+		$back = $this->get_portal_permalink();
+		if ( ! $back ) {
+			$back = wp_get_referer() ? wp_get_referer() : home_url( '/' );
+		}
+		$user = get_user_by( 'login', $login );
+		if ( ! $user ) {
+			return;
+		}
+		$check = check_password_reset_key( $key, $login );
+		if ( is_wp_error( $check ) ) {
+			wp_safe_redirect( add_query_arg( 'iwlg-lost', 'invalid', $back ) . '#iwlg-portal' );
+			exit;
+		}
+		if ( ! isset( $_POST['iworks_license_gate_reset'] ) ) {
+			return;
+		}
+		$nonce   = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
+		$rp_back = add_query_arg(
+			array(
+				'iwlg-rp' => $key,
+				'login'   => rawurlencode( $login ),
+			),
+			$back
+		);
+		if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-reset' ) ) {
+			wp_safe_redirect( add_query_arg( 'iwlg-lost', 'failed', $rp_back ) . '#iwlg-portal' );
+			exit;
+		}
+		$pass1 = isset( $_POST['pass1'] ) ? (string) wp_unslash( $_POST['pass1'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- password goes straight to the hash.
+		$pass2 = isset( $_POST['pass2'] ) ? (string) wp_unslash( $_POST['pass2'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- password goes straight to the hash.
+		if ( '' === $pass1 || $pass1 !== $pass2 ) {
+			wp_safe_redirect( add_query_arg( 'iwlg-lost', 'mismatch', $rp_back ) . '#iwlg-portal' );
+			exit;
+		}
+		reset_password( $user, $pass1 );
+		$this->simple_history_logger_helper( 'Password reset from portal', array( 'user' => $user->user_email ), 'notice' );
+		/**
+		 * The reset link already proves the identity, so sign the user
+		 * in and land on the portal without a second login step.
+		 */
+		wp_clear_auth_cookie();
+		wp_set_current_user( intval( $user->ID ) );
+		wp_set_auth_cookie( intval( $user->ID ), true, is_ssl() );
+		do_action( 'wp_login', $user->user_login, $user );
+		wp_safe_redirect( $back . '#iwlg-portal' );
 		exit;
 	}
 
@@ -1221,6 +1424,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		if ( ! is_user_logged_in() ) {
 			echo $this->render_logged_out(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
 			echo '</div>';
+			echo $this->render_busy_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
 			return (string) ob_get_clean();
 		}
 		$section = isset( $_GET['iwlg-section'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-section'] ) ) : 'subscriptions'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1534,6 +1738,27 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		return <<<HTML
 <script>
 (function() {
+	// Accordion: opening one section closes the others and focuses
+	// its first input.
+	var sections = document.querySelectorAll(
+		'#iwlg-portal details.iworks-license-gate-login, #iwlg-portal details.iworks-license-gate-lost-password, #iwlg-portal details.iworks-license-gate-register'
+	);
+	for (var i = 0; i < sections.length; i++) {
+		sections[i].addEventListener('toggle', function() {
+			if (!this.open) {
+				return;
+			}
+			for (var j = 0; j < sections.length; j++) {
+				if (sections[j] !== this) {
+					sections[j].open = false;
+				}
+			}
+			var field = this.querySelector('input:not([type="hidden"])');
+			if (field) {
+				field.focus();
+			}
+		});
+	}
 	var forms = document.querySelectorAll('#iwlg-portal form');
 	for (var i = 0; i < forms.length; i++) {
 		forms[i].addEventListener('submit', function() {
@@ -1844,6 +2069,42 @@ HTML;
 	}
 
 	/**
+	 * Render the set-password form for a valid reset key.
+	 *
+	 * The whole logged-out view collapses into this form: the key
+	 * already proves the identity, so after setting the password the
+	 * user is signed in and lands on the portal.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $login User login name from the reset link.
+	 * @param string $key   One-time password reset key.
+	 * @return string
+	 */
+	private function render_reset_password_form( string $login, string $key ): string {
+		ob_start();
+		?>
+		<form method="post" action="<?php echo esc_url( get_permalink() ? get_permalink() : home_url( '/' ) ); ?>" class="iworks-license-gate-reset">
+			<?php wp_nonce_field( 'iworks-license-gate-reset' ); ?>
+			<input type="hidden" name="login" value="<?php echo esc_attr( $login ); ?>" />
+			<input type="hidden" name="iwlg-rp" value="<?php echo esc_attr( $key ); ?>" />
+			<p>
+				<label for="iworks-license-gate-pass1"><?php esc_html_e( 'New password', 'iworks-license-gate' ); ?></label>
+				<input type="password" name="pass1" id="iworks-license-gate-pass1" autocomplete="new-password" required />
+			</p>
+			<p>
+				<label for="iworks-license-gate-pass2"><?php esc_html_e( 'Repeat new password', 'iworks-license-gate' ); ?></label>
+				<input type="password" name="pass2" id="iworks-license-gate-pass2" autocomplete="new-password" required />
+			</p>
+			<input type="hidden" name="iworks_license_gate_reset" value="1" />
+			<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Set new password', 'iworks-license-gate' ); ?></button></div>
+			<p class="iworks-license-gate-register-note"><?php esc_html_e( 'This link works only once. After saving, you will be logged in.', 'iworks-license-gate' ); ?></p>
+		</form>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * Render the logged-out view (login + registration).
 	 *
 	 * @since 1.0.0
@@ -1873,7 +2134,7 @@ HTML;
 		if ( isset( $_GET['iwlg-confirmed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			printf(
 				'<p class="iworks-license-gate-notice" role="status">%s</p>',
-				esc_html__( 'We confirmed your email address. Thank you! You can now log in — use "Lost your password?" to set your password for the first time.', 'iworks-license-gate' )
+				esc_html__( 'We confirmed your email address. Thank you! You can now log in.', 'iworks-license-gate' )
 			);
 		}
 		if ( isset( $_GET['iwlg-confirm-status'] ) && 'failed' === sanitize_key( wp_unslash( $_GET['iwlg-confirm-status'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1882,12 +2143,66 @@ HTML;
 				esc_html__( 'This confirmation link is no longer valid. Your account may already be confirmed — try logging in.', 'iworks-license-gate' )
 			);
 		}
+		/**
+		 * Lost-password notices. The "sent" notice is deliberately the
+		 * same for existing and unknown addresses, so the form cannot
+		 * be used to enumerate accounts.
+		 */
+		$lost_status = isset( $_GET['iwlg-lost'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-lost'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'sent' === $lost_status ) {
+			printf(
+				'<p class="iworks-license-gate-notice" role="status">%s</p>',
+				esc_html__( 'If that email address is in our system, we sent you a link to set a new password. Check the spam folder too.', 'iworks-license-gate' )
+			);
+		} elseif ( 'invalid' === $lost_status ) {
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'This password reset link is no longer valid. You can request a new link below.', 'iworks-license-gate' )
+			);
+		} elseif ( 'mismatch' === $lost_status ) {
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'The passwords do not match. Please try again.', 'iworks-license-gate' )
+			);
+		} elseif ( 'failed' === $lost_status ) {
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'Something went wrong. Please try again.', 'iworks-license-gate' )
+			);
+		} elseif ( 'busy' === $lost_status ) {
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'Too many attempts. Please try again later.', 'iworks-license-gate' )
+			);
+		}
+		/**
+		 * A valid reset key (from the email link or the confirmation
+		 * flow) replaces the whole login view with a set-password form.
+		 */
+		$rp_login = isset( $_GET['login'] ) ? sanitize_user( wp_unslash( $_GET['login'] ), true ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$rp_key   = isset( $_GET['iwlg-rp'] ) ? sanitize_text_field( wp_unslash( $_GET['iwlg-rp'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' !== $rp_login && '' !== $rp_key ) {
+			$rp_check = check_password_reset_key( $rp_key, $rp_login );
+			if ( $rp_check instanceof WP_User ) {
+				return $this->render_reset_password_form( $rp_login, $rp_key );
+			}
+		}
 		if ( 'failed' === $login_status ) {
 			printf(
 				'<p class="iworks-license-gate-error" role="alert">%s</p>',
 				esc_html__( 'Invalid username or password. Please try again.', 'iworks-license-gate' )
 			);
 		}
+		/**
+		 * The three sections work as an accordion: the login form, the
+		 * lost-password request and the registration form. Exactly one
+		 * is open — the script below closes the others on toggle.
+		 */
+		$login_open = ! $has_status && ! in_array( $lost_status, array( 'sent', 'invalid', 'failed', 'busy' ), true );
+		?>
+		<details class="iworks-license-gate-login"<?php echo $login_open ? ' open' : ''; ?>>
+			<summary><?php esc_html_e( 'Existing account? Log in', 'iworks-license-gate' ); ?></summary>
+		<?php
 		echo wp_login_form(
 			array(
 				'echo'           => false,
@@ -1896,9 +2211,20 @@ HTML;
 			)
 		);
 		?>
-		<p class="iworks-license-gate-lost-password">
-			<a href="<?php echo esc_url( wp_lostpassword_url( get_permalink() ? get_permalink() : home_url( '/' ) ) ); ?>"><?php esc_html_e( 'Forgot your password?', 'iworks-license-gate' ); ?></a>
-		</p>
+		</details>
+		<details class="iworks-license-gate-lost-password"<?php echo 'sent' !== $lost_status ? '' : ' open'; ?>>
+			<summary><?php esc_html_e( 'Forgot your password?', 'iworks-license-gate' ); ?></summary>
+			<form method="post" action="<?php echo esc_url( get_permalink() ? get_permalink() : home_url( '/' ) ); ?>">
+				<?php wp_nonce_field( 'iworks-license-gate-lost' ); ?>
+				<p>
+					<label for="iworks-license-gate-lost-email"><?php esc_html_e( 'Email address', 'iworks-license-gate' ); ?></label>
+					<input type="email" name="email" id="iworks-license-gate-lost-email" required />
+				</p>
+				<input type="hidden" name="iworks_license_gate_lost" value="1" />
+				<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Send reset link', 'iworks-license-gate' ); ?></button></div>
+				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'We will email you a link to set a new password.', 'iworks-license-gate' ); ?></p>
+			</form>
+		</details>
 		<?php
 		if ( 1 === intval( $this->get_option_value( 'portal_allow_registration' ) ) ) {
 			if ( 1 !== intval( $this->get_option_value( 'create_account' ) ) ) {
@@ -1920,7 +2246,8 @@ HTML;
 						<label for="iworks-license-gate-register-email"><?php esc_html_e( 'Email address', 'iworks-license-gate' ); ?></label>
 						<input type="email" name="email" id="iworks-license-gate-register-email" required />
 					</p>
-					<div class="wp-block-button"><button type="submit" name="iworks_license_gate_register" value="1" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Register', 'iworks-license-gate' ); ?></button></div>
+					<input type="hidden" name="iworks_license_gate_register" value="1" />
+					<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Register', 'iworks-license-gate' ); ?></button></div>
 					<p class="iworks-license-gate-register-note"><?php esc_html_e( 'We will email you a link to set your password. After purchase your licenses will appear here automatically.', 'iworks-license-gate' ); ?></p>
 				</form>
 			</details>
