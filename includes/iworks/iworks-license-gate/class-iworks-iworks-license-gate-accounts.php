@@ -108,6 +108,12 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		add_action( 'template_redirect', array( $this, 'handle_confirmation' ) );
 		add_action( 'profile_update', array( $this, 'maybe_confirm_on_profile_save' ) );
 		/**
+		 * WordPress core sends password-change notices as plain text;
+		 * route them through the branded email template.
+		 */
+		add_filter( 'password_change_email', array( $this, 'brand_core_password_change_email' ), 10, 2 );
+		add_filter( 'wp_password_change_notification_email', array( $this, 'brand_core_admin_password_change_email' ), 10, 2 );
+		/**
 		 * Roles: register on init (translations must be loaded before
 		 * add_role labels) and on activation; unregister on uninstall.
 		 */
@@ -271,7 +277,13 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		$token = sanitize_text_field( wp_unslash( $_GET[ self::QUERY_VAR ] ) );
 		$user  = $this->get_user_by_token( $token );
 		if ( ! $user ) {
-			wp_safe_redirect( home_url( '/' ) );
+			/**
+			 * Invalid or expired token: send the user to the portal
+			 * with an error notice instead of a silent redirect. The
+			 * flag must not reuse the confirmation query var, or the
+			 * handler would re-trigger and loop.
+			 */
+			wp_safe_redirect( add_query_arg( 'iwlg-confirm-status', 'failed', $this->get_portal_url() ) );
 			exit;
 		}
 		update_user_meta( intval( $user->ID ), self::META_CONFIRMED, 1 );
@@ -288,7 +300,27 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		 * @since 1.0.0
 		 */
 		do_action( 'iworks-license-gate/account/confirmed', intval( $user->ID ) );
-		wp_safe_redirect( home_url( '/?iwlg-confirmed=1' ) );
+		/**
+		 * Send the user straight to the set-password screen: the
+		 * confirmation link already proves the email address, so the
+		 * one-time reset key lets them choose a password and log in
+		 * right away.
+		 */
+		$key = get_password_reset_key( $user );
+		if ( is_wp_error( $key ) ) {
+			wp_safe_redirect( add_query_arg( 'iwlg-confirm-status', 'failed', $this->get_portal_url() ) );
+			exit;
+		}
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'action' => 'rp',
+					'key'    => rawurlencode( $key ),
+					'login'  => rawurlencode( $user->user_login ),
+				),
+				wp_login_url()
+			)
+		);
 		exit;
 	}
 
@@ -464,6 +496,78 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			return array();
 		}
 		return array_filter( array_map( 'intval', array_map( 'trim', explode( ',', $raw ) ) ) );
+	}
+
+	/**
+	 * Wrap the core "password changed" email (sent to the user) in the
+	 * branded HTML template.
+	 *
+	 * Core fires this filter before replacing its ###...### placeholders,
+	 * so they are resolved here first and the finished body goes through
+	 * the email builder.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $pass_change_email Email data: to, subject, message, headers.
+	 * @param array $user              The original user array.
+	 * @return array
+	 */
+	public function brand_core_password_change_email( array $pass_change_email, array $user ): array {
+		$replacements = array(
+			'###USERNAME###'    => $user['user_login'] ?? '',
+			'###ADMIN_EMAIL###' => get_option( 'admin_email' ),
+			'###EMAIL###'       => $user['user_email'] ?? '',
+			'###SITENAME###'    => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+			'###SITEURL###'     => home_url( '/' ),
+		);
+		/**
+		 * Explain why the notice arrived, especially for first-time
+		 * passwords set through the confirmation link.
+		 */
+		$pass_change_email['message'] .= "\r\n\r\n"
+			. __(
+				'This can also be the first password you chose after confirming your account. In that case, no action is needed — you can log in with your new password.',
+				'iworks-license-gate'
+			);
+		return $this->brand_core_email( $pass_change_email, $replacements );
+	}
+
+	/**
+	 * Wrap the core password-change notice (the admin copy) in the
+	 * branded HTML template.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array   $email Email data: to, subject, message, headers.
+	 * @param WP_User $user  User whose password was changed.
+	 * @return array
+	 */
+	public function brand_core_admin_password_change_email( array $email, WP_User $user ): array {
+		/* translators: %s: User login name. */
+		$email['message'] = sprintf( __( 'Password changed for user: %s', 'iworks-license-gate' ), $user->user_login );
+		return $this->brand_core_email( $email, array() );
+	}
+
+	/**
+	 * Resolve remaining placeholders and run a core email through the
+	 * branded HTML template.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $email        Email data: to, subject, message, headers.
+	 * @param array $replacements Placeholder name => value pairs.
+	 * @return array
+	 */
+	private function brand_core_email( array $email, array $replacements ): array {
+		$body             = strtr( (string) $email['message'], $replacements );
+		$email['message'] = $this->build_email_html(
+			$body,
+			array(
+				'{email}' => is_array( $email['to'] ) ? (string) reset( $email['to'] ) : (string) $email['to'],
+			)
+		);
+		$email['headers'] = $this->get_email_headers();
+		return $email;
 	}
 
 	/**

@@ -411,7 +411,14 @@ _reminders`):
   registration time + token, sends the confirmation email.
 - Accounts with no registration meta (admin-created) count as confirmed.
 - Confirmation link: `home_url( '/?iwlg-confirm=<token>' )`, handled on
-  `template_redirect`, single use (token deleted after confirmation).
+  `template_redirect`, single use (token deleted after confirmation). Valid
+  token → account confirmed, then `get_password_reset_key()` redirect to
+  `wp-login.php?action=rp` (native set-password screen — the link proves the
+  email, so the user picks a password immediately). Stale/invalid token →
+  portal with `iwlg-confirm-status=failed` error notice (must NOT reuse the
+  `iwlg-confirm` var — it re-triggers the handler and loops). Success/failure
+  notices render in both portal views (logged-in `render_section()` and
+  `render_logged_out()`).
 - Daily cron: reminders at `confirm_reminder_days` (CSV, e.g. `7,10`) and
   **deletion** of unconfirmed accounts after `confirm_delete_days` (default
   14, 0 = off). Deletion keeps licenses (they carry owner_email and re-attach

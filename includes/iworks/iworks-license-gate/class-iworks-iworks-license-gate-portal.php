@@ -476,7 +476,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 						? '<a href="' . esc_url( $product_url ) . '">' . esc_html( $product_name ) . '</a>'
 						: esc_html( $product_name ),
 				);
-				$subject = strtr( $subject, $placeholders );
+				$subject      = strtr( $subject, $placeholders );
 				/**
 				 * Prefix the subject with the site name, like the other
 				 * notifications do — it identifies the sender at a glance.
@@ -490,7 +490,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				 * renders the portal URL as a link and the key as a
 				 * monospace box.
 				 */
-				$sent         = wp_mail(
+				$sent = wp_mail(
 					$license['owner_email'],
 					$subject,
 					$this->build_email_html( $body, $placeholders, array( '{portal_url}' ), array( '{product}' ), array( '{key}' ) ),
@@ -1870,6 +1870,18 @@ HTML;
 			);
 		}
 		$login_status = isset( $_GET['iwlg-login'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-login'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['iwlg-confirmed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			printf(
+				'<p class="iworks-license-gate-notice" role="status">%s</p>',
+				esc_html__( 'We confirmed your email address. Thank you! You can now log in — use "Lost your password?" to set your password for the first time.', 'iworks-license-gate' )
+			);
+		}
+		if ( isset( $_GET['iwlg-confirm-status'] ) && 'failed' === sanitize_key( wp_unslash( $_GET['iwlg-confirm-status'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'This confirmation link is no longer valid. Your account may already be confirmed — try logging in.', 'iworks-license-gate' )
+			);
+		}
 		if ( 'failed' === $login_status ) {
 			printf(
 				'<p class="iworks-license-gate-error" role="alert">%s</p>',
@@ -1935,7 +1947,13 @@ HTML;
 		if ( isset( $_GET['iwlg-confirmed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			printf(
 				'<p class="iworks-license-gate-notice">%s</p>',
-				esc_html__( 'We confirmed your email address. Thank you!', 'iworks-license-gate' )
+				esc_html__( 'We confirmed your email address. Thank you! You can now log in — use "Lost your password?" to set your password for the first time.', 'iworks-license-gate' )
+			);
+		}
+		if ( isset( $_GET['iwlg-confirm'] ) && 'failed' === sanitize_key( wp_unslash( $_GET['iwlg-confirm'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			printf(
+				'<p class="iworks-license-gate-error">%s</p>',
+				esc_html__( 'This confirmation link is no longer valid. Your account may already be confirmed — try logging in.', 'iworks-license-gate' )
 			);
 		}
 		switch ( $section ) {
