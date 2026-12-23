@@ -482,11 +482,11 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 *
 	 * The form only asks for the website address. A user can add any
 	 * number of websites: the site is stored in its own table (title is
-	 * fetched from the remote page's <title>), and connected to the
-	 * first active subscription without a website via the connector
-	 * table — when one is available. An unreachable site is still added
-	 * but flagged as "unverified" (the daily cron re-checks flagged
-	 * sites and promotes them when they become reachable).
+	 * fetched from the remote page's <title>). Adding a website never
+	 * consumes a subscription — products are connected elsewhere. An
+	 * unreachable site is still added but flagged as "unverified" (the
+	 * daily cron re-checks flagged sites and promotes them when they
+	 * become reachable).
 	 *
 	 * @since 1.0.0
 	 * @return void
@@ -512,12 +512,11 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		$db      = $licenses->get_db();
 		$s_table = $db->get_table( 'sites' );
 		$c_table = $db->get_table( 'license_sites' );
-		$a_table = $db->get_table( 'activations' );
-		$l_table = $db->get_table( 'licenses' );
 		/**
 		 * Upsert the site (unique per user + URL); a flagged or
 		 * previously-disconnected site is revived and re-checked.
 		 */
+		$website_result = '';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$existing = $wpdb->get_row(
 			$wpdb->prepare( "SELECT * FROM {$s_table} WHERE user_id = %d AND site_url = %s", $user->ID, $site ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -537,6 +536,11 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				array( '%d' )
 			);
 			$site_id = intval( $existing['id'] );
+			/**
+			 * The URL is already in the user's list: refresh it, but
+			 * report it as existing instead of "added".
+			 */
+			$website_result = 'exists';
 		} else {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->insert(
@@ -557,6 +561,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		if ( ! $site_id ) {
 			$this->redirect_to_section( array( 'iwlg-website' => 'error' ) );
 		}
+		$website_result = '' !== $website_result ? $website_result : ( $available ? 'added' : 'unverified' );
 		/**
 		 * Already connected to a subscription? Nothing more to do.
 		 */
@@ -567,69 +572,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			)
 		);
 		if ( $connected ) {
-			$this->redirect_to_section( array( 'iwlg-website' => $available ? 'added' : 'unverified' ) );
-		}
-		/**
-		 * Connect the first active subscription of the user without a
-		 * website — one subscription, one website. Without a free
-		 * subscription the site is simply stored unconnected.
-		 */
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$license = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT l.* FROM {$l_table} l WHERE l.status = 'active' AND ( l.user_id = %d OR l.owner_email = %s ) AND NOT EXISTS ( SELECT 1 FROM {$c_table} c WHERE c.license_id = l.id ) ORDER BY l.created_at ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$user->ID,
-				$user->user_email
-			),
-			ARRAY_A
-		);
-		if ( $license ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->insert(
-				$c_table,
-				array(
-					'license_id' => intval( $license['id'] ),
-					'site_id'    => $site_id,
-					'created_at' => $now,
-					'updated_at' => $now,
-				),
-				array( '%d', '%d', '%s', '%s' )
-			);
-			/**
-			 * Keep the activations (update API) row in sync: revive the
-			 * deactivated one for this license + URL or create it.
-			 */
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$activation = $wpdb->get_row(
-				$wpdb->prepare( "SELECT * FROM {$a_table} WHERE license_id = %d AND site_url = %s", intval( $license['id'] ), $site ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				ARRAY_A
-			);
-			$token      = $existing ? (string) $existing['token'] : (string) ( $this->get_site_row( $site_id )['token'] ?? '' );
-			if ( $activation ) {
-				$licenses->update_activation(
-					intval( $activation['id'] ),
-					array(
-						'status'     => $available ? 'active' : 'unverified',
-						'title'      => $check['title'],
-						'updated_at' => $now,
-					)
-				);
-			} else {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$wpdb->insert(
-					$a_table,
-					array(
-						'license_id' => intval( $license['id'] ),
-						'title'      => $check['title'],
-						'site_url'   => $site,
-						'token'      => '' !== $token ? $token : wp_generate_password( 40, false, false ),
-						'status'     => $available ? 'active' : 'unverified',
-						'created_at' => $now,
-						'updated_at' => $now,
-					),
-					array( '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
-				);
-			}
+			$this->redirect_to_section( array( 'iwlg-website' => $website_result ) );
 		}
 		$this->simple_history_logger_helper(
 			'Website added from portal',
@@ -637,11 +580,11 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				'site_url'   => $site,
 				'title'      => $check['title'],
 				'verified'   => $available,
-				'license_id' => $license ? intval( $license['id'] ) : 0,
+				'license_id' => 0,
 			),
 			'notice'
 		);
-		$this->redirect_to_section( array( 'iwlg-website' => $available ? 'added' : 'unverified' ) );
+		$this->redirect_to_section( array( 'iwlg-website' => $website_result ) );
 	}
 
 	/**
@@ -1140,10 +1083,11 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				)
 			);
 			if ( ! is_wp_error( $user_id ) ) {
-				wp_new_user_notification( intval( $user_id ), null, 'user' );
 				/**
-				 * Notify the accounts service about the new unconfirmed
-				 * account (confirmation email + reminders/cleanup).
+				 * No core new-user notification: the accounts service
+				 * sends its own confirmation email, which is the only
+				 * message the user needs at this point. Password setup
+				 * happens after confirming, via the standard flow.
 				 */
 				do_action( 'iworks-license-gate/account/created', intval( $user_id ) );
 				$this->simple_history_logger_helper( 'Account registered from portal', array( 'email' => $email ), 'notice' );
@@ -1619,17 +1563,28 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	document.querySelectorAll('#iwlg-portal .iworks-license-gate-copy').forEach(function(button) {
 		button.addEventListener('click', function() {
 			var text = button.dataset.copy || '';
-			if (navigator.clipboard && navigator.clipboard.writeText) {
-				navigator.clipboard.writeText(text);
+			if (navigator.clipboard) {
+				if (navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text);
+				} else {
+					var area = document.createElement('textarea');
+					area.value = text;
+					area.style.position = 'fixed';
+					area.style.opacity = '0';
+					document.body.appendChild(area);
+					area.select();
+					document.execCommand('copy');
+					document.body.removeChild(area);
+				}
 			} else {
-				var area = document.createElement('textarea');
-				area.value = text;
-				area.style.position = 'fixed';
-				area.style.opacity = '0';
-				document.body.appendChild(area);
-				area.select();
+				var fallback = document.createElement('textarea');
+				fallback.value = text;
+				fallback.style.position = 'fixed';
+				fallback.style.opacity = '0';
+				document.body.appendChild(fallback);
+				fallback.select();
 				document.execCommand('copy');
-				document.body.removeChild(area);
+				document.body.removeChild(fallback);
 			}
 			button.classList.add('is-copied');
 			button.title = '{$copied}';
@@ -1638,6 +1593,122 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			}, 1500);
 		});
 	});
+	var dialogSetup = function(dialog, openCallback) {
+		var close = function() { dialog.close(); };
+		var cancel = dialog.querySelector('.iwlg-dialog-cancel');
+		if (cancel) {
+			cancel.addEventListener('click', close);
+		}
+		/**
+		 * Click on the backdrop closes the dialog.
+		 */
+		dialog.addEventListener('click', function(event) {
+			if (event.target === dialog) {
+				close();
+			}
+		});
+		/**
+		 * Esc closes the dialog (native behavior, wired here as a
+		 * fallback); Tab is trapped inside while the dialog is open.
+		 */
+		dialog.addEventListener('keydown', function(event) {
+			if (!dialog.open) {
+				return;
+			}
+			if ('Escape' === event.key) {
+				event.preventDefault();
+				close();
+				return;
+			}
+			if ('Tab' !== event.key) {
+				return;
+			}
+			var focusable = dialog.querySelectorAll('button, input, [href], select, textarea');
+			var list = [];
+			for (var i = 0; i < focusable.length; i++) {
+				if (!focusable[i].disabled) {
+					list.push(focusable[i]);
+				}
+			}
+			if (!list.length) {
+				return;
+			}
+			var first = list[0];
+			var last = list[list.length - 1];
+			if (event.shiftKey) {
+				if (document.activeElement === first) {
+					event.preventDefault();
+					last.focus();
+				}
+			} else if (document.activeElement === last) {
+				event.preventDefault();
+				first.focus();
+			}
+		});
+		if (openCallback) {
+			openCallback(close);
+		}
+	};
+	var addDialog = document.querySelector('#iwlg-portal .iwlg-add-website-dialog');
+	if (addDialog) {
+		dialogSetup(addDialog, function() {
+			document.querySelectorAll('#iwlg-portal .iwlg-add-website').forEach(function(button) {
+				button.addEventListener('click', function() {
+					var url = addDialog.querySelector('input[name="site_url"]');
+					if (url) {
+						url.value = '';
+					}
+					addDialog.showModal();
+					if (url) {
+						url.focus();
+					}
+				});
+			});
+			/**
+			 * Re-open after a failed add (invalid, limit, error,
+			 * unverified) so the user can fix the address.
+			 */
+			if (addDialog.dataset.open) {
+				addDialog.showModal();
+			}
+		});
+	}
+	/**
+	 * Show/hide masked license keys.
+	 */
+	document.querySelectorAll('#iwlg-portal .iwlg-show-key').forEach(function(button) {
+		button.addEventListener('click', function() {
+			var value = button.parentElement.querySelector('.iwlg-key-value');
+			if (!value) {
+				return;
+			}
+			var shown = 'true' === button.getAttribute('aria-pressed');
+			button.setAttribute('aria-pressed', shown ? 'false' : 'true');
+			value.textContent = shown ? value.dataset.masked : value.dataset.key;
+			var label = shown ? button.dataset.labelShow : button.dataset.labelHide;
+			if (label) {
+				button.setAttribute('aria-label', label);
+				button.title = label;
+			}
+		});
+	});
+	var editDialog = document.querySelector('#iwlg-portal .iwlg-edit-website-dialog');
+	if (editDialog) {
+		dialogSetup(editDialog, function() {
+			document.querySelectorAll('#iwlg-portal .iwlg-edit-website').forEach(function(button) {
+				button.addEventListener('click', function() {
+					editDialog.querySelector('input[name="site_id"]').value = button.dataset.siteId || '';
+					editDialog.querySelector('input[name="site_title"]').value = button.dataset.title || '';
+					editDialog.querySelector('input[name="site_url"]').value = button.dataset.url || '';
+					editDialog.showModal();
+					var title = editDialog.querySelector('input[name="site_title"]');
+					if (title) {
+						title.focus();
+					}
+				});
+			});
+		});
+	}
 })();
 </script>
 HTML;
@@ -1909,9 +1980,49 @@ HTML;
 			);
 			return (string) ob_get_clean();
 		}
+		/**
+		 * Sort fresh first (in case the stored order differs) and
+		 * filter by status, defaulting to active.
+		 */
+		usort(
+			$my_licenses,
+			static function ( $a, $b ) {
+				return strcmp( (string) $b['created_at'], (string) $a['created_at'] );
+			}
+		);
+		$statuses = array_values( array_unique( wp_list_pluck( $my_licenses, 'status' ) ) );
+		sort( $statuses );
+		$filter = isset( $_GET['iwlg-sub-filter'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-sub-filter'] ) ) : 'active'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! in_array( $filter, $statuses, true ) ) {
+			$filter = 'active';
+		}
+		$filtered = array_values(
+			array_filter(
+				$my_licenses,
+				static function ( $license ) use ( $filter ) {
+					return $filter === $license['status'];
+				}
+			)
+		);
+		if ( empty( $filtered ) ) {
+			$filtered = $my_licenses;
+			$filter   = '';
+		}
+		if ( count( $statuses ) > 1 ) {
+			$base_url = add_query_arg( 'iwlg-section', 'subscriptions', $this->get_portal_permalink() );
+			?>
+			<nav class="iworks-license-gate-filter" aria-label="<?php esc_attr_e( 'Filter subscriptions by status', 'iworks-license-gate' ); ?>">
+				<?php foreach ( $statuses as $status ) : ?>
+					<a href="<?php echo esc_url( add_query_arg( 'iwlg-sub-filter', $status, $base_url ) ); ?>#iwlg-portal" class="<?php echo esc_attr( $status === $filter ? 'is-active' : '' ); ?>">
+						<?php echo esc_html( $status ); ?>
+					</a>
+				<?php endforeach; ?>
+			</nav>
+			<?php
+		}
 		global $wpdb;
 		$c_table = $licenses->get_db()->get_table( 'license_sites' );
-		foreach ( $my_licenses as $license ) {
+		foreach ( $filtered as $license ) {
 			$this->render_license( $licenses, $license, $c_table );
 		}
 		return (string) ob_get_clean();
@@ -1938,12 +2049,7 @@ HTML;
 		<div class="iworks-license-gate-license">
 			<h3><?php echo esc_html( $product ? $product['name'] : __( 'License', 'iworks-license-gate' ) ); ?></h3>
 			<p>
-				<span class="iworks-license-gate-key">
-					<code><?php echo esc_html( $license['license_key'] ); ?></code>
-					<button type="button" class="iworks-license-gate-copy" data-copy="<?php echo esc_attr( $license['license_key'] ); ?>" aria-label="<?php esc_attr_e( 'Copy license key to clipboard', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Copy to clipboard', 'iworks-license-gate' ); ?>">
-						<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V11a1.5 1.5 0 0 0 1.5 1.5h2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-					</button>
-				</span><br />
+				<?php $this->render_license_key( (string) $license['license_key'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped. ?><br />
 				<span class="iworks-license-gate-status iworks-license-gate-status-<?php echo esc_attr( $license['status'] ); ?>">
 					<?php echo esc_html( $license['status'] ); ?>
 				</span>
@@ -2039,28 +2145,23 @@ HTML;
 		ob_start();
 		$website_status = isset( $_GET['iwlg-website'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-website'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( $website_status && isset( $status_note[ $website_status ] ) ) {
+			$class = 'iworks-license-gate-error';
+			if ( in_array( $website_status, array( 'added', 'unverified' ), true ) ) {
+				$class = 'iworks-license-gate-notice';
+			} elseif ( 'exists' === $website_status ) {
+				$class = 'iworks-license-gate-warning';
+			}
 			printf(
 				'<p class="%1$s">%2$s</p>',
-				esc_attr( in_array( $website_status, array( 'added', 'exists' ), true ) ? 'iworks-license-gate-notice' : ( 'unverified' === $website_status ? 'iworks-license-gate-notice' : 'iworks-license-gate-error' ) ),
+				esc_attr( $class ),
 				esc_html( $status_note[ $website_status ] )
 			);
 		}
 		?>
-		<h2><?php esc_html_e( 'Websites', 'iworks-license-gate' ); ?></h2>
-		<details class="wp-block-button is-style-outline is-style-outline--2 iworks-license-gate-add-website"<?php echo in_array( $website_status, array( 'invalid', 'limit', 'error', 'unverified' ), true ) ? ' open' : ''; ?>>
-			<summary class="wp-block-button__link wp-element-button iworks-license-gate-button"><?php esc_html_e( 'Add website', 'iworks-license-gate' ); ?></summary>
-			<form method="post" class="iworks-license-gate-form">
-				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
-				<input type="hidden" name="iworks_license_gate_action" value="add_website" />
-				<input type="hidden" name="iwlg_section" value="websites" />
-				<p>
-					<label for="iwlg-website-url"><?php esc_html_e( 'Website address', 'iworks-license-gate' ); ?></label>
-					<input type="url" name="site_url" id="iwlg-website-url" placeholder="https://example.com" required />
-				</p>
-				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'You can add any number of websites. The website name is fetched automatically from the page title. If the website is unreachable now, it will be added but flagged and re-checked automatically.', 'iworks-license-gate' ); ?></p>
-				<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Add website', 'iworks-license-gate' ); ?></button></div>
-			</form>
-		</details>
+		<div class="iworks-license-gate-websites-header">
+			<h2><?php esc_html_e( 'Websites', 'iworks-license-gate' ); ?></h2>
+			<button type="button" class="iworks-license-gate-button iwlg-add-website"><span aria-hidden="true">+ </span><?php esc_html_e( 'Add website', 'iworks-license-gate' ); ?></button>
+		</div>
 		<?php
 		if ( empty( $sites ) ) {
 			printf(
@@ -2105,7 +2206,7 @@ HTML;
 						<td><?php echo esc_html( ! empty( $site['products'] ) ? implode( ', ', $site['products'] ) : '—' ); ?></td>
 						<td>
 							<span class="iworks-license-gate-status iworks-license-gate-status-<?php echo esc_attr( $site['status'] ); ?>">
-								<?php echo esc_html( 'unverified' === $site['status'] ? __( 'unverified', 'iworks-license-gate' ) : $site['status'] ); ?>
+								<?php echo esc_html( 'unverified' === $site['status'] ? __( 'unverified', 'iworks-license-gate' ) : __( 'verified', 'iworks-license-gate' ) ); ?>
 							</span>
 						</td>
 						<td class="iworks-license-gate-actions">
@@ -2120,32 +2221,53 @@ HTML;
 									</button>
 								</form>
 							<?php endif; ?>
-							<details class="iworks-license-gate-edit-website">
-								<summary class="iworks-license-gate-icon iworks-license-gate-button" role="button" aria-label="<?php esc_attr_e( 'Edit website', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Edit', 'iworks-license-gate' ); ?>">
+							<button type="button" class="iworks-license-gate-icon iworks-license-gate-button iwlg-edit-website" role="button" aria-label="<?php esc_attr_e( 'Edit website', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Edit', 'iworks-license-gate' ); ?>" data-site="<?php echo esc_attr( '' !== (string) $site['title'] ? $site['title'] : $site['site_url'] ); ?>" data-title="<?php echo esc_attr( (string) $site['title'] ); ?>" data-url="<?php echo esc_attr( (string) $site['site_url'] ); ?>" data-site-id="<?php echo esc_attr( $site['id'] ); ?>">
 									<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M11.3 2.2a1.5 1.5 0 0 1 2.1 2.1L5.6 12.1l-3 .9.9-3 7.8-7.8ZM9.9 3.6l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-								</summary>
-								<form method="post" class="iworks-license-gate-form">
-									<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
-									<input type="hidden" name="iworks_license_gate_action" value="edit_website" />
-									<input type="hidden" name="site_id" value="<?php echo esc_attr( $site['id'] ); ?>" />
-									<input type="hidden" name="iwlg_section" value="websites" />
-									<p>
-										<label for="iwlg-edit-title-<?php echo esc_attr( $site['id'] ); ?>"><?php esc_html_e( 'Website name', 'iworks-license-gate' ); ?></label>
-										<input type="text" name="site_title" id="iwlg-edit-title-<?php echo esc_attr( $site['id'] ); ?>" value="<?php echo esc_attr( (string) $site['title'] ); ?>" />
-									</p>
-									<p>
-										<label for="iwlg-edit-url-<?php echo esc_attr( $site['id'] ); ?>"><?php esc_html_e( 'Website address', 'iworks-license-gate' ); ?></label>
-										<input type="url" name="site_url" id="iwlg-edit-url-<?php echo esc_attr( $site['id'] ); ?>" value="<?php echo esc_attr( (string) $site['site_url'] ); ?>" required />
-									</p>
-									<p class="iworks-license-gate-register-note"><?php esc_html_e( 'Changing the website address re-checks the site; the name is re-fetched from the page title unless you type your own.', 'iworks-license-gate' ); ?></p>
-									<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Save changes', 'iworks-license-gate' ); ?></button></div>
-								</form>
-							</details>
+							</button>
 						</td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
 		</table>
+		<dialog class="iworks-license-gate-dialog iwlg-add-website-dialog" aria-labelledby="iwlg-add-website-title"<?php echo in_array( $website_status, array( 'invalid', 'limit', 'error', 'unverified' ), true ) ? ' data-open="1"' : ''; ?>>
+			<form method="post" class="iworks-license-gate-form">
+				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+				<input type="hidden" name="iworks_license_gate_action" value="add_website" />
+				<input type="hidden" name="iwlg_section" value="websites" />
+				<h3 id="iwlg-add-website-title"><?php esc_html_e( 'Add website', 'iworks-license-gate' ); ?></h3>
+				<p>
+					<label for="iwlg-website-url"><?php esc_html_e( 'Website address', 'iworks-license-gate' ); ?></label>
+					<input type="url" name="site_url" id="iwlg-website-url" placeholder="https://example.com" required />
+				</p>
+				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'You can add any number of websites. The website name is fetched automatically from the page title. If the website is unreachable now, it will be added but flagged and re-checked automatically.', 'iworks-license-gate' ); ?></p>
+				<div class="iworks-license-gate-dialog-buttons">
+					<button type="button" class="iwlg-dialog-cancel"><?php esc_html_e( 'Cancel', 'iworks-license-gate' ); ?></button>
+					<button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Add website', 'iworks-license-gate' ); ?></button>
+				</div>
+			</form>
+		</dialog>
+		<dialog class="iworks-license-gate-dialog iwlg-edit-website-dialog" aria-labelledby="iwlg-edit-website-title">
+			<form method="post" class="iworks-license-gate-form">
+				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+				<input type="hidden" name="iworks_license_gate_action" value="edit_website" />
+				<input type="hidden" name="site_id" value="" />
+				<input type="hidden" name="iwlg_section" value="websites" />
+				<h3 id="iwlg-edit-website-title"><?php esc_html_e( 'Edit website', 'iworks-license-gate' ); ?></h3>
+				<p>
+					<label for="iwlg-edit-title"><?php esc_html_e( 'Website name', 'iworks-license-gate' ); ?></label>
+					<input type="text" name="site_title" id="iwlg-edit-title" value="" />
+				</p>
+				<p>
+					<label for="iwlg-edit-url"><?php esc_html_e( 'Website address', 'iworks-license-gate' ); ?></label>
+					<input type="url" name="site_url" id="iwlg-edit-url" value="" required />
+				</p>
+				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'Changing the website address re-checks the site; the name is re-fetched from the page title unless you type your own.', 'iworks-license-gate' ); ?></p>
+				<div class="iworks-license-gate-dialog-buttons">
+					<button type="button" class="iwlg-dialog-cancel"><?php esc_html_e( 'Cancel', 'iworks-license-gate' ); ?></button>
+					<button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Save changes', 'iworks-license-gate' ); ?></button>
+				</div>
+			</form>
+		</dialog>
 		<?php
 		return (string) ob_get_clean();
 	}
@@ -2209,6 +2331,32 @@ HTML;
 	}
 
 	/**
+	 * Masked license key with show and copy buttons.
+	 *
+	 * The key is masked like in the admin (first 8 characters + …);
+	 * the eye button reveals it, the copy button always copies the
+	 * full key.
+	 *
+	 * @since 1.0.0
+	 * @param string $license_key Full license key.
+	 * @return void
+	 */
+	private function render_license_key( string $license_key ) {
+		$masked = substr( $license_key, 0, 8 ) . '…';
+		?>
+		<span class="iworks-license-gate-key">
+			<code class="iwlg-key-value" data-key="<?php echo esc_attr( $license_key ); ?>" data-masked="<?php echo esc_attr( $masked ); ?>"><?php echo esc_html( $masked ); ?></code>
+			<button type="button" class="iworks-license-gate-icon iwlg-show-key" aria-label="<?php esc_attr_e( 'Show license key', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Show license key', 'iworks-license-gate' ); ?>" data-label-show="<?php esc_attr_e( 'Show license key', 'iworks-license-gate' ); ?>" data-label-hide="<?php esc_attr_e( 'Hide license key', 'iworks-license-gate' ); ?>" aria-pressed="false">
+				<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+			</button>
+			<button type="button" class="iworks-license-gate-copy" data-copy="<?php echo esc_attr( $license_key ); ?>" aria-label="<?php esc_attr_e( 'Copy license key to clipboard', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Copy to clipboard', 'iworks-license-gate' ); ?>">
+				<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5.5 5.5v-2a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-2M3.5 5.5h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+			</button>
+		</span>
+		<?php
+	}
+
+	/**
 	 * Orders section: purchase history derived from licenses.
 	 *
 	 * @since 1.0.0
@@ -2216,6 +2364,7 @@ HTML;
 	 */
 	private function render_section_orders(): string {
 		$my_licenses = $this->get_licenses_with_products();
+		$base_url    = add_query_arg( 'iwlg-section', 'orders', $this->get_portal_permalink() );
 		ob_start();
 		?>
 		<h2><?php esc_html_e( 'Orders', 'iworks-license-gate' ); ?></h2>
@@ -2227,27 +2376,91 @@ HTML;
 			);
 			return (string) ob_get_clean();
 		}
+		/**
+		 * Status filter (default: active only) and pagination.
+		 */
+		$statuses = array_values( array_unique( wp_list_pluck( $my_licenses, 'status' ) ) );
+		sort( $statuses );
+		$filter = isset( $_GET['iwlg-orders-filter'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-orders-filter'] ) ) : 'active'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! in_array( $filter, $statuses, true ) ) {
+			$filter = 'active';
+		}
+		$filtered = 'active' === $filter && ! in_array( 'active', $statuses, true )
+			? $my_licenses
+			: array_values(
+				array_filter(
+					$my_licenses,
+					static function ( $license ) use ( $filter ) {
+						return $filter === $license['status'];
+					}
+				)
+			);
+		if ( empty( $filtered ) ) {
+			$filtered = $my_licenses;
+			$filter   = '';
+		}
+		$per_page = 10;
+		$pages    = max( 1, intval( ceil( count( $filtered ) / $per_page ) ) );
+		$page     = isset( $_GET['iwlg-orders-page'] ) ? absint( wp_unslash( $_GET['iwlg-orders-page'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page     = min( max( 1, $page ), $pages );
+		$offset   = ( $page - 1 ) * $per_page;
 		?>
+		<?php if ( count( $statuses ) > 1 ) : ?>
+			<nav class="iworks-license-gate-filter" aria-label="<?php esc_attr_e( 'Filter orders by status', 'iworks-license-gate' ); ?>">
+				<?php foreach ( $statuses as $status ) : ?>
+					<a href="<?php echo esc_url( add_query_arg( 'iwlg-orders-filter', $status, $base_url ) ); ?>#iwlg-portal" class="<?php echo esc_attr( $status === $filter ? 'is-active' : '' ); ?>">
+						<?php echo esc_html( $status ); ?>
+					</a>
+				<?php endforeach; ?>
+			</nav>
+		<?php endif; ?>
 		<table class="iworks-license-gate-sites">
 			<thead>
 				<tr>
 					<th><?php esc_html_e( 'Date', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'License key', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Payment reference', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
-				<?php foreach ( $my_licenses as $license ) : ?>
+				<?php foreach ( array_slice( $filtered, $offset, $per_page ) as $license ) : ?>
 					<tr>
 						<td><?php echo esc_html( (string) $license['created_at'] ); ?></td>
 						<td><?php echo esc_html( $license['product'] ? $license['product']['name'] : '—' ); ?></td>
+						<td><?php $this->render_license_key( (string) $license['license_key'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped. ?></td>
 						<td><code><?php echo esc_html( (string) ( ! empty( $license['payment_reference'] ) ? $license['payment_reference'] : '—' ) ); ?></code></td>
-						<td><?php echo esc_html( $license['status'] ); ?></td>
+						<td>
+							<span class="iworks-license-gate-status iworks-license-gate-status-<?php echo esc_attr( $license['status'] ); ?>">
+								<?php echo esc_html( $license['status'] ); ?>
+							</span>
+						</td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
 		</table>
+		<?php if ( $pages > 1 ) : ?>
+			<nav class="iworks-license-gate-pagination" aria-label="<?php esc_attr_e( 'Orders pagination', 'iworks-license-gate' ); ?>">
+				<?php for ( $i = 1; $i <= $pages; $i++ ) : ?>
+					<a href="
+					<?php
+					echo esc_url(
+						add_query_arg(
+							array(
+								'iwlg-orders-filter' => $filter,
+								'iwlg-orders-page'   => $i,
+							),
+							$base_url
+						)
+					);
+					?>
+								#iwlg-portal" class="<?php echo esc_attr( $i === $page ? 'is-active' : '' ); ?>">
+						<?php echo esc_html( (string) $i ); ?>
+					</a>
+				<?php endfor; ?>
+			</nav>
+		<?php endif; ?>
 		<?php
 		return (string) ob_get_clean();
 	}

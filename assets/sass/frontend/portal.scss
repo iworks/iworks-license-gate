@@ -101,6 +101,7 @@
 	}
 
 	.iworks-license-gate-notice,
+	.iworks-license-gate-warning,
 	.iworks-license-gate-error {
 		margin: 0 0 1.25rem;
 		padding: 12px;
@@ -112,10 +113,49 @@
 		border-left: 4px solid #46b450;
 	}
 
+	.iworks-license-gate-warning {
+		background: #fff8e5;
+		border-left: 4px solid #dba617;
+	}
+
 	.iworks-license-gate-error {
 		padding: 12px;
 		background: #fbeaea;
 		border-left: 4px solid #dc3232;
+	}
+
+	.iworks-license-gate-dialog {
+		border: 1px solid var(--wp--preset--color--base, #fff);
+		border-radius: 10px;
+		padding: 20px;
+		max-width: 26rem;
+		width: calc(100% - 2rem);
+		box-shadow: var(
+			--wp--preset--shadow--soft,
+			0 2px 8px rgba(0, 0, 0, 0.08)
+		);
+
+		&::backdrop {
+			background: rgba(0, 0, 0, 0.4);
+		}
+
+		h3 {
+			margin: 0 0 1rem;
+		}
+
+		.iworks-license-gate-dialog-buttons {
+			display: flex;
+			justify-content: space-between;
+			margin-top: 1.25rem;
+
+			.iwlg-dialog-cancel {
+				min-width: 8rem;
+			}
+
+			button {
+				margin: 0;
+			}
+		}
 	}
 
 	// Registration toggle (logged-out view) — same visible card width as the
@@ -345,6 +385,33 @@
 			cursor: pointer;
 		}
 
+		// Websites section header: title left, add button right.
+		.iworks-license-gate-websites-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 1rem;
+
+			h2 {
+				margin: 0;
+			}
+
+			.iwlg-add-website {
+				padding: 0.45rem 1.1rem;
+				border: 1px solid currentColor;
+				border-radius: var(--scm-button-border-radius, 10px);
+				background: transparent;
+				color: inherit;
+				font: inherit;
+				font-weight: 500;
+				cursor: pointer;
+
+				&:hover {
+					background: rgba(0, 0, 0, 0.05);
+				}
+			}
+		}
+
 		// License key with copy-to-clipboard button.
 		.iworks-license-gate-key {
 			display: inline-flex;
@@ -418,6 +485,46 @@
 				margin: 0;
 				vertical-align: middle;
 			}
+
+			button,
+			[role="button"] {
+				vertical-align: middle;
+			}
+		}
+
+		// Status filter and pagination in the orders section.
+		.iworks-license-gate-filter,
+		.iworks-license-gate-pagination {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.5rem;
+			margin: 0 0 1rem;
+
+			a {
+				display: inline-block;
+				padding: 0.3rem 0.9rem;
+				border: 1px solid var(--wp--preset--color--accent-6, #0a0a0a33);
+				border-radius: 999px;
+				text-decoration: none;
+				color: var(--wp--preset--color--contrast, #000000bf);
+				font-size: 0.9em;
+
+				&:hover {
+					border-color: var(--wp--preset--color--accent-3, #000);
+					color: var(--wp--preset--color--accent-3, #000);
+				}
+
+				&.is-active {
+					background: var(--wp--preset--color--accent-3, #000);
+					border-color: var(--wp--preset--color--accent-3, #000);
+					color: var(--wp--preset--color--base, #fff);
+				}
+			}
+		}
+
+		.iworks-license-gate-pagination {
+			justify-content: flex-start;
+			margin: 1rem 0 0;
 		}
 
 		.iworks-license-gate-copy {

@@ -427,6 +427,14 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		);
 		$subject      = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $subject );
 		$body         = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $body );
+		/**
+		 * Prefix the subject with the site name, like the core
+		 * notifications do — it identifies the sender at a glance.
+		 */
+		$site_name = (string) $placeholders['{site_name}'];
+		if ( '' !== $site_name && ! str_starts_with( $subject, '[' . $site_name . ']' ) ) {
+			$subject = '[' . $site_name . '] ' . $subject;
+		}
 		return wp_mail( $user->user_email, $subject, $body );
 	}
 

@@ -481,11 +481,34 @@ class iworks_iworks_license_gate_base {
 				$footer
 			);
 		}
-		$out  = '<div style="max-width:560px;margin:0 auto;padding:24px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.6;color:#1e1e1e;background:#ffffff;border:1px solid #e2e4e7;border-radius:8px;">';
+		/**
+		 * Branded header: site logo (custom logo, falling back to the
+		 * site icon) next to the site title.
+		 */
+		$logo_url = '';
+		if ( has_custom_logo() ) {
+			$logo_url = (string) wp_get_attachment_image_url( (int) get_theme_mod( 'custom_logo' ), 'medium' );
+		}
+		if ( '' === $logo_url ) {
+			$icon_id  = (int) get_option( 'site_icon' );
+			$logo_url = $icon_id ? (string) wp_get_attachment_image_url( $icon_id, 'thumbnail' ) : '';
+		}
+		$header = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;"><tr>';
+		if ( '' !== $logo_url ) {
+			$header .= '<td style="padding:0 8px 0 0;vertical-align:middle;"><img src="' . esc_url( $logo_url ) . '" alt="' . esc_attr( $site_name ) . '" width="40" height="40" style="display:block;border:none;max-height:40px;" /></td>';
+		}
+		$header .= '<td style="padding:0;vertical-align:middle;"><span style="font-size:22px;font-weight:700;line-height:1.2;color:#1d2327;">' . esc_html( $site_name ) . '</span></td>';
+		$header .= '</tr></table>';
+		/**
+		 * Layout: gray page, white content card, small footer.
+		 */
+		$out  = '<div style="background:#f0f0f1;padding:32px 16px;font-family:-apple-system,Segoe UI,Roboto,sans-serif;">';
+		$out .= '<div style="text-align:center;padding:0 0 24px;">' . $header . '</div>';
+		$out .= '<div style="box-sizing:border-box;max-width:560px;margin:0 auto;padding:32px;font-size:15px;line-height:1.6;color:#1e1e1e;background:#ffffff;border:1px solid #e2e4e7;border-radius:8px;">';
 		$out .= $html;
+		$out .= '</div>';
 		if ( '' !== $footer ) {
-			$out .= '<hr style="margin:20px 0;border:none;border-top:1px solid #e2e4e7;" />';
-			$out .= '<p style="margin:0;font-size:12px;line-height:1.5;color:#757575;">' . wp_kses_post( $footer ) . '</p>';
+			$out .= '<div style="max-width:560px;margin:0 auto;padding:16px 8px 0;text-align:center;font-size:12px;line-height:1.5;color:#757575;">' . wp_kses_post( $footer ) . '</div>';
 		}
 		$out .= '</div>';
 		return $out;
