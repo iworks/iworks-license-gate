@@ -43,13 +43,11 @@ class TestPortalPasswordReset extends WP_UnitTestCase {
 		require_once dirname( __DIR__, 2 ) . '/includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php';
 		$this->portal = new iworks_iworks_license_gate_portal();
 		add_filter(
-			'pre_wp_mail',
-			function ( $return, $atts ) {
+			'wp_mail',
+			function ( $atts ) {
 				$this->emails[] = $atts;
-				return true;
-			},
-			10,
-			2
+				return $atts;
+			}
 		);
 		/**
 		 * Capture the redirect target; the exception stops the exit
@@ -68,7 +66,7 @@ class TestPortalPasswordReset extends WP_UnitTestCase {
 	 * Tear down.
 	 */
 	public function tear_down(): void {
-		remove_all_filters( 'pre_wp_mail' );
+		remove_all_filters( 'wp_mail' );
 		remove_all_filters( 'wp_redirect' );
 		$_POST    = array();
 		$_GET     = array();

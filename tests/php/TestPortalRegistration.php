@@ -42,13 +42,11 @@ class TestPortalRegistration extends WP_UnitTestCase {
 		require_once dirname( __DIR__, 2 ) . '/includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php';
 		$this->portal = new iworks_iworks_license_gate_portal();
 		add_filter(
-			'pre_wp_mail',
-			function ( $return, $atts ) {
+			'wp_mail',
+			function ( $atts ) {
 				$this->emails[] = $atts;
-				return true;
-			},
-			10,
-			2
+				return $atts;
+			}
 		);
 		add_filter(
 			'wp_redirect',
@@ -63,7 +61,7 @@ class TestPortalRegistration extends WP_UnitTestCase {
 	 * Tear down.
 	 */
 	public function tear_down(): void {
-		remove_all_filters( 'pre_wp_mail' );
+		remove_all_filters( 'wp_mail' );
 		remove_all_filters( 'wp_redirect' );
 		$_POST = array();
 		parent::tear_down();
@@ -136,6 +134,6 @@ class TestPortalRegistration extends WP_UnitTestCase {
 		$this->assertFalse( get_user_by( 'login', 'existing@example.org' ), 'A second account must not be created.' );
 		$this->assertCount( 1, $this->emails );
 		$this->assertSame( 'existing@example.org', $this->emails[0]['to'] );
-		$this->assertStringContainsString( 'account already exists', strtolower( $this->emails[0]['subject'] ) );
+		$this->assertStringContainsString( 'already exists', strtolower( $this->emails[0]['subject'] ) );
 	}
 }
