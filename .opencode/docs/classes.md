@@ -405,7 +405,8 @@ WP Simple Pay (Stripe) integration:
 ### class-iworks-iworks-license-gate-accounts.php
 
 Email confirmation (meta keys `_iw_license_gate_confirmed/_token/_registered/
-_reminders`):
+_reminders/_warned` — the last two now store the `Y-m-d` day the email was
+sent):
 
 - `mark_new_account()` on `iworks-license-gate/account/created` → stores
   registration time + token, sends the confirmation email.
@@ -419,10 +420,19 @@ _reminders`):
   notice (must NOT reuse the `iwlg-confirm` var — it re-triggers the
   handler and loops). Success/failure notices render in both portal views
   (logged-in `render_section()` and `render_logged_out()`).
-- Daily cron: reminders at `confirm_reminder_days` (CSV, e.g. `7,10`) and
-  **deletion** of unconfirmed accounts after `confirm_delete_days` (default
-  14, 0 = off). Deletion keeps licenses (they carry owner_email and re-attach
-  when the account is recreated with the same email).
+- Daily cron (`run_daily()`) for unconfirmed accounts (settings in the
+  **Users** tab; email texts under **Email Messages → Account confirmation**):
+    - **One-time reminder:** a fresh confirmation email after
+      `confirm_resend_days` days (default 14, 0 = off; sent once, not
+      repeated), deduplicated by the Y-m-d value in `_reminders`.
+    - **Deletion warning** at `confirm_delete_days` − 3 days (delete period
+        > 4) or − 1 day (period 3–4); **no warning when the period is < 3
+        > days**. Deduplicated via `_warned`.
+    - **Deletion** after `confirm_delete_days` (default 14, 0 = off): the
+      "account deleted" email (`confirm_delete_subject/_body`) is sent
+      first, then the account is deleted. Deletion keeps licenses (they
+      carry owner_email and re-attach when the account is recreated with
+      the same email).
 
 **Roles (1.2.0):** static helpers on the accounts class:
 

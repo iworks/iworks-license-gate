@@ -81,12 +81,20 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	const META_REGISTERED = '_iw_license_gate_registered';
 
 	/**
-	 * User meta key: number of reminders sent.
+	 * User meta key: day (Y-m-d) the last confirmation reminder was sent.
 	 *
 	 * @since 1.0.0
 	 * @var string
 	 */
 	const META_REMINDERS = '_iw_license_gate_confirm_reminders';
+
+	/**
+	 * User meta key: day (Y-m-d) the deletion warning was sent.
+	 *
+	 * @since 1.4.0
+	 * @var string
+	 */
+	const META_WARNED = '_iw_license_gate_delete_warned';
 
 	/**
 	 * Query var for the confirmation link.
@@ -355,15 +363,15 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	}
 
 	/**
-	 * Daily cron: reminders for unconfirmed accounts and cleanup.
+	 * Daily cron: reminders, warnings and cleanup for unconfirmed accounts.
 	 *
 	 * @since 1.0.0
 	 * @return void
 	 */
 	public function run_daily() {
-		$reminder_days = $this->get_days_list( 'confirm_reminder_days' );
-		$delete_days   = intval( $this->get_option_value( 'confirm_delete_days' ) );
-		$users         = get_users(
+		$resend_days = intval( $this->get_option_value( 'confirm_resend_days' ) );
+		$delete_days = intval( $this->get_option_value( 'confirm_delete_days' ) );
+		$users       = get_users(
 			array(
 				'meta_key'   => self::META_CONFIRMED, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 				'meta_value' => '0', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
@@ -376,24 +384,165 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			if ( '' === $registered ) {
 				continue;
 			}
-			$age_days = floor( ( time() - strtotime( $registered ) ) / DAY_IN_SECONDS );
+			$age_days = (int) floor( ( time() - strtotime( $registered ) ) / DAY_IN_SECONDS );
 			/**
-			 * Reminder emails.
+			 * One-time reminder: a fresh confirmation email after N days
+			 * (not repeated), before the account is deleted.
 			 */
-			if ( in_array( intval( $age_days ), $reminder_days, true ) ) {
-				$count = intval( get_user_meta( $user->ID, self::META_REMINDERS, true ) );
-				if ( $count < count( $reminder_days ) ) {
-					$this->send_confirmation_email( intval( $user->ID ), true );
-					update_user_meta( $user->ID, self::META_REMINDERS, $count + 1 );
+			if ( $resend_days > 0 && $age_days >= $resend_days ) {
+				$this->send_once_daily( intval( $user->ID ), self::META_REMINDERS, 'confirmation_reminder' );
+			}
+			/**
+			 * Deletion warning before the deadline. A short delete period
+			 * (fewer than 3 days) gives no useful lead time, so no warning
+			 * is sent there.
+			 */
+			if ( $delete_days >= 3 ) {
+				$warn_days = ( $delete_days > 4 ) ? 3 : 1;
+				if ( $age_days === $delete_days - $warn_days ) {
+					$this->send_once_daily( intval( $user->ID ), self::META_WARNED, 'deletion_warning' );
 				}
 			}
 			/**
-			 * Delete long-unconfirmed accounts (licenses are kept).
+			 * Delete long-unconfirmed accounts: the deletion email goes
+			 * out first, licenses are kept.
 			 */
 			if ( $delete_days > 0 && $age_days >= $delete_days ) {
+				$this->send_account_deleted_email( intval( $user->ID ) );
 				$this->delete_unconfirmed( intval( $user->ID ) );
 			}
 		}
+	}
+
+	/**
+	 * Send a lifecycle email at most once per day.
+	 *
+	 * The meta key stores the day the email was last sent; a stale
+	 * count from the old reminder logic simply counts as "not sent
+	 * today", so nothing is lost on upgrade.
+	 *
+	 * @since 1.4.0
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $meta    Meta key guarding the send.
+	 * @param string $kind    Email kind: 'confirmation_reminder' or 'deletion_warning'.
+	 * @return void
+	 */
+	private function send_once_daily( int $user_id, string $meta, string $kind ) {
+		$today      = gmdate( 'Y-m-d' );
+		$meta_value = (string) get_user_meta( $user_id, $meta, true );
+		if ( $today === $meta_value ) {
+			return;
+		}
+		$sent = false;
+		if ( 'confirmation_reminder' === $kind ) {
+			$sent = $this->send_confirmation_email( $user_id, true );
+		} elseif ( 'deletion_warning' === $kind ) {
+			$sent = $this->send_delete_warning_email( $user_id );
+		}
+		if ( $sent ) {
+			update_user_meta( $user_id, $meta, $today );
+		}
+	}
+
+	/**
+	 * Send the "account will be deleted" warning email.
+	 *
+	 * @since 1.4.0
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool
+	 */
+	private function send_delete_warning_email( int $user_id ): bool {
+		$user = get_user_by( 'id', $user_id );
+		if ( ! $user ) {
+			return false;
+		}
+		$delete_days = intval( $this->get_option_value( 'confirm_delete_days' ) );
+		$days_left   = max( 1, $delete_days - (int) floor( ( time() - strtotime( (string) get_user_meta( $user_id, self::META_REGISTERED, true ) ) ) / DAY_IN_SECONDS ) );
+		$url         = $this->get_confirmation_url( $user_id );
+		if ( '' === $url ) {
+			return false;
+		}
+		return $this->send_lifecycle_email(
+			$user,
+			'confirm_delete_warn_subject',
+			'confirm_delete_warn_body',
+			array(
+				'{confirm_url}' => $url,
+				'{days}'        => (string) $days_left,
+			),
+			array( '{confirm_url}' )
+		);
+	}
+
+	/**
+	 * Send the "account was deleted" email.
+	 *
+	 * @since 1.4.0
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool
+	 */
+	private function send_account_deleted_email( int $user_id ): bool {
+		$user = get_user_by( 'id', $user_id );
+		if ( ! $user ) {
+			return false;
+		}
+		return $this->send_lifecycle_email(
+			$user,
+			'confirm_delete_subject',
+			'confirm_delete_body',
+			array(
+				'{register_url}' => $this->get_portal_url(),
+			),
+			array( '{register_url}' )
+		);
+	}
+
+	/**
+	 * Send a lifecycle email through the branded template.
+	 *
+	 * Reads subject and body from the given options, replaces the
+	 * placeholders and prefixes the subject with the site name.
+	 *
+	 * @since 1.4.0
+	 *
+	 * @param WP_User $user               Recipient.
+	 * @param string  $subject_option     Option holding the subject.
+	 * @param string  $body_option        Option holding the body.
+	 * @param array   $extra_placeholders Additional placeholders.
+	 * @param array   $url_placeholders   Placeholders rendered as links.
+	 * @return bool
+	 */
+	private function send_lifecycle_email( WP_User $user, string $subject_option, string $body_option, array $extra_placeholders = array(), array $url_placeholders = array() ): bool {
+		$subject = (string) $this->get_option_value( $subject_option );
+		$body    = (string) $this->get_option_value( $body_option );
+		if ( '' === $subject || '' === $body ) {
+			return false;
+		}
+		$site_name    = (string) get_bloginfo( 'name' );
+		$placeholders = array_merge(
+			array(
+				'{email}'     => $user->user_email,
+				'{site_name}' => $site_name,
+			),
+			$extra_placeholders
+		);
+		$subject      = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $subject );
+		if ( '' !== $site_name && ! str_starts_with( $subject, '[' . $site_name . ']' ) ) {
+			$subject = '[' . $site_name . '] ' . $subject;
+		}
+		return (bool) wp_mail(
+			$user->user_email,
+			$subject,
+			$this->build_email_html(
+				$body,
+				$placeholders,
+				$url_placeholders
+			),
+			$this->get_email_headers()
+		);
 	}
 
 	/**
@@ -484,22 +633,6 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			),
 			$this->get_email_headers()
 		);
-	}
-
-	/**
-	 * Parse a comma-separated days option into a list of integers.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param string $name Option name.
-	 * @return int[]
-	 */
-	private function get_days_list( string $name ): array {
-		$raw = (string) $this->get_option_value( $name );
-		if ( '' === trim( $raw ) ) {
-			return array();
-		}
-		return array_filter( array_map( 'intval', array_map( 'trim', explode( ',', $raw ) ) ) );
 	}
 
 	/**

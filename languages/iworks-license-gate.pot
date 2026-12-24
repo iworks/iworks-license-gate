@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T20:33:09+00:00\n"
+"POT-Creation-Date: 2026-12-24T08:17:43+00:00\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
@@ -130,63 +130,89 @@ msgstr ""
 msgid "Show a registration form next to the login form on the [license-gate-portal] shortcode. New accounts get a password-set link by email and must confirm their address."
 msgstr ""
 
-#: etc/options.php:199
+#: etc/options.php:196
+#: etc/options.php:338
+msgid "Unconfirmed Accounts"
+msgstr ""
+
+#: etc/options.php:202
+msgid "Resend confirmation email after"
+msgstr ""
+
+#: etc/options.php:203
+#: etc/options.php:214
+msgid "days"
+msgstr ""
+
+#: etc/options.php:204
+msgid "Unconfirmed accounts get one more confirmation email after N days, before they are deleted. Use 0 to disable."
+msgstr ""
+
+#: etc/options.php:213
+msgid "Delete unconfirmed accounts after"
+msgstr ""
+
+#: etc/options.php:215
+msgid "Licenses are kept and re-attach if the account is recreated with the same email. Use 0 to disable."
+msgstr ""
+
+#: etc/options.php:226
 msgid "Pages"
 msgstr ""
 
-#: etc/options.php:209
+#: etc/options.php:236
 msgid "No portal page selected."
 msgstr ""
 
-#: etc/options.php:210
+#: etc/options.php:237
 msgid "The \"My Licenses\" page will not display any portal content until you select a page below."
 msgstr ""
 
-#: etc/options.php:218
+#: etc/options.php:245
 msgid "Customer portal"
 msgstr ""
 
-#: etc/options.php:219
+#: etc/options.php:246
 msgid "Page containing the [license-gate-portal] shortcode. Used for portal redirects and links in emails."
 msgstr ""
 
-#: etc/options.php:230
+#: etc/options.php:257
 msgid "Stripe (WP Simple Pay)"
 msgstr ""
 
-#: etc/options.php:243
+#: etc/options.php:270
 msgid "Email Messages"
 msgstr ""
 
-#: etc/options.php:248
+#: etc/options.php:275
 msgid "Renewal reminders"
 msgstr ""
 
-#: etc/options.php:254
+#: etc/options.php:281
 msgid "Send reminders (days before expiry)"
 msgstr ""
 
-#: etc/options.php:255
+#: etc/options.php:282
 msgid "Comma-separated list, e.g. 14,7,1. Leave empty to disable."
 msgstr ""
 
-#: etc/options.php:264
+#: etc/options.php:291
 msgid "Renewal reminder subject"
 msgstr ""
 
-#: etc/options.php:267
+#: etc/options.php:294
 msgid "Your license expires soon"
 msgstr ""
 
-#: etc/options.php:273
+#: etc/options.php:300
 msgid "Renewal reminder body"
 msgstr ""
 
-#: etc/options.php:274
+#: etc/options.php:301
 msgid "Placeholders: {key}, {email}, {expiry}, {days}, {site_name}, {portal_url}, {product}"
 msgstr ""
 
-#: etc/options.php:277
+#: etc/options.php:304
 msgid ""
 "Hello!\n"
 "\n"
@@ -198,43 +224,27 @@ msgid ""
 "{site_name}"
 msgstr ""
 
-#: etc/options.php:286
+#: etc/options.php:313
 msgid "Account confirmation"
 msgstr ""
 
-#: etc/options.php:292
-msgid "Send confirmation reminders (days after registration)"
-msgstr ""
-
-#: etc/options.php:293
-msgid "Comma-separated list, e.g. 7,10. Leave empty to disable."
-msgstr ""
-
-#: etc/options.php:302
-msgid "Delete unconfirmed accounts after (days)"
-msgstr ""
-
-#: etc/options.php:303
-msgid "Licenses are kept and re-attach if the account is recreated with the same email. Use 0 to disable."
-msgstr ""
-
-#: etc/options.php:312
+#: etc/options.php:319
 msgid "Confirmation email subject"
 msgstr ""
 
-#: etc/options.php:315
+#: etc/options.php:322
 msgid "Please confirm your account"
 msgstr ""
 
-#: etc/options.php:321
+#: etc/options.php:328
 msgid "Confirmation email body"
 msgstr ""
 
-#: etc/options.php:322
+#: etc/options.php:329
 msgid "Placeholders: {confirm_url}, {email}, {site_name}"
 msgstr ""
 
-#: etc/options.php:325
+#: etc/options.php:332
 msgid ""
 "Hello!\n"
 "\n"
@@ -245,39 +255,95 @@ msgid ""
 "{site_name}"
 msgstr ""
 
-#: etc/options.php:334
-msgid "License key delivery email"
-msgstr ""
-
-#: etc/options.php:340
-msgid "Email footer"
-msgstr ""
-
-#: etc/options.php:341
-msgid "Appended to every email sent by the plugin. Placeholders: {site_name}, {portal_url}, {email}"
-msgstr ""
-
 #: etc/options.php:344
-msgid "This email was sent to {email} by {site_name}.<br />Manage your licenses in the <a href=\"{portal_url}\">customer portal</a>."
+msgid "Deletion warning subject"
 msgstr ""
 
-#: etc/options.php:351
-msgid "Key delivery subject"
+#: etc/options.php:347
+msgid "Your account will be deleted soon"
+msgstr ""
+
+#: etc/options.php:353
+msgid "Deletion warning body"
 msgstr ""
 
 #: etc/options.php:354
-msgid "Your license key"
+msgid "Placeholders: {confirm_url}, {days}, {email}, {site_name}"
 msgstr ""
 
-#: etc/options.php:360
-msgid "Key delivery body"
-msgstr ""
-
-#: etc/options.php:361
-msgid "Placeholders: {key}, {email}, {expiry}, {site_name}, {portal_url}"
+#: etc/options.php:357
+msgid ""
+"Hello!\n"
+"\n"
+"Your account was not confirmed. If you do not confirm it within {days} days, the account will be deleted.\n"
+"\n"
+"Confirm now: {confirm_url}\n"
+"\n"
+"Best,\n"
+"{site_name}"
 msgstr ""
 
 #: etc/options.php:364
+msgid "Account deleted subject"
+msgstr ""
+
+#: etc/options.php:367
+msgid "Your account was deleted"
+msgstr ""
+
+#: etc/options.php:373
+msgid "Account deleted body"
+msgstr ""
+
+#: etc/options.php:374
+msgid "Placeholders: {register_url}, {email}, {site_name}"
+msgstr ""
+
+#: etc/options.php:377
+msgid ""
+"Hello!\n"
+"\n"
+"Your account was not confirmed in time and has been deleted. Your licenses are safe and will be re-attached if you register again with the same email address.\n"
+"\n"
+"Register again: {register_url}\n"
+"\n"
+"Best,\n"
+"{site_name}"
+msgstr ""
+
+#: etc/options.php:386
+msgid "License key delivery email"
+msgstr ""
+
+#: etc/options.php:392
+msgid "Email footer"
+msgstr ""
+
+#: etc/options.php:393
+msgid "Appended to every email sent by the plugin. Placeholders: {site_name}, {portal_url}, {email}"
+msgstr ""
+
+#: etc/options.php:396
+msgid "This email was sent to {email} by {site_name}.<br />Manage your licenses in the <a href=\"{portal_url}\">customer portal</a>."
+msgstr ""
+
+#: etc/options.php:403
+msgid "Key delivery subject"
+msgstr ""
+
+#: etc/options.php:406
+msgid "Your license key"
+msgstr ""
+
+#: etc/options.php:412
+msgid "Key delivery body"
+msgstr ""
+
+#: etc/options.php:413
+msgid "Placeholders: {key}, {email}, {expiry}, {site_name}, {portal_url}"
+msgstr ""
+
+#: etc/options.php:416
 msgid ""
 "Hello!\n"
 "\n"
@@ -291,27 +357,27 @@ msgid ""
 "{site_name}"
 msgstr ""
 
-#: etc/options.php:373
+#: etc/options.php:425
 msgid "License key resend email"
 msgstr ""
 
-#: etc/options.php:379
+#: etc/options.php:431
 msgid "Key resend subject"
 msgstr ""
 
-#: etc/options.php:382
+#: etc/options.php:434
 msgid "Your license key (reminder)"
 msgstr ""
 
-#: etc/options.php:388
+#: etc/options.php:440
 msgid "Key resend body"
 msgstr ""
 
-#: etc/options.php:389
+#: etc/options.php:441
 msgid "Placeholders: {key}, {product}, {email}, {expiry}, {site_name}, {portal_url}"
 msgstr ""
 
-#: etc/options.php:392
+#: etc/options.php:444
 msgid ""
 "Hello!\n"
 "\n"
@@ -357,22 +423,22 @@ msgstr ""
 msgid "iWorks License Gate mode"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:135
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:138
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:143
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:146
 msgid "Customer (IWL)"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:141
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:144
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:149
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:152
 msgid "Awaiting (IWL)"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:532
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:665
 msgid "This can also be the first password you chose after confirming your account. In that case, no action is needed — you can log in with your new password."
 msgstr ""
 
 #. translators: %s: User login name.
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:551
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:684
 #, php-format
 msgid "Password changed for user: %s"
 msgstr ""
@@ -434,7 +500,7 @@ msgid "Requires PHP %s"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:166
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2764
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2802
 msgid "Download"
 msgstr ""
 
@@ -459,17 +525,17 @@ msgid "Download the free version of the plugin"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:103
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2862
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2933
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2900
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2971
 msgid "Date"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:104
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:57
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2638
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2750
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2863
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2936
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2676
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2788
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2901
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2974
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:494
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:604
 #: includes/iworks/iworks-license-gate/blocks/plugin/index.js:29
@@ -477,7 +543,7 @@ msgid "Product"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-downloads-list-table.php:105
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2752
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2790
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1140
 msgid "Version"
 msgstr ""
@@ -523,7 +589,7 @@ msgid "Key"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:58
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2515
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2553
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:606
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:615
 msgid "Site"
@@ -535,9 +601,9 @@ msgid "Owner"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:60
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2516
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2639
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2866
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2554
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2677
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2904
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:483
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:603
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:618
@@ -566,8 +632,8 @@ msgid "Copy license key"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses-list-table.php:179
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2666
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3145
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2704
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3183
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:748
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1158
 msgid "Edit"
@@ -681,54 +747,54 @@ msgstr ""
 msgid "The file must be inside the configured storage directory."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:264
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:302
 msgid "iWorks License Gate:"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:265
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:303
 msgid "no customer portal page is selected, so the \"My Account\" page will not display."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:267
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:305
 msgid "Select it in Settings → Pages."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:777
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:815
 msgid "Please log in first."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:781
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2974
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3056
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:819
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3012
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3094
 msgid "Please enter a valid NIP number."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:794
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3077
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3094
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:832
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3115
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3132
 msgid "Could not reach the registry. Please try again later."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:799
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:837
 msgid "No company found for this NIP in the VAT white list."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1133
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1171
 msgid "You do not have access to this download."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1141
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1179
 msgid "The package file is not available. Please contact support."
 msgstr ""
 
 #. translators: %s: Site title.
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1232
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1270
 #, php-format
 msgid "[%s] An account with this email already exists"
 msgstr ""
 
 #. translators: %s: Site title.
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1235
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1273
 #, php-format
 msgid ""
 "Hello,\n"
@@ -743,503 +809,503 @@ msgid ""
 "If this was not you, you can safely ignore this message — no changes were made to your account."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1476
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1514
 msgid "Account menu"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1490
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1528
 msgid "Log out"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1776
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1814
 msgid "Working…"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1777
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1815
 msgid "Copied!"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2050
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2088
 msgid "We sent the license key to your email address. If you do not see it, look in the spam folder."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2051
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2089
 msgid "The email could not be sent. Please try again later or contact support."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2052
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2090
 msgid "The plugin disconnected the website from the license."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2053
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2091
 msgid "The website was deleted."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2054
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2092
 msgid "This website is connected to a product. If you want to delete it, disconnect it first."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2105
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2143
 msgid "Subscriptions"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2109
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2604
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2147
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2642
 msgid "Websites"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2113
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2737
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2151
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2775
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:298
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:299
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:350
 msgid "Downloads"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2117
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2812
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2155
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2850
 msgid "Orders"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2121
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2986
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2159
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3024
 msgid "Billing Data"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2125
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3187
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2163
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3225
 msgid "Profile"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2129
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2920
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2167
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2958
 msgid "Payments"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2160
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3233
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2198
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3271
 msgid "New password"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2164
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3237
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2202
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3275
 msgid "Repeat new password"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2168
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2206
 msgid "Set new password"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2169
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2207
 msgid "This link works only once. After saving, you will be logged in."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2188
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2226
 msgid "Check your email. We sent you a link to set your password and confirm your account."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2193
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2231
 msgid "Please enter a valid email address."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2198
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2236
 msgid "Too many registration attempts. Please try again later."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2205
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2243
 msgid "We confirmed your email address. Thank you! You can now log in."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2211
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2356
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2249
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2394
 msgid "This confirmation link is no longer valid. Your account may already be confirmed — try logging in."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2223
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2261
 msgid "If that email address is in our system, we sent you a link to set a new password. Check the spam folder too."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2228
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2266
 msgid "This password reset link is no longer valid. You can request a new link below."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2233
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2271
 msgid "The passwords do not match. Please try again."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2238
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2585
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2276
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2623
 msgid "Something went wrong. Please try again."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2243
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2281
 msgid "Too many attempts. Please try again later."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2261
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2299
 msgid "Invalid username or password. Please try again."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2272
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2310
 msgid "Existing account? Log in"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2278
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3189
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2316
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3227
 msgid "Email"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2284
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2322
 msgid "Forgot your password?"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2288
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2314
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2326
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2352
 msgid "Email address"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2292
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2330
 msgid "Send reset link"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2293
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2331
 msgid "We will email you a link to set a new password."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2301
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2310
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2327
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2339
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2348
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2365
 msgid "No account yet? Register"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2303
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2341
 msgid "Account creation is currently disabled. Licenses are delivered by email only — after your purchase you will receive your license key at the email address used for payment."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2318
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2356
 msgid "Register"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2319
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2357
 msgid "We will email you a link to set your password. After purchase your licenses will appear here automatically."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2329
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2367
 msgid "Registration on the portal is currently disabled. Please contact us if you need an account."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2350
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2388
 msgid "We confirmed your email address. Thank you! You can now log in — use \"Lost your password?\" to set your password for the first time."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2421
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2459
 msgid "You have no subscriptions yet."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2456
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2494
 msgid "Filter subscriptions by status"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2492
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2530
 msgid "License"
 msgstr ""
 
 #. translators: %s: expiry date
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2502
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2540
 #, php-format
 msgid "Valid until %s"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2509
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2547
 msgid "No sites are connected to this license."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2514
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2636
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2699
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2552
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2674
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2737
 msgid "Website name"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2517
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2555
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:619
 msgid "Last check"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2535
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2573
 msgid "Deactivate"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2548
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2586
 msgid "Resend key by email"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2580
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2618
 msgid "Website added and verified."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2581
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2619
 msgid "Website added, but we could not confirm that it is reachable. We flagged it. We will check it again automatically."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2582
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2620
 msgid "Please enter a valid website address."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2583
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2621
 msgid "This website is already in your list."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2584
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2622
 msgid "Each subscription can be connected to one website. All your subscriptions already have one."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2605
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2679
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2687
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2643
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2717
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2725
 msgid "Add website"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2611
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2649
 msgid "No websites connected yet."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2637
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2675
 msgid "Website"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2651
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2689
 msgid "unverified"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2651
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2689
 msgid "verified"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2661
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2699
 msgid "Delete website"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2661
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2699
 msgid "Delete this website permanently?"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2661
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2686
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2708
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3241
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2699
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2724
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2746
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3279
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1223
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1281
 msgid "Cancel"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2661
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3151
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2699
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3189
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:749
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1160
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1281
 msgid "Delete"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2666
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2697
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2704
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2735
 msgid "Edit website"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2681
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2703
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2719
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2741
 msgid "Website address"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2684
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2722
 msgid "You can add any number of websites. The website name is fetched automatically from the page title. If the website is unreachable now, it will be added but flagged and re-checked automatically."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2706
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2744
 msgid "Changing the website address re-checks the site; the name is re-fetched from the page title unless you type your own."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2709
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2747
 msgid "Save changes"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2742
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2780
 msgid "No downloads available. Purchase a license first."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2751
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2789
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:677
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:763
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:856
 msgid "Type"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2791
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2829
 msgid "Show license key"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2791
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2829
 msgid "Hide license key"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2794
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2832
 msgid "Copy license key to clipboard"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2794
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2832
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:770
 msgid "Copy to clipboard"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2817
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2855
 msgid "No orders yet."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2851
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2889
 msgid "Filter orders by status"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2864
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2902
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:479
 msgid "License key"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2865
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2934
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2903
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2972
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:566
 msgid "Payment reference"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2886
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2924
 msgid "Orders pagination"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2925
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2963
 msgid "No payments yet."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2935
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2973
 msgid "Subscription"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2971
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3009
 msgid "Billing data saved."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2972
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3010
 msgid "Billing data deleted."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2973
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3011
 msgid "Please provide at least a name."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2988
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3026
 msgid "Edit billing data"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2988
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3026
 msgid "Add billing data"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2995
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3033
 msgid "VAT / Tax ID (optional)"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2999
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3037
 msgid "Fetch Data"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3007
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3045
 msgid "Label (optional)"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3008
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3046
 msgid "e.g. Company"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3011
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3049
 msgid "Name / Company"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3015
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3053
 msgid "Street and number"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3019
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3057
 msgid "Postal code"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3023
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3061
 msgid "City"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3027
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3065
 msgid "Country"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3031
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3069
 msgid "Billing email"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3034
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3072
 msgid "Save"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3104
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3142
 msgid "No billing data saved yet."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3146
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3184
 msgid "Delete this billing data?"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3172
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3210
 msgid "Profile saved."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3173
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3211
 msgid "Password changed."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3174
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3212
 msgid "The current password is not correct."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3175
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3213
 msgid "The new passwords do not match."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3191
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3229
 msgid "Your email is your login and license contact — to change it, contact support."
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3198
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3236
 msgid "First name"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3202
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3240
 msgid "Last name"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3206
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3244
 msgid "Display name"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3214
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3252
 msgid "Description (optional)"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3218
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3227
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3242
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3256
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3265
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3280
 msgid "Change password"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3219
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3257
 msgid "Save profile"
 msgstr ""
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3229
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3267
 msgid "Current password"
 msgstr ""
 
