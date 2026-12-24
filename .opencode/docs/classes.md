@@ -484,6 +484,9 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
   request the user sees the `iwlg-lost=sent` notice. POSTs and the
   logout/confirm actions still reach wp-login.php; nothing redirects
   when no portal page is configured.
+- Portal-only roles (Customer (IWL), Awaiting (IWL)) are kept out of
+  wp-admin: `profile.php` redirects to the portal profile section
+  (`?iwlg-section=settings`), any other admin page to the portal root.
 - Logged in → **My Account area**: left dashed-border menu card
   (`.iworks-license-gate-account-menu`, inline SVG icons, `is-active` state)
     - content panel (`.iworks-license-gate-account-content`); sections via

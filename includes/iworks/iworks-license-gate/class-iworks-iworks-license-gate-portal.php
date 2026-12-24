@@ -72,6 +72,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		add_filter( 'the_content', array( $this, 'append_changelog_to_content' ), 20 );
 		add_filter( 'login_form_bottom', array( $this, 'login_form_marker' ), 10, 2 );
 		add_action( 'login_init', array( $this, 'redirect_wp_login' ) );
+		add_action( 'admin_init', array( $this, 'redirect_restricted_wp_admin' ) );
 		add_action( 'iworks-license-gate/cron/daily/run', array( $this, 'recheck_unverified_sites' ) );
 		add_action( 'wp_ajax_iwlg_fetch_vat', array( $this, 'ajax_fetch_vat' ) );
 	}
@@ -135,6 +136,43 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			$args = array( 'iwlg-lost' => 'sent' );
 		}
 		wp_safe_redirect( add_query_arg( $args, $portal ) . '#iwlg-portal' );
+		exit;
+	}
+
+	/**
+	 * Keep portal-only roles out of wp-admin.
+	 *
+	 * Customers and awaiting accounts have no business in the admin
+	 * area: any wp-admin request redirects to the customer portal.
+	 * AJAX requests are exempt (the portal itself calls admin-ajax).
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	public function redirect_restricted_wp_admin() {
+		if ( wp_doing_ajax() ) {
+			return;
+		}
+		$user = wp_get_current_user();
+		if ( ! $user->ID ) {
+			return;
+		}
+		$restricted = array(
+			iworks_iworks_license_gate_accounts::ROLE_CUSTOMER,
+			iworks_iworks_license_gate_accounts::ROLE_AWAITING,
+		);
+		if ( ! array_intersect( $user->roles, $restricted ) ) {
+			return;
+		}
+		/**
+		 * The profile screen maps to the portal profile section; any
+		 * other admin page lands on the portal root.
+		 */
+		$script = isset( $_SERVER['PHP_SELF'] ) ? sanitize_text_field( wp_unslash( $_SERVER['PHP_SELF'] ) ) : '';
+		$target = ( false !== strpos( $script, 'profile.php' ) )
+			? add_query_arg( 'iwlg-section', 'settings', $this->get_portal_url() )
+			: $this->get_portal_url();
+		wp_safe_redirect( $target . '#iwlg-portal' );
 		exit;
 	}
 
