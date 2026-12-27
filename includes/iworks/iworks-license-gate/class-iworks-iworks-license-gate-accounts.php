@@ -91,7 +91,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * User meta key: day (Y-m-d) the deletion warning was sent.
 	 *
-	 * @since 1.4.0
+	 * @since 1.0.0
 	 * @var string
 	 */
 	const META_WARNED = '_iw_license_gate_delete_warned';
@@ -421,7 +421,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * count from the old reminder logic simply counts as "not sent
 	 * today", so nothing is lost on upgrade.
 	 *
-	 * @since 1.4.0
+	 * @since 1.0.0
 	 *
 	 * @param int    $user_id User ID.
 	 * @param string $meta    Meta key guarding the send.
@@ -448,7 +448,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Send the "account will be deleted" warning email.
 	 *
-	 * @since 1.4.0
+	 * @since 1.0.0
 	 *
 	 * @param int $user_id User ID.
 	 * @return bool
@@ -479,7 +479,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Send the "account was deleted" email.
 	 *
-	 * @since 1.4.0
+	 * @since 1.0.0
 	 *
 	 * @param int $user_id User ID.
 	 * @return bool
@@ -506,7 +506,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * Reads subject and body from the given options, replaces the
 	 * placeholders and prefixes the subject with the site name.
 	 *
-	 * @since 1.4.0
+	 * @since 1.0.0
 	 *
 	 * @param WP_User $user               Recipient.
 	 * @param string  $subject_option     Option holding the subject.

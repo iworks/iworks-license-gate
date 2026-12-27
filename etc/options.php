@@ -122,7 +122,7 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'heading',
 					'label' => __( 'General', 'iworks-license-gate' ),
-					'since' => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'mode',
@@ -142,7 +142,7 @@ function iworks_iworks_license_gate_options() {
 					'description'       => __( 'Select the environment this license server runs in. Development is the default for local setups. Use production for live license sales.', 'iworks-license-gate' ),
 					'sanitize_callback' => array( 'iworks_iworks_license_gate', 'sanitize_mode' ),
 					'default'           => 'development',
-					'since'             => '1.3.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'license_validity_days',
@@ -152,7 +152,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'small-text' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 365,
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'storage_path',
@@ -161,7 +161,7 @@ function iworks_iworks_license_gate_options() {
 					'description'       => __( 'Absolute path outside the document root where plugin ZIP packages are stored. Served only after license validation.', 'iworks-license-gate' ),
 					'classes'           => array( 'code', 'large-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				/**
 				 * Users.
@@ -169,7 +169,7 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'heading',
 					'label' => __( 'Users', 'iworks-license-gate' ),
-					'since' => '1.3.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'create_account',
@@ -179,7 +179,7 @@ function iworks_iworks_license_gate_options() {
 					'description'       => __( 'Create a WordPress account for the buyer when a license is issued. If you disable the option, the plugin delivers licenses by email only.', 'iworks-license-gate' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 0,
-					'since'             => '1.3.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'portal_allow_registration',
@@ -189,12 +189,12 @@ function iworks_iworks_license_gate_options() {
 					'description'       => __( 'Show a registration form next to the login form on the [license-gate-portal] shortcode. New accounts get a password-set link by email and must confirm their address.', 'iworks-license-gate' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 1,
-					'since'             => '1.2.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'type'  => 'subheading',
 					'label' => __( 'Unconfirmed Accounts', 'iworks-license-gate' ),
-					'since' => '1.4.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'confirm_resend_days',
@@ -205,7 +205,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'small-text' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 14,
-					'since'             => '1.4.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'confirm_delete_days',
@@ -216,7 +216,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'small-text' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 14,
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				/**
 				 * Pages.
@@ -224,7 +224,7 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'heading',
 					'label' => __( 'Pages', 'iworks-license-gate' ),
-					'since' => '1.2.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'type'  => 'info',
@@ -237,7 +237,7 @@ function iworks_iworks_license_gate_options() {
 							__( 'The "My Licenses" page will not display any portal content until you select a page below.', 'iworks-license-gate' )
 						)
 					),
-					'since' => '1.2.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'portal_page_id',
@@ -246,7 +246,7 @@ function iworks_iworks_license_gate_options() {
 					'description'       => __( 'Page containing the [license-gate-portal] shortcode. Used for portal redirects and links in emails.', 'iworks-license-gate' ),
 					'sanitize_callback' => 'absint',
 					'default'           => 0,
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 					'options'           => is_admin() ? iworks_iworks_license_gate_pages_options() : array(),
 				),
 				/**
@@ -255,12 +255,12 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'heading',
 					'label' => __( 'Stripe (WP Simple Pay)', 'iworks-license-gate' ),
-					'since' => '1.3.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'type'  => 'info',
 					'value' => is_admin() ? iworks_iworks_license_gate_stripe_info() : '',
-					'since' => '1.3.0',
+					'since' => '1.0.0',
 				),
 				/**
 				 * Emails.
@@ -268,12 +268,12 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'heading',
 					'label' => __( 'Email Messages', 'iworks-license-gate' ),
-					'since' => '1.2.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'type'  => 'subheading',
 					'label' => __( 'Renewal reminders', 'iworks-license-gate' ),
-					'since' => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'renewal_reminder_days',
@@ -283,7 +283,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'small-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
 					'default'           => '14',
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'renewal_subject',
@@ -292,7 +292,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'large-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
 					'default'           => __( 'Your license expires soon', 'iworks-license-gate' ),
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'renewal_body',
@@ -303,7 +303,7 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'wp_kses_post',
 					'default'           => __( "Hello!\n\nThis is an automatic reminder: your {product} license key {key} will expire on {expiry}, which is in {days} days. After that, the license will stop receiving updates.\n\nRenew it in the customer portal: {portal_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 8,
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				/**
 				 * Account confirmation.
@@ -311,7 +311,7 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'subheading',
 					'label' => __( 'Account confirmation', 'iworks-license-gate' ),
-					'since' => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'confirm_subject',
@@ -320,7 +320,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'large-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
 					'default'           => __( 'Please confirm your account', 'iworks-license-gate' ),
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'confirm_body',
@@ -331,12 +331,12 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'wp_kses_post',
 					'default'           => __( "Hello!\n\nPlease confirm your account by clicking this link:\n{confirm_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 6,
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'type'  => 'subheading',
 					'label' => __( 'Unconfirmed Accounts', 'iworks-license-gate' ),
-					'since' => '1.4.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'confirm_delete_warn_subject',
@@ -345,7 +345,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'large-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
 					'default'           => __( 'Your account will be deleted soon', 'iworks-license-gate' ),
-					'since'             => '1.4.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'confirm_delete_warn_body',
@@ -356,7 +356,7 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'wp_kses_post',
 					'default'           => __( "Hello!\n\nYour account was not confirmed. If you do not confirm it within {days} days, the account will be deleted.\n\nConfirm now: {confirm_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 6,
-					'since'             => '1.4.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'confirm_delete_subject',
@@ -365,7 +365,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'large-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
 					'default'           => __( 'Your account was deleted', 'iworks-license-gate' ),
-					'since'             => '1.4.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'confirm_delete_body',
@@ -376,7 +376,7 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'wp_kses_post',
 					'default'           => __( "Hello!\n\nYour account was not confirmed in time and has been deleted. Your licenses are safe and will be re-attached if you register again with the same email address.\n\nRegister again: {register_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 6,
-					'since'             => '1.4.0',
+					'since' => '1.0.0',
 				),
 				/**
 				 * Key delivery email.
@@ -384,7 +384,7 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'subheading',
 					'label' => __( 'License key delivery email', 'iworks-license-gate' ),
-					'since' => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'email_footer',
@@ -395,7 +395,7 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'wp_kses_post',
 					'default'           => __( 'This email was sent to {email} by {site_name}.<br />Manage your licenses in the <a href="{portal_url}">customer portal</a>.', 'iworks-license-gate' ),
 					'rows'              => 4,
-					'since'             => '1.3.1',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'key_delivery_subject',
@@ -404,7 +404,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'large-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
 					'default'           => __( 'Your license key', 'iworks-license-gate' ),
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'key_delivery_body',
@@ -415,7 +415,7 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'wp_kses_post',
 					'default'           => __( "Hello!\n\nThank you for your purchase. Your license key:\n\n{key}\n\nManage your license here: {portal_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 8,
-					'since'             => '1.1.0',
+					'since' => '1.0.0',
 				),
 				/**
 				 * Key resend email.
@@ -423,7 +423,7 @@ function iworks_iworks_license_gate_options() {
 				array(
 					'type'  => 'subheading',
 					'label' => __( 'License key resend email', 'iworks-license-gate' ),
-					'since' => '1.3.1',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'resend_subject',
@@ -432,7 +432,7 @@ function iworks_iworks_license_gate_options() {
 					'classes'           => array( 'large-text' ),
 					'sanitize_callback' => 'sanitize_text_field',
 					'default'           => __( 'Your license key (reminder)', 'iworks-license-gate' ),
-					'since'             => '1.3.1',
+					'since' => '1.0.0',
 				),
 				array(
 					'name'              => 'resend_body',
@@ -443,7 +443,7 @@ function iworks_iworks_license_gate_options() {
 					'sanitize_callback' => 'wp_kses_post',
 					'default'           => __( "Hello!\n\nAs requested, here is your license key for {product} again:\n\n{key}\n\nManage your license here: {portal_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 8,
-					'since'             => '1.3.1',
+					'since' => '1.0.0',
 				),
 			)
 		),
