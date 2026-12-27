@@ -5,7 +5,7 @@
     "version": "PLUGIN_VERSION",
     "title": "Gate: list button action",
     "category": "widgets",
-    "description": "Show the product of this post with a Download button (free) or a Buy button (paid).",
+    "description": "Attach this post to the product: visitors see a Download button for the free version, or a Buy button for the paid one.",
     "textdomain": "iworks-license-gate",
     "attributes": {
         "show_description": {

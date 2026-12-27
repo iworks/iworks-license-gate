@@ -144,18 +144,6 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	 * @return void
 	 */
 	public function handle_one_time( $event, $paymentintent ) {
-		// TEMPORARY debug log — remove after payment tests.
-		$this->simple_history_logger_helper(
-			'[TEMP] Payment webhook received (one-time)',
-			array(
-				'request' => wp_json_encode(
-					array(
-						'event'         => $event,
-						'paymentintent' => $paymentintent,
-					)
-				),
-			)
-		);
 		$email = $this->get_email( $paymentintent );
 		if ( '' === $email ) {
 			return;
@@ -192,18 +180,6 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	 * @return void
 	 */
 	public function handle_subscription_created( $event, $subscription ) {
-		// TEMPORARY debug log — remove after payment tests.
-		$this->simple_history_logger_helper(
-			'[TEMP] Payment webhook received (subscription created)',
-			array(
-				'request' => wp_json_encode(
-					array(
-						'event'        => $event,
-						'subscription' => $subscription,
-					)
-				),
-			)
-		);
 		$email = $this->get_email( $subscription );
 		if ( '' === $email ) {
 			return;
@@ -242,19 +218,6 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	 * @return void
 	 */
 	public function handle_subscription_renewal( $event, $invoice, $subscription ) {
-		// TEMPORARY debug log — remove after payment tests.
-		$this->simple_history_logger_helper(
-			'[TEMP] Payment webhook received (subscription renewal)',
-			array(
-				'request' => wp_json_encode(
-					array(
-						'event'        => $event,
-						'invoice'      => $invoice,
-						'subscription' => $subscription,
-					)
-				),
-			)
-		);
 		$licenses = $this->get_licenses();
 		if ( ! $licenses ) {
 			return;

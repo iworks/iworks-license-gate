@@ -109,24 +109,38 @@ class iworks_license_gate_licenses_list_table extends WP_List_Table {
 		}
 		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 		if ( '' !== $search ) {
-			$where .= ' AND (license_key LIKE %s OR owner_email LIKE %s)';
-			$like   = '%' . $wpdb->esc_like( $search ) . '%';
-			$args[] = $like;
-			$args[] = $like;
+			$products    = $this->licenses->get_db()->get_table( 'products' );
+			$activations = $this->licenses->get_db()->get_table( 'activations' );
+			$where      .= ' AND ( license_key LIKE %s OR owner_email LIKE %s OR site_url LIKE %s'
+				. ' OR product_id IN ( SELECT id FROM ' . $products . ' WHERE name LIKE %s OR slug LIKE %s )'
+				. ' OR id IN ( SELECT license_id FROM ' . $activations . ' WHERE site_url LIKE %s OR title LIKE %s ) )';
+			$like        = '%' . $wpdb->esc_like( $search ) . '%';
+			$args        = array_merge( $args, array_fill( 0, 7, $like ) );
 		}
 		// phpcs:enable
-		$total       = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare( "SELECT COUNT(*) FROM {$table} {$where}", $args ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		);
-		$args[]      = $per_page;
-		$args[]      = ( $page - 1 ) * $per_page;
-		$this->items = (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare(
-				"SELECT * FROM {$table} {$where} ORDER BY created_at DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$args
-			),
-			ARRAY_A
-		);
+		// Only prepare() when there are placeholders; prepare() on a
+		// query without any triggers a doing_it_wrong notice.
+		if ( empty( $args ) ) {
+			$total = $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} else {
+			$total = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare( "SELECT COUNT(*) FROM {$table} {$where}", $args ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			);
+		}
+		$args[] = $per_page;
+		$args[] = ( $page - 1 ) * $per_page;
+		if ( count( $args ) > 2 ) {
+			$this->items = (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare(
+					"SELECT * FROM {$table} {$where} ORDER BY created_at DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$args
+				),
+				ARRAY_A
+			);
+		} else {
+			$offset      = ( $page - 1 ) * $per_page;
+			$this->items = (array) $wpdb->get_results( "SELECT * FROM {$table} {$where} ORDER BY created_at DESC LIMIT {$per_page} OFFSET {$offset}", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
 		$this->set_pagination_args(
 			array(
 				'total_items' => intval( $total ),

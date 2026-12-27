@@ -348,6 +348,29 @@ class iworks_license_gate_client {
 										data-nonce="<?php echo esc_attr( wp_create_nonce( 'iworks-license-gate-reveal-key' ) ); ?>"
 										aria-label="<?php esc_attr_e( 'Show license key', 'iworks-license-gate-client' ); ?>"><span class="dashicons dashicons-visibility" aria-hidden="true"></span></button>
 								</span>
+								<?php
+								$instance = self::$instances[ $slug ] ?? null;
+								$license  = $instance ? $instance->get_license_status() : null;
+								if ( $instance && null === $license ) :
+									?>
+									<p class="iwlg-key-status" style="color:#996800;margin:.35em 0 0;">
+										<?php esc_html_e( 'This key has not been confirmed yet. Click "Check" to confirm it with the license server.', 'iworks-license-gate-client' ); ?>
+									</p>
+								<?php elseif ( $instance && '' !== (string) ( $license['error'] ?? '' ) ) : ?>
+									<p class="iwlg-key-status" style="color:#b32d2e;margin:.35em 0 0;">
+										<?php
+										printf(
+											/* translators: %s: error message from the license server */
+											esc_html__( 'This license key could not be confirmed: %s', 'iworks-license-gate-client' ),
+											esc_html( (string) $license['error'] )
+										);
+										?>
+									</p>
+								<?php elseif ( $instance && 'no' === ( $license['result']['valid'] ?? '' ) ) : ?>
+									<p class="iwlg-key-status" style="color:#b32d2e;margin:.35em 0 0;">
+										<?php esc_html_e( 'This license key could not be confirmed: the server reports it as not valid.', 'iworks-license-gate-client' ); ?>
+									</p>
+								<?php endif; ?>
 							<?php endif; ?>
 						</td>
 						<td class="iwlg-valid-till" data-slug="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( self::valid_till_label_for( $slug ) ); ?></td>
@@ -357,6 +380,17 @@ class iworks_license_gate_client {
 									<button type="button" class="button-link iwlg-delete-key"
 										data-slug="<?php echo esc_attr( $slug ); ?>"
 										data-name="<?php echo esc_attr( $name ); ?>"><?php esc_html_e( 'Delete key', 'iworks-license-gate-client' ); ?></button>
+									<?php
+									$instance = self::$instances[ $slug ] ?? null;
+									$license  = $instance ? $instance->get_license_status() : null;
+									$wrong    = $instance && ( '' !== (string) ( $license['error'] ?? '' ) || 'no' === ( $license['result']['valid'] ?? '' ) );
+									if ( $wrong ) :
+										?>
+										|
+										<button type="button" class="button-link iwlg-enter-key"
+											data-slug="<?php echo esc_attr( $slug ); ?>"
+											data-name="<?php echo esc_attr( $name ); ?>"><?php esc_html_e( 'Edit key', 'iworks-license-gate-client' ); ?></button>
+									<?php endif; ?>
 								<?php else : ?>
 									<button type="button" class="button-link iwlg-enter-key"
 										data-slug="<?php echo esc_attr( $slug ); ?>"
@@ -367,6 +401,19 @@ class iworks_license_gate_client {
 							<button type="button" class="button-link iwlg-check-license"
 								data-slug="<?php echo esc_attr( $slug ); ?>"
 								data-nonce="<?php echo esc_attr( wp_create_nonce( 'iworks-license-gate-check-license' ) ); ?>"><?php esc_html_e( 'Check', 'iworks-license-gate-client' ); ?></button>
+							|
+							<?php
+							$dl_instance = self::$instances[ $slug ] ?? null;
+							$dl_license  = $dl_instance ? $dl_instance->get_license_status() : null;
+							$dl_proper   = $dl_instance && '' !== $key
+								&& '' === (string) ( $dl_license['error'] ?? '' )
+								&& 'yes' === ( $dl_license['result']['valid'] ?? '' );
+							$dl_url = $dl_proper
+								? $dl_instance->download_url()
+								: $dl_instance->update_url . $dl_instance->api_path( '/download' ) . '?slug=' . rawurlencode( $slug );
+							?>
+							<a class="button-link" href="<?php echo esc_url( $dl_url ); ?>"
+								target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Download', 'iworks-license-gate-client' ); ?></a>
 						</td>
 					</tr>
 					<?php if ( $slug === $edit ) : ?>
@@ -704,7 +751,7 @@ class iworks_license_gate_client {
 				box.appendChild(title);
 				var text = document.createElement('p');
 				text.style.cssText = 'margin:0 0 1em;color:#000;';
-				text.textContent = <?php echo wp_json_encode( __( 'This will remove the license key. The plugin will stop receiving updates and support. Do you want to continue?', 'iworks-license-gate-client' ) ); ?>;
+				fillParagraph(text, <?php echo wp_json_encode( __( 'This will remove the license key from this site. The site will stop receiving updates, but your license stays active — you can attach it to another site at any time on premium.iworks.pl. Do you want to continue?', 'iworks-license-gate-client' ) ); ?>);
 				box.appendChild(text);
 				var buttons = document.createElement('div');
 				buttons.style.cssText = 'display:flex;gap:0.5em;justify-content:flex-end;';
@@ -1539,6 +1586,19 @@ class iworks_license_gate_client {
 			)
 		);
 		if ( is_wp_error( $result ) ) {
+			/**
+			 * Cache the failure too: the licenses page then reports
+			 * "could not be confirmed" instead of pretending the key
+			 * was never checked.
+			 */
+			$this->save_data(
+				array(
+					'license' => array(
+						'error'      => $result->get_error_message(),
+						'checked_at' => time(),
+					),
+				)
+			);
 			return $result;
 		}
 		$this->save_data(

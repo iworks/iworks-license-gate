@@ -181,7 +181,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		wp_add_inline_script(
 			'iworks-license-gate-product-form',
 			"(function(){var n=document.querySelector('#iwp-name'),s=document.querySelector('#iwp-slug');if(!n||!s){return;}var dirty=''!==s.value;function make(v){return v.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}function fill(){if(!dirty){s.value=make(n.value);}}n.addEventListener('input',fill);n.addEventListener('change',fill);s.addEventListener('input',function(){dirty=''!==s.value;});s.closest('form').addEventListener('submit',function(){if(''===s.value){s.value=make(n.value);}});})();"
-			. "(function(){var row=document.querySelector('.iwlg-has-free-row');if(!row){return;}function u(){var paid=true;document.querySelectorAll('input[name=flavor]').forEach(function(r){if(r.checked&&r.value==='free'){paid=false;}});row.style.display=paid?'':'none';}document.querySelectorAll('input[name=flavor]').forEach(function(r){r.addEventListener('change',u);});u();})();"
+			. "(function(){var row=document.querySelector('.iwlg-has-free-row');if(!row){return;}function u(){var paid=true;document.querySelectorAll('input[name=flavor]').forEach(function(r){if(r.checked&&r.value==='free'){paid=false;}});row.style.display=paid?'':'none';var fr=document.querySelector('.iwlg-free-package-row');if(fr){var hf=document.querySelector('input[name=has_free]');fr.style.display=(paid&&hf&&hf.checked)?'':'none';}}document.querySelectorAll('input[name=flavor]').forEach(function(r){r.addEventListener('change',u);});var hf=document.querySelector('input[name=has_free]');if(hf){hf.addEventListener('change',u);}u();})();"
 		);
 		wp_register_script( 'iworks-license-gate-license-form', false, array(), $this->get_version(), true );
 		wp_enqueue_script( 'iworks-license-gate-license-form' );
@@ -904,6 +904,42 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 								<input type="checkbox" name="has_free" value="1" <?php checked( ! empty( $product['has_free'] ) ); ?> />
 								<?php esc_html_e( 'Publish a free version; it is served when the license check fails.', 'iworks-license-gate' ); ?>
 							</label>
+						</td>
+					</tr>
+					<tr class="iwlg-free-package-row">
+						<th><?php esc_html_e( 'Free Package', 'iworks-license-gate' ); ?></th>
+						<td>
+							<?php
+							$free_storage = $licenses->get_storage_dir();
+							if ( '' !== $free_storage ) {
+								$free_hint           = is_array( $product ) ? $product : array(
+									'type' => sanitize_key( wp_unslash( $_POST['type'] ?? 'plugin' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only form hint.
+									'slug' => sanitize_key( wp_unslash( $_POST['slug'] ?? '' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing
+								);
+								$free_hint['flavor'] = 'free';
+								$free_path           = $licenses->get_product_file_path( $free_hint );
+								if ( ! is_wp_error( $free_path ) ) {
+									printf(
+										'<p><code>%s</code>%s</p>',
+										esc_html( $free_path ),
+										( is_file( $free_path ) && is_readable( $free_path ) ) ? '' : ' <span style="color:#d63638;">' . esc_html__( '(file not found)', 'iworks-license-gate' ) . '</span>'
+									);
+								}
+								?>
+								<p class="description">
+									<?php
+									printf(
+										/* translators: 1: storage directory */
+										esc_html__( 'Upload the free ZIP to this path. The path is <storage>/<slug>/free/<slug>.<version>.zip inside the storage directory (%1$s).', 'iworks-license-gate' ),
+										'<code>' . esc_html( $free_storage ) . '</code>'
+									);
+									?>
+								</p>
+								<?php
+							} else {
+								echo '<p class="description">' . esc_html__( 'Configure the storage directory on the settings page first.', 'iworks-license-gate' ) . '</p>';
+							}
+							?>
 						</td>
 					</tr>
 					<tr>

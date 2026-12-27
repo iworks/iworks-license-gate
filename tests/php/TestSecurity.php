@@ -604,7 +604,7 @@ class TestSecurity extends WP_UnitTestCase {
 				mkdir( $dir, 0755, true );
 			}
 		}
-		file_put_contents( $paid_dir . '/paid-free-fb.1.5.0.zip', 'free-zip' );
+		file_put_contents( $free_dir . '/paid-free-fb.1.5.0.zip', 'free-zip' );
 		update_option( 'iworks_lg_storage_path', $storage );
 		$reached = array();
 		$hook    = function ( $license, $product ) use ( &$reached ) {
@@ -651,7 +651,7 @@ class TestSecurity extends WP_UnitTestCase {
 			ob_end_clean();
 			$this->assertSame( 'wp-die', $e->getMessage(), 'Paid product without free version must be rejected' );
 		}
-		unlink( $paid_dir . '/paid-free-fb.1.5.0.zip' );
+		unlink( $free_dir . '/paid-free-fb.1.5.0.zip' );
 		delete_option( 'iworks_lg_storage_path' );
 		$licenses->delete_product( intval( $id ) );
 		$licenses->delete_product( intval( $paid_id ) );

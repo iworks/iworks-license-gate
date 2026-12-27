@@ -480,6 +480,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 			}
 			if ( $free_version ) {
 				$product['version'] = (string) $free_version['version'];
+				$product['flavor']  = 'free';
 				$this->debug_log( 'download answer: license check failed, serving free version' );
 				$this->licenses->log_download( $product );
 				$this->licenses->stream_package( array(), $product );
