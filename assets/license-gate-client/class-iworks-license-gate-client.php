@@ -358,7 +358,9 @@ class iworks_license_gate_client {
 										data-slug="<?php echo esc_attr( $slug ); ?>"
 										data-name="<?php echo esc_attr( $name ); ?>"><?php esc_html_e( 'Delete key', 'iworks-license-gate-client' ); ?></button>
 								<?php else : ?>
-									<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter key', 'iworks-license-gate-client' ); ?></a>
+									<button type="button" class="button-link iwlg-enter-key"
+										data-slug="<?php echo esc_attr( $slug ); ?>"
+										data-name="<?php echo esc_attr( $name ); ?>"><?php esc_html_e( 'Enter key', 'iworks-license-gate-client' ); ?></button>
 								<?php endif; ?>
 								|
 							<?php endif; ?>
@@ -738,9 +740,84 @@ class iworks_license_gate_client {
 			function bindDelete(button) {
 				button.addEventListener('click', function() { showDeleteConfirm(button); });
 			}
+			function showEnterKeyModal(button) {
+				var slug = button.dataset.slug;
+				var name = button.dataset.name || slug;
+				var existing = document.getElementById('iwlg-license-modal');
+				if (existing) {
+					existing.remove();
+				}
+				var wrap = document.createElement('div');
+				wrap.id = 'iwlg-license-modal';
+				wrap.style.cssText = 'position:fixed;inset:0;z-index:100050;display:flex;align-items:center;justify-content:center;padding:1.5rem;';
+				var overlay = document.createElement('div');
+				overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.45);';
+				var box = document.createElement('div');
+				box.style.cssText = 'position:relative;max-width:420px;width:100%;background:#fff;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,0.3);padding:1.25rem 1.5rem;';
+				var title = document.createElement('p');
+				title.style.cssText = 'margin:0 0 0.5em;font-weight:600;font-size:1.1em;';
+				title.textContent = name;
+				box.appendChild(title);
+				var label = document.createElement('label');
+				label.style.cssText = 'display:block;margin:0 0 0.35em;color:#000;';
+				label.setAttribute('for', 'iwlg-modal-key-input');
+				label.textContent = <?php echo wp_json_encode( __( 'License key', 'iworks-license-gate-client' ) ); ?>;
+				box.appendChild(label);
+				var input = document.createElement('input');
+				input.type = 'text';
+				input.id = 'iwlg-modal-key-input';
+				input.className = 'regular-text';
+				input.autocomplete = 'off';
+				input.style.cssText = 'width:100%;margin:0 0 1em;';
+				box.appendChild(input);
+				var buttons = document.createElement('div');
+				buttons.style.cssText = 'display:flex;gap:0.5em;justify-content:flex-end;';
+				var cancel = document.createElement('button');
+				cancel.type = 'button';
+				cancel.className = 'button';
+				cancel.textContent = <?php echo wp_json_encode( __( 'Cancel', 'iworks-license-gate-client' ) ); ?>;
+				cancel.addEventListener('click', function() { closeModal(wrap); });
+				var save = document.createElement('button');
+				save.type = 'button';
+				save.className = 'button button-primary';
+				save.textContent = <?php echo wp_json_encode( __( 'Save license key', 'iworks-license-gate-client' ) ); ?>;
+				save.disabled = true;
+				input.addEventListener('input', function() {
+					save.disabled = '' === input.value.trim();
+				});
+				input.addEventListener('keydown', function(event) {
+					if ('Enter' === event.key && '' !== input.value.trim()) {
+						event.preventDefault();
+						save.click();
+					}
+				});
+				save.addEventListener('click', function() {
+					var form = document.createElement('form');
+					form.method = 'post';
+					form.action = <?php echo wp_json_encode( admin_url( 'admin-post.php' ) ); ?>;
+					form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: 'action', value: 'iworks_license_gate_save_key' }));
+					form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: 'slug', value: slug }));
+					form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: 'license_key', value: input.value.trim() }));
+					form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: '_wpnonce', value: <?php echo wp_json_encode( wp_create_nonce( 'iworks-license-gate-save-key' ) ); ?> }));
+					document.body.appendChild(form);
+					form.submit();
+				});
+				buttons.appendChild(cancel);
+				buttons.appendChild(save);
+				box.appendChild(buttons);
+				wrap.appendChild(overlay);
+				wrap.appendChild(box);
+				document.body.appendChild(wrap);
+				attachModalBehavior(wrap, cancel);
+				input.focus();
+			}
+			function bindEnterKey(button) {
+				button.addEventListener('click', function() { showEnterKeyModal(button); });
+			}
 			document.querySelectorAll('.iwlg-reveal-key').forEach(bindReveal);
 			document.querySelectorAll('.iwlg-check-license').forEach(bindCheck);
 			document.querySelectorAll('.iwlg-delete-key').forEach(bindDelete);
+			document.querySelectorAll('.iwlg-enter-key').forEach(bindEnterKey);
 			document.querySelectorAll('.iwlg-mismatch-warning').forEach(function(button) {
 				button.addEventListener('click', function() {
 					showModal([
