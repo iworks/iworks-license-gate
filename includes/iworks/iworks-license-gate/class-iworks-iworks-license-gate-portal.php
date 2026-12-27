@@ -2204,7 +2204,7 @@ HTML;
 			</p>
 			<input type="hidden" name="iworks_license_gate_reset" value="1" />
 			<div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Set new password', 'iworks-license-gate' ); ?></button></div>
-			<p class="iworks-license-gate-register-note"><?php esc_html_e( 'This link works only once. After saving, you will be logged in.', 'iworks-license-gate' ); ?></p>
+			<p class="iworks-license-gate-register-note"><?php esc_html_e( 'This link works only once. After you save, you will be logged in.', 'iworks-license-gate' ); ?></p>
 		</form>
 		<?php
 		return (string) ob_get_clean();
@@ -2246,7 +2246,7 @@ HTML;
 		if ( isset( $_GET['iwlg-confirm-status'] ) && 'failed' === sanitize_key( wp_unslash( $_GET['iwlg-confirm-status'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			printf(
 				'<p class="iworks-license-gate-error" role="alert">%s</p>',
-				esc_html__( 'This confirmation link is no longer valid. Your account may already be confirmed — try logging in.', 'iworks-license-gate' )
+				esc_html__( 'This confirmation link is no longer valid. Your account may already be confirmed. Try to log in.', 'iworks-license-gate' )
 			);
 		}
 		/**
@@ -2338,7 +2338,7 @@ HTML;
 				<details class="iworks-license-gate-register">
 					<summary><?php esc_html_e( 'No account yet? Register', 'iworks-license-gate' ); ?></summary>
 					<p class="iworks-license-gate-register-note">
-						<?php esc_html_e( 'Account creation is currently disabled. Licenses are delivered by email only — after your purchase you will receive your license key at the email address used for payment.', 'iworks-license-gate' ); ?>
+						<?php esc_html_e( 'Account creation is currently disabled. Licenses go to your email only. After your purchase, you will get the license key at the email address that you used for payment.', 'iworks-license-gate' ); ?>
 					</p>
 				</details>
 				<?php
@@ -2385,13 +2385,13 @@ HTML;
 		if ( isset( $_GET['iwlg-confirmed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			printf(
 				'<p class="iworks-license-gate-notice">%s</p>',
-				esc_html__( 'We confirmed your email address. Thank you! You can now log in — use "Lost your password?" to set your password for the first time.', 'iworks-license-gate' )
+				esc_html__( 'We confirmed your email address. Thank you! You can now log in. Use "Lost your password?" to set your password for the first time.', 'iworks-license-gate' )
 			);
 		}
 		if ( isset( $_GET['iwlg-confirm'] ) && 'failed' === sanitize_key( wp_unslash( $_GET['iwlg-confirm'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			printf(
 				'<p class="iworks-license-gate-error">%s</p>',
-				esc_html__( 'This confirmation link is no longer valid. Your account may already be confirmed — try logging in.', 'iworks-license-gate' )
+				esc_html__( 'This confirmation link is no longer valid. Your account may already be confirmed. Try to log in.', 'iworks-license-gate' )
 			);
 		}
 		switch ( $section ) {
@@ -2719,7 +2719,7 @@ HTML;
 					<label for="iwlg-website-url"><?php esc_html_e( 'Website address', 'iworks-license-gate' ); ?></label>
 					<input type="url" name="site_url" id="iwlg-website-url" placeholder="https://example.com" required />
 				</p>
-				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'You can add any number of websites. The website name is fetched automatically from the page title. If the website is unreachable now, it will be added but flagged and re-checked automatically.', 'iworks-license-gate' ); ?></p>
+				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'You can add any number of websites. The plugin fetches the website name from the page title. If the website is unreachable now, the plugin adds it, flags it, and checks it again automatically.', 'iworks-license-gate' ); ?></p>
 				<div class="iworks-license-gate-dialog-buttons">
 					<button type="button" class="iwlg-dialog-cancel"><?php esc_html_e( 'Cancel', 'iworks-license-gate' ); ?></button>
 					<button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Add website', 'iworks-license-gate' ); ?></button>
@@ -2741,7 +2741,7 @@ HTML;
 					<label for="iwlg-edit-url"><?php esc_html_e( 'Website address', 'iworks-license-gate' ); ?></label>
 					<input type="url" name="site_url" id="iwlg-edit-url" value="" required />
 				</p>
-				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'Changing the website address re-checks the site; the name is re-fetched from the page title unless you type your own.', 'iworks-license-gate' ); ?></p>
+				<p class="iworks-license-gate-register-note"><?php esc_html_e( 'If you change the website address, the plugin checks the site again. It fetches the name from the page title, unless you type your own.', 'iworks-license-gate' ); ?></p>
 				<div class="iworks-license-gate-dialog-buttons">
 					<button type="button" class="iwlg-dialog-cancel"><?php esc_html_e( 'Cancel', 'iworks-license-gate' ); ?></button>
 					<button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Save changes', 'iworks-license-gate' ); ?></button>
@@ -3226,7 +3226,7 @@ HTML;
 		<p class="iworks-license-gate-profile-email">
 			<span class="iworks-license-gate-profile-email-label"><?php esc_html_e( 'Email', 'iworks-license-gate' ); ?></span>
 			<span class="iworks-license-gate-profile-email-value"><?php echo esc_html( $user->user_email ); ?></span>
-			<span class="iworks-license-gate-profile-email-note"><?php esc_html_e( 'Your email is your login and license contact — to change it, contact support.', 'iworks-license-gate' ); ?></span>
+			<span class="iworks-license-gate-profile-email-note"><?php esc_html_e( 'Your email address is your login and your license contact. To change it, contact support.', 'iworks-license-gate' ); ?></span>
 		</p>
 		<form method="post" class="iworks-license-gate-form">
 			<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>

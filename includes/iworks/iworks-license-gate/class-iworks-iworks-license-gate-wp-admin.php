@@ -466,7 +466,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		?>
 		<?php if ( '' !== (string) $licenses->get_storage_dir() && 0 === strpos( $licenses->get_storage_dir(), untrailingslashit( ABSPATH ) ) ) : ?>
 			<div class="notice notice-error"><p>
-				<?php esc_html_e( 'The update storage directory is inside the WordPress root. Packages stored there can be downloaded directly, without a license key. Move it outside the document root.', 'iworks-license-gate' ); ?>
+				<?php esc_html_e( 'Move the update storage directory outside the document root. Packages inside the WordPress root can be downloaded without a license key.', 'iworks-license-gate' ); ?>
 			</p></div>
 		<?php endif; ?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -877,14 +877,14 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<th><?php esc_html_e( 'Description', 'iworks-license-gate' ); ?></th>
 						<td>
 							<textarea name="description" rows="3" class="large-text"><?php echo esc_textarea( (string) ( $product['description'] ?? '' ) ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Shown by the public plugin API. Discovered from the package main file header when empty.', 'iworks-license-gate' ); ?></p>
+							<p class="description"><?php esc_html_e( 'The public plugin API shows this value. The package main file header gives it when the field is empty.', 'iworks-license-gate' ); ?></p>
 						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Author', 'iworks-license-gate' ); ?></th>
 						<td>
 							<input type="text" name="author" value="<?php echo esc_attr( (string) ( $product['author'] ?? '' ) ); ?>" class="regular-text" />
-							<p class="description"><?php esc_html_e( 'Discovered from the package main file header when empty.', 'iworks-license-gate' ); ?></p>
+							<p class="description"><?php esc_html_e( 'The package main file header gives it when the field is empty.', 'iworks-license-gate' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -894,7 +894,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 							<label style="margin-left:1em;"><?php esc_html_e( 'PHP', 'iworks-license-gate' ); ?>
 								<input type="text" name="requires_php" value="<?php echo esc_attr( (string) ( $product['requires_php'] ?? '' ) ); ?>" placeholder="7.4" style="width:6em;" />
 							</label>
-							<p class="description"><?php esc_html_e( 'Minimum WordPress and PHP versions. Discovered from the package main file header when empty.', 'iworks-license-gate' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Minimum WordPress and PHP versions. The package main file header gives them when the fields are empty.', 'iworks-license-gate' ); ?></p>
 						</td>
 					</tr>
 					<tr class="iwlg-has-free-row">
@@ -902,7 +902,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<td>
 							<label>
 								<input type="checkbox" name="has_free" value="1" <?php checked( ! empty( $product['has_free'] ) ); ?> />
-								<?php esc_html_e( 'Publish a free version; it is served when the license check fails.', 'iworks-license-gate' ); ?>
+								<?php esc_html_e( 'Publish a free version. The server serves it when the license check fails.', 'iworks-license-gate' ); ?>
 							</label>
 						</td>
 					</tr>
@@ -997,7 +997,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 								<?php endforeach; ?>
 							</select>
 							<p class="description">
-								<?php esc_html_e( 'Attach a product description written in the block editor. Each description can be used by one product only; published and draft descriptions that are not attached yet are listed.', 'iworks-license-gate' ); ?>
+								<?php esc_html_e( 'Attach a product description written in the block editor. Each description can be used by one product only. Published and draft descriptions that are not attached yet are listed.', 'iworks-license-gate' ); ?>
 								<?php
 								printf(
 									' <a href="%1$s" target="_blank" rel="noopener">%2$s</a>',
@@ -1053,7 +1053,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 								)
 							);
 							?>
-							<p class="description"><?php esc_html_e( 'Pick a WordPress page where the cached changelog is displayed. The page does not change the Changelog URL — that stays a separate file.', 'iworks-license-gate' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Pick a WordPress page where the cached changelog is displayed. The page does not change the Changelog URL. The URL stays a separate file.', 'iworks-license-gate' ); ?></p>
 						</td>
 					</tr>
 					<tr id="changelog-row">
@@ -1065,13 +1065,13 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 								<span class="description" style="display:inline-block;"><?php esc_html_e( 'Fetch the file now and put its content in the textarea below.', 'iworks-license-gate' ); ?></span>
 								<span id="iwp-fetch-changelog-msg" class="description" style="display:none;"></span>
 							</p>
-							<p class="description"><?php esc_html_e( 'URL of a separate changelog file (raw markdown). Fetched when saving and refreshed once a day. GitHub blob URLs are converted to raw automatically. Leave empty to maintain the changelog manually below.', 'iworks-license-gate' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Enter the URL of a separate changelog file (raw markdown). The plugin fetches the file when you save, and it refreshes the content once a day. The plugin converts GitHub blob URLs to raw URLs automatically. Leave empty to write the changelog manually below.', 'iworks-license-gate' ); ?></p>
 						</td>
 					</tr>
 					<tr>
 						<th><label for="iwp-changelog"><?php esc_html_e( 'Changelog', 'iworks-license-gate' ); ?></label></th>
 						<td><textarea name="changelog" id="iwp-changelog" rows="6" class="large-text"><?php echo esc_textarea( $product['changelog'] ?? '' ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Used as-is when no Changelog URL is set; with a URL set, this field shows the cached remote changelog.', 'iworks-license-gate' ); ?></p>
+							<p class="description"><?php esc_html_e( 'The plugin uses this field as-is when no Changelog URL is set. With a URL set, it shows the cached changelog.', 'iworks-license-gate' ); ?></p>
 						</td>
 					</tr>
 				</table>

@@ -139,6 +139,15 @@ class iworks_license_gate_client {
 	 * @return void
 	 */
 	public function action_init(): void {
+		/**
+		 * The client file always lives inside the host plugin, so the
+		 * first path segment of its plugin basename is the host plugin
+		 * directory. Translations ship in that plugin's languages dir.
+		 */
+		$host_dir = strtok( plugin_basename( __FILE__ ), '/' );
+		if ( false !== $host_dir && '' !== $host_dir ) {
+			load_plugin_textdomain( 'iworks-license-gate-client', false, $host_dir . '/languages' );
+		}
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'filter_update_plugins' ) );
 		add_filter( 'plugins_api', array( $this, 'filter_plugins_api' ), 10, 3 );
 		$this->schedule_weekly_check();
@@ -274,7 +283,7 @@ class iworks_license_gate_client {
 							<?php
 							printf(
 								/* translators: %s: plugin name */
-								esc_html__( 'The license key for %s has been removed. The plugin will no longer receive updates or support.', 'iworks-license-gate-client' ),
+								esc_html__( 'The plugin removed the license key for %s. The plugin will no longer receive updates or support.', 'iworks-license-gate-client' ),
 								'<strong>' . esc_html( $deleted_name ) . '</strong>'
 							);
 							?>
@@ -329,7 +338,7 @@ class iworks_license_gate_client {
 							<?php elseif ( '' === $key ) : ?>
 								<span style="color:#b32d2e;"><?php esc_html_e( 'No license key yet. Enter it to unlock updates and support.', 'iworks-license-gate-client' ); ?></span>
 							<?php elseif ( false === ( $row['valid'] ?? null ) ) : ?>
-								<span style="color:#b32d2e;"><?php esc_html_e( 'This license key doesn’t seem to be valid. Please double-check it.', 'iworks-license-gate-client' ); ?></span>
+								<span style="color:#b32d2e;"><?php esc_html_e( 'This license key does not seem to be valid. Check it again.', 'iworks-license-gate-client' ); ?></span>
 							<?php else : ?>
 								<span class="iwlg-key-row">
 									<?php
@@ -1154,7 +1163,7 @@ class iworks_license_gate_client {
 			} elseif ( ! $missing && 'yes' === ( $result['expired'] ?? 'no' ) ) {
 				$notice = sprintf(
 					/* translators: %s: plugin name */
-					__( 'The license for <strong>%s</strong> expired. Renew it on premium.iworks.pl to keep receiving updates.', 'iworks-license-gate-client' ),
+					__( 'The license for <strong>%s</strong> expired. Renew it on premium.iworks.pl. Then the plugin will get updates again.', 'iworks-license-gate-client' ),
 					esc_html( $name )
 				);
 			} elseif ( $missing ) {
@@ -1172,7 +1181,7 @@ class iworks_license_gate_client {
 				<p>
 					<?php echo wp_kses_post( $notice ); ?>
 					<?php if ( $missing ) : ?>
-						<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter your license key — it only takes a moment.', 'iworks-license-gate-client' ); ?></a>
+						<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter your license key. It only takes a moment.', 'iworks-license-gate-client' ); ?></a>
 					<?php endif; ?>
 				</p>
 			</div>

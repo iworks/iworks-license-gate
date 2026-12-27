@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T14:28:00+00:00\n"
+"POT-Creation-Date: 2026-12-27T14:29:23+00:00\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
@@ -897,7 +897,7 @@ msgid "Set new password"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2207
-msgid "This link works only once. After saving, you will be logged in."
+msgid "This link works only once. After you save, you will be logged in."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2226
@@ -918,7 +918,7 @@ msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2249
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2394
-msgid "This confirmation link is no longer valid. Your account may already be confirmed — try logging in."
+msgid "This confirmation link is no longer valid. Your account may already be confirmed. Try to log in."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2261
@@ -979,7 +979,7 @@ msgid "No account yet? Register"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2341
-msgid "Account creation is currently disabled. Licenses are delivered by email only — after your purchase you will receive your license key at the email address used for payment."
+msgid "Account creation is currently disabled. Licenses go to your email only. After your purchase, you will get the license key at the email address that you used for payment."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2356
@@ -995,7 +995,7 @@ msgid "Registration on the portal is currently disabled. Please contact us if yo
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2388
-msgid "We confirmed your email address. Thank you! You can now log in — use \"Lost your password?\" to set your password for the first time."
+msgid "We confirmed your email address. Thank you! You can now log in. Use \"Lost your password?\" to set your password for the first time."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2459
@@ -1117,11 +1117,11 @@ msgid "Website address"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2722
-msgid "You can add any number of websites. The website name is fetched automatically from the page title. If the website is unreachable now, it will be added but flagged and re-checked automatically."
+msgid "You can add any number of websites. The plugin fetches the website name from the page title. If the website is unreachable now, the plugin adds it, flags it, and checks it again automatically."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2744
-msgid "Changing the website address re-checks the site; the name is re-fetched from the page title unless you type your own."
+msgid "If you change the website address, the plugin checks the site again. It fetches the name from the page title, unless you type your own."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:2747
@@ -1276,7 +1276,7 @@ msgid "The new passwords do not match."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3229
-msgid "Your email is your login and license contact — to change it, contact support."
+msgid "Your email address is your login and your license contact. To change it, contact support."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3236
@@ -1415,7 +1415,7 @@ msgid "Search licenses"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:469
-msgid "The update storage directory is inside the WordPress root. Packages stored there can be downloaded directly, without a license key. Move it outside the document root."
+msgid "Move the update storage directory outside the document root. Packages inside the WordPress root can be downloaded without a license key."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:497
@@ -1576,7 +1576,7 @@ msgid "Leave empty to build it from the name: lower case, non-alphanumeric chara
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:880
-msgid "Shown by the public plugin API. Discovered from the package main file header when empty."
+msgid "The public plugin API shows this value. The package main file header gives it when the field is empty."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:884
@@ -1584,7 +1584,7 @@ msgid "Author"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:887
-msgid "Discovered from the package main file header when empty."
+msgid "The package main file header gives it when the field is empty."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:891
@@ -1596,7 +1596,7 @@ msgid "PHP"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:897
-msgid "Minimum WordPress and PHP versions. Discovered from the package main file header when empty."
+msgid "Minimum WordPress and PHP versions. The package main file header gives them when the fields are empty."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:901
@@ -1604,7 +1604,7 @@ msgid "Free version"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:905
-msgid "Publish a free version; it is served when the license check fails."
+msgid "Publish a free version. The server serves it when the license check fails."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:910
@@ -1634,7 +1634,7 @@ msgid "Upload the ZIP to this path. The path is <storage>/<slug>/%1$s/<slug>.<ve
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1000
-msgid "Attach a product description written in the block editor. Each description can be used by one product only; published and draft descriptions that are not attached yet are listed."
+msgid "Attach a product description written in the block editor. Each description can be used by one product only. Published and draft descriptions that are not attached yet are listed."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1005
@@ -1660,7 +1660,7 @@ msgid "— select a page —"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1056
-msgid "Pick a WordPress page where the cached changelog is displayed. The page does not change the Changelog URL — that stays a separate file."
+msgid "Pick a WordPress page where the cached changelog is displayed. The page does not change the Changelog URL. The URL stays a separate file."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1064
@@ -1672,11 +1672,11 @@ msgid "Fetch the file now and put its content in the textarea below."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1068
-msgid "URL of a separate changelog file (raw markdown). Fetched when saving and refreshed once a day. GitHub blob URLs are converted to raw automatically. Leave empty to maintain the changelog manually below."
+msgid "Enter the URL of a separate changelog file (raw markdown). The plugin fetches the file when you save, and it refreshes the content once a day. The plugin converts GitHub blob URLs to raw URLs automatically. Leave empty to write the changelog manually below."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1074
-msgid "Used as-is when no Changelog URL is set; with a URL set, this field shows the cached remote changelog."
+msgid "The plugin uses this field as-is when no Changelog URL is set. With a URL set, it shows the cached changelog."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1094
