@@ -67,6 +67,18 @@ class iworks_iworks_license_gate_github {
 	public function action_init_load_plugin_textdomain() {
 		$dir = plugin_basename( dirname( __DIR__, 3 ) ) . '/languages';
 		load_plugin_textdomain( 'iworks-license-gate', false, $dir );
+		/**
+		 * An earlier get_plugin_data() call may have registered the
+		 * plugin root as the textdomain path (when the plugin header
+		 * had no Domain Path), and the just-in-time loader then caches
+		 * that stale path. Loading the MO file directly fixes both the
+		 * cache and the registry.
+		 */
+		$locale = determine_locale();
+		$mofile = WP_PLUGIN_DIR . '/' . $dir . '/iworks-license-gate-' . $locale . '.mo';
+		if ( file_exists( $mofile ) ) {
+			load_textdomain( 'iworks-license-gate', $mofile, $locale );
+		}
 	}
 
 	/**

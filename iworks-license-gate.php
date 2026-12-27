@@ -2,6 +2,7 @@
 /*
 Plugin Name: iWorks License Gate
 Text Domain: iworks-license-gate
+Domain Path: /languages
 Plugin URI: PLUGIN_URI
 Description: PLUGIN_TAGLINE
 Version: PLUGIN_VERSION

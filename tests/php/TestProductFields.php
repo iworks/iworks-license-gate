@@ -145,6 +145,42 @@ class TestProductFields extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Pre-release versions like "1.2.3.beta.1" and "1.2.3.alpha.2" are
+	 * accepted; an incomplete pre-release suffix is rejected.
+	 */
+	public function test_version_accepts_alpha_and_beta() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $this->save( array( 'slug' => 'prerelease-test' ) );
+		$this->assertNotInstanceOf( WP_Error::class, $id );
+		foreach ( array( '1.2.3.beta.1', '1.2.3.alpha.2', '1.2.3.4.beta.1' ) as $version ) {
+			$result = $licenses->save_product_version(
+				array(
+					'product_id'   => intval( $id ),
+					'version'      => $version,
+					'publish_date' => '2026-01-01',
+					'status'       => 'published',
+				)
+			);
+			$this->assertNotInstanceOf( WP_Error::class, $result, 'Version: ' . $version );
+			$this->assertSame( $version, $licenses->get_product_version( intval( $result ) )['version'], 'Version: ' . $version );
+			$licenses->delete_product_version( intval( $result ) );
+		}
+		foreach ( array( '1.2.3.beta', '1.2.3.alpha', '1.2.3.beta.x', '1.2.3.beta.1.x' ) as $version ) {
+			$result = $licenses->save_product_version(
+				array(
+					'product_id'   => intval( $id ),
+					'version'      => $version,
+					'publish_date' => '2026-01-01',
+					'status'       => 'published',
+				)
+			);
+			$this->assertInstanceOf( WP_Error::class, $result, 'Version: ' . $version );
+			$this->assertSame( 'iworks-license-gate/invalid-version', $result->get_error_code(), 'Version: ' . $version );
+		}
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
 	 * Publish date: only strict Y-m-d is accepted.
 	 */
 	public function test_publish_date_is_strict() {

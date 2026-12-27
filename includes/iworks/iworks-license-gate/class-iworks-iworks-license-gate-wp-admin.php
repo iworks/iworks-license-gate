@@ -832,9 +832,18 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 */
 	private function render_product_form( $licenses, int $id ) {
 		$product = $id > 0 ? $licenses->get_product( $id ) : null;
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only feedback messages.
+		$product_msg   = isset( $_GET['product-msg'] ) ? sanitize_key( wp_unslash( $_GET['product-msg'] ) ) : '';
+		$product_error = isset( $_GET['product-error'] ) ? sanitize_text_field( wp_unslash( $_GET['product-error'] ) ) : '';
+		// phpcs:enable
 		?>
 		<div class="wrap">
 			<h1><?php echo $id > 0 ? esc_html__( 'Edit product', 'iworks-license-gate' ) : esc_html__( 'Add product', 'iworks-license-gate' ); ?></h1>
+			<?php if ( 'saved' === $product_msg ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Product was saved.', 'iworks-license-gate' ); ?></p></div>
+			<?php elseif ( '' !== $product_error ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php echo esc_html( $product_error ); ?></p></div>
+			<?php endif; ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'iworks-license-gate-save-product' ); ?>
 				<input type="hidden" name="action" value="iworks_license_gate_save_product" />
@@ -1472,9 +1481,12 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			)
 		);
 		// phpcs:enable
-		$redirect = admin_url( 'admin.php?page=iworks-license-gate-products' );
+		$product_id = is_wp_error( $result ) ? absint( $args['id'] ?? 0 ) : intval( $result );
+		$redirect   = admin_url( 'admin.php?page=iworks-license-gate-products&edit=' . $product_id );
 		if ( is_wp_error( $result ) ) {
-			$redirect = add_query_arg( 'error', rawurlencode( $result->get_error_message() ), $redirect );
+			$redirect = add_query_arg( 'product-error', rawurlencode( $result->get_error_message() ), $redirect );
+		} else {
+			$redirect = add_query_arg( 'product-msg', 'saved', $redirect );
 		}
 		wp_safe_redirect( $redirect );
 		exit;

@@ -1807,8 +1807,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( 0 === $product_id || ! $this->get_product( $product_id ) ) {
 			return new WP_Error( 'iworks-license-gate/unknown-product', __( 'Unknown product.', 'iworks-license-gate' ) );
 		}
-		if ( '' === $version || ! preg_match( '/^\d+\.\d+\.\d+(?:\.\d+)*$/', $version ) ) {
-			return new WP_Error( 'iworks-license-gate/invalid-version', __( 'Version number must look like 1.2.3.', 'iworks-license-gate' ) );
+		if ( '' === $version || ! preg_match( '/^\d+\.\d+\.\d+(?:\.\d+)*(?:\.(?:alpha|beta)\.\d+)?$/', $version ) ) {
+			return new WP_Error( 'iworks-license-gate/invalid-version', __( 'Version number must look like 1.2.3 or 1.2.3.beta.1.', 'iworks-license-gate' ) );
 		}
 		$publish_date = sanitize_text_field( (string) ( $args['publish_date'] ?? '' ) );
 		$date         = null;
