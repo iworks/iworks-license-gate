@@ -118,7 +118,8 @@ class TestPrivacy extends WP_UnitTestCase {
 		$retained = $privacy->erase_data( 'privacy-billing@example.com' );
 		$removed  = $privacy->erase_data( 'privacy-delete@example.com' );
 
-		$this->assertSame( 0, $retained['items_removed'] );
+		$this->assertSame( 3, $retained['items_removed'] );
+		$this->assertSame( '', get_user_meta( $user_id, '_iw_license_gate_confirm_token', true ) );
 		$this->assertSame( 1, $retained['items_retained'] );
 		$this->assertCount( 1, $retained['messages'] );
 		$this->assertStringContainsString( 'retained', $retained['messages'][0] );
