@@ -819,7 +819,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			wp_send_json_error( array( 'message' => __( 'Please enter a valid NIP number.', 'iworks-license-gate' ) ) );
 		}
 		$nip = preg_replace( '/[^0-9]/', '', $raw );
-		$url = 'https://wl-api.mf.gov.pl/api/search/nip/' . rawurlencode( $nip ) . '?date=' . gmdate( 'Y-m-d' );
+		$url = 'https://wykazpodatnikowvat.mf.gov.pl/api/search/nip/' . rawurlencode( $nip ) . '?date=' . gmdate( 'Y-m-d' );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions
 		$response = wp_safe_remote_get(
 			$url,
@@ -833,15 +833,33 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		}
 		$code = intval( wp_remote_retrieve_response_code( $response ) );
 		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
-		if ( 200 !== $code || ! is_array( $body ) || empty( $body['result']['subjects'][0] ) ) {
+		/**
+		 * The registry answers with a single "subject" object; the
+		 * retired wl-api host answered with a "subjects" array. Both
+		 * shapes are accepted here.
+		 */
+		$subject = null;
+		if ( isset( $body['result']['subject'] ) && is_array( $body['result']['subject'] ) ) {
+			$subject = $body['result']['subject'];
+		} elseif ( isset( $body['result']['subjects'][0] ) && is_array( $body['result']['subjects'][0] ) ) {
+			$subject = $body['result']['subjects'][0];
+		}
+		if ( 200 !== $code || null === $subject ) {
 			wp_send_json_error( array( 'message' => __( 'No company found for this NIP in the VAT white list.', 'iworks-license-gate' ) ) );
 		}
-		$subject = (array) $body['result']['subjects'][0];
+		$subject = (array) $subject;
 		$name    = sanitize_text_field( (string) ( $subject['name'] ?? '' ) );
 		$street  = '';
 		$zip     = '';
 		$city    = '';
+		/**
+		 * The address may live in residenceAddress or workingAddress
+		 * (one of them is often null).
+		 */
 		$address = trim( (string) ( $subject['residenceAddress'] ?? '' ) );
+		if ( '' === $address ) {
+			$address = trim( (string) ( $subject['workingAddress'] ?? '' ) );
+		}
 		if ( '' !== $address && preg_match( '/^(.*?)[ ,]+(\d{2}-\d{3})\s+(.+)$/u', $address, $m ) ) {
 			$street = trim( $m[1] );
 			$zip    = $m[2];
@@ -3125,6 +3143,7 @@ HTML;
 					set( 'iwlg-billing-street', data.data.street );
 					set( 'iwlg-billing-zip', data.data.zip );
 					set( 'iwlg-billing-city', data.data.city );
+					set( 'iwlg-billing-country', <?php echo wp_json_encode( __( 'Polska', 'iworks-license-gate' ) ); ?> );
 					result.textContent = '';
 				} ).catch( function() {
 					button.disabled = false;

@@ -522,7 +522,8 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
       (`invalid-nip` notice). On pl_PL sites a **"Fetch Data"** button next
       to the VAT field calls the `iwlg_fetch_vat` AJAX endpoint
       (nonce-checked, logged-in only), which validates the NIP checksum and
-      queries the **MF VAT white list** (`wl-api.mf.gov.pl`, NIP is the only
+      queries the **MF VAT white list** (`wykazpodatnikowvat.mf.gov.pl`,
+      moved from the retired `wl-api.mf.gov.pl` on 2026-10-15; NIP is the only
       user-controlled URL part); the response fills/overwrites name, street,
       postal code and city in the form (inline JS, loading + error states)., **Settings** (profile data via
       `wp_update_user()`; the **email address is read-only** — licenses match by

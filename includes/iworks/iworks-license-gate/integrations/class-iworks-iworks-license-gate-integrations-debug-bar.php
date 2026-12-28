@@ -99,6 +99,24 @@ class iworks_iworks_license_gate_integrations_debug_bar extends Debug_Bar_Panel 
 		foreach ( (array) $client_options as $option_name ) {
 			$blocks[ $option_name ] = get_option( $option_name, array() );
 		}
+		/**
+		 * The client data does not always carry the license server
+		 * URL (older stored options); fall back to the URL of the
+		 * client instance registered in this request.
+		 */
+		$update_urls          = class_exists( 'iworks_license_gate_client' )
+			? iworks_license_gate_client::get_registered_update_urls()
+			: array();
+		$client_prefix_length = strlen( self::CLIENT_PREFIX );
+		foreach ( $blocks as $option_name => $value ) {
+			if ( 0 !== strpos( (string) $option_name, self::CLIENT_PREFIX ) || ! is_array( $value ) ) {
+				continue;
+			}
+			$slug = substr( (string) $option_name, $client_prefix_length );
+			if ( empty( $value['update_url'] ) && isset( $update_urls[ $slug ] ) ) {
+				$blocks[ $option_name ]['update_url'] = $update_urls[ $slug ];
+			}
+		}
 		echo '<div id="debug-bar-iworks-licenses">';
 		if ( empty( $blocks ) ) {
 			echo '<p>' . esc_html__( 'No iWorks License Gate options found.', 'iworks-license-gate' ) . '</p>';
