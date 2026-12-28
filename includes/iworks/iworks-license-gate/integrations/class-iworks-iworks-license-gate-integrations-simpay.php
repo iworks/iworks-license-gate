@@ -226,15 +226,46 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 		if ( '' === $subscription_id ) {
 			return;
 		}
+		$invoice_id = (string) ( $invoice->id ?? '' );
+		/**
+		 * Idempotency: the license stores the last processed invoice.
+		 * A re-delivered invoice event must not extend again — and the
+		 * FIRST invoice must not extend either, because subscription
+		 * creation already granted the year for it.
+		 */
+		$license = $licenses->find_license_by_subscription_id( $subscription_id );
+		if ( $license && '' !== $invoice_id && $invoice_id === (string) $license['payment_reference'] ) {
+			$this->simple_history_logger_helper(
+				'Duplicate invoice event ignored',
+				array(
+					'subscription_id' => $subscription_id,
+					'invoice_id'      => $invoice_id,
+				),
+				'notice'
+			);
+			return;
+		}
 		$this->simple_history_logger_helper(
 			'Payment received (subscription renewal)',
 			array(
 				'subscription_id' => $subscription_id,
-				'invoice_id'      => (string) ( $invoice->id ?? '' ),
+				'invoice_id'      => $invoice_id,
 				'stripe_event'    => (string) ( $event->type ?? 'invoice.payment_succeeded' ),
 			)
 		);
 		$licenses->extend_license( $subscription_id );
+		/**
+		 * Stamp the invoice so its re-deliveries are recognized.
+		 */
+		if ( $license && '' !== $invoice_id ) {
+			$licenses->update_license(
+				intval( $license['id'] ),
+				array(
+					'payment_reference' => sanitize_text_field( $invoice_id ),
+					'updated_at'        => current_time( 'mysql' ),
+				)
+			);
+		}
 	}
 
 	/**
@@ -256,6 +287,26 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 		$licenses = $this->get_licenses();
 		if ( ! $licenses ) {
 			return new WP_Error( 'iworks-license-gate/no-service', __( 'Licenses service unavailable.', 'iworks-license-gate' ) );
+		}
+		/**
+		 * Idempotency: Stripe re-delivers webhook events. A payment
+		 * reference that already created or extended a license is a
+		 * duplicate — do not renew again.
+		 */
+		$reference = sanitize_text_field( (string) ( $extra['payment_reference'] ?? '' ) );
+		if ( '' !== $reference ) {
+			$seen = $licenses->find_license_by_payment_reference( $reference );
+			if ( $seen ) {
+				$this->simple_history_logger_helper(
+					'Duplicate payment event ignored',
+					array(
+						'email'             => $email,
+						'payment_reference' => $reference,
+					),
+					'notice'
+				);
+				return $seen;
+			}
 		}
 		$user_id  = $this->ensure_user( $email );
 		$existing = $licenses->find_renewable_license( $user_id, $email, $product_id );

@@ -865,6 +865,52 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Find a license by payment reference.
+	 *
+	 * Used for webhook idempotency: Stripe re-delivers events, and a
+	 * payment reference that already issued or extended a license must
+	 * not do so twice.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $reference Payment reference (e.g. "pi_...").
+	 * @return array|null License row or null.
+	 */
+	public function find_license_by_payment_reference( string $reference ) {
+		global $wpdb;
+		$reference = sanitize_text_field( $reference );
+		if ( '' === $reference ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( 'SELECT * FROM %i WHERE payment_reference = %s ORDER BY id DESC LIMIT 1', $wpdb->iworks_license_gate_licenses, $reference ),
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * Find a license by subscription ID.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $subscription_id Subscription reference (e.g. "sub_...").
+	 * @return array|null License row or null.
+	 */
+	public function find_license_by_subscription_id( string $subscription_id ) {
+		global $wpdb;
+		$subscription_id = sanitize_text_field( $subscription_id );
+		if ( '' === $subscription_id ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( 'SELECT * FROM %i WHERE subscription_id = %s ORDER BY id DESC LIMIT 1', $wpdb->iworks_license_gate_licenses, $subscription_id ),
+			ARRAY_A
+		);
+	}
+
+	/**
 	 * Find the newest active license a buyer holds for a product.
 	 *
 	 * Used to detect renewals: a repeat payment for a product the buyer

@@ -269,6 +269,10 @@ Key facts:
 - `find_renewable_license( $user_id, $email, $product_id )` — newest
   active license the buyer holds for a product; renewal detection for
   the payment hooks.
+- `find_license_by_payment_reference( $reference )` /
+  `find_license_by_subscription_id( $subscription_id )` — webhook
+  idempotency: a reference or subscription that already issued or
+  extended a license marks the event as a re-delivery.
 - `get_db()` exposes the db instance.
 
 ### class-iworks-iworks-license-gate-api.php
@@ -363,18 +367,26 @@ when it exists). Panel (managers only, `manage_options`):
 
 WP Simple Pay (Stripe) integration:
 
-- `simpay_webhook_payment_intent_succeeded` → one-time purchase. The
-  buyer's newest **active license for the product** (`user_id` metadata
-  or email, `find_renewable_license()`) is **renewed by one year**;
-  otherwise a **new one-year license** (`validity_days = 365`) is created
-  and the key emailed. Subscriptions additionally attach
-  `subscription_id` + `payment_reference` to the renewed license, so
-  later invoice renewals extend the same license.
+- `simpay_webhook_payment_intent_succeeded` → one-time purchase.
+  **Idempotent:** a `payment_reference` that already issued or extended
+  a license (`find_license_by_payment_reference()`) is a re-delivered
+  Stripe event — it is ignored (logged, existing license returned).
+  Otherwise the buyer's newest **active license for the product**
+  (`user_id` metadata or email, `find_renewable_license()`) is
+  **renewed by one year**; else a **new one-year license**
+  (`validity_days = 365`) is created and the key emailed.
+  Subscriptions additionally attach `subscription_id` +
+  `payment_reference` to the renewed license, so later invoice
+  renewals extend the same license.
 - `simpay_webhook_subscription_created` → same renewal-first logic as
   one-time (renewal: +1 year, `subscription_id` attached; new buyer:
-  one-year license with `subscription_id`).
-- `simpay_webhook_invoice_payment_succeeded` → renewal → `extend_license()`
-  (by `subscription_id`).
+  one-year license with `subscription_id`). `payment_reference` is
+  stamped with `latest_invoice`, so the first invoice event is a no-op.
+- `simpay_webhook_invoice_payment_succeeded` → renewal →
+  `extend_license()` (by `subscription_id`), then stamps the invoice id
+  into `payment_reference` (`find_license_by_subscription_id()`).
+  A re-delivered invoice — or the first invoice of a subscription —
+  matches the stored reference and is ignored.
 - Email from `$object->customer->email` (falls back to metadata/receipt_email).
 - Product mapping (first match wins): Stripe metadata `license_product`
   (product ID), the **attached payment form** (`metadata.simpay_form_id`
