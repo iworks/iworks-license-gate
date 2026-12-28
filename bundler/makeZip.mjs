@@ -164,6 +164,8 @@ export async function makeZip() {
       /(^|\/)\.git$/.test(rel) ||
       /(^|\/)\.git(ignore|attributes|modules)$/.test(rel) ||
       rel.startsWith(".github/") ||
+      rel.startsWith("coverage/") ||
+      rel.includes("/coverage/") ||
       /(^|\/)\.gitlab(-ci\.yml)?$/.test(rel) ||
       /(^|\/)\.gitea\//.test(rel) ||
       /(^|\/)\.bitbucket\//.test(rel) ||

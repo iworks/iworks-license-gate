@@ -104,13 +104,19 @@ replaced at build (grunt parity) — the scaffolding script bakes it in once.
   `phpcs.xml.dist`, `.opencode/`, `.playwright-mcp/`, `AGENTS.md`, `bundler/`,
   lock files, `wp-cli.phar`, `package.json`, `composer.json`,
   `composer.lock`, `vendor/`, `README.md`, `LICENSE`,
-  `contributing.md`, tests, `release/`, `.sass-cache`, `**/*.map`), legacy
+  `contributing.md`, tests, `release/`, `.sass-cache`, `coverage/`,
+  `**/*.map`), legacy
   asset sources (`**/img/src`, `**/js/src`, `**/css/{less,sass,src}`),
-  `includes/pro`, and `readme.txt`. Asset sources (currently `assets/sass`,
+  and `includes/pro`. `readme.txt` **ships** (PCP: no_plugin_readme).
+  Asset sources (currently `assets/sass`,
   `assets/scripts/src`) and `.po`/`.mo` **are** included — the ZIP pairs with
   the GitHub self-updater class.
 - Copy rules are ordered and evaluated **first match wins** (grunt semantics) —
   the catch-all `**/*` include must stay last (`bundler/config.mjs`).
+- The fail-on-leak scan in `bundler/makeZip.mjs` aborts the build if git/VCS
+  artifacts or `coverage/` survive into the staged tree.
+- Local PHPUnit coverage runs write `coverage/` into the plugin root — it is
+  gitignored, build-excluded, and can be deleted at any time.
 - A missing main plugin file logs a warning; staging proceeds.
 
 ## Tests

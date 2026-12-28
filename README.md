@@ -5,7 +5,7 @@ A **license server** for WordPress: sell license keys via [WP Simple Pay](https:
 license-gated plugin updates to connected sites from a directory outside the
 document root.
 
-Requirements: WordPress >= 6.0, PHP >= 8.1.
+Requirements: WordPress >= 6.2, PHP >= 8.1.
 The plugin is available also on [GitHub - iWorks License Gate](https://github.com/iworks/iworks-license-gate).
 
 ## Features

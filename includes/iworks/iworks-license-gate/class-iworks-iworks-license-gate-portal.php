@@ -1926,7 +1926,8 @@ If this was not you, you can safely ignore this message. No changes were made to
 	private function render_busy_script(): string {
 		$working = esc_js( __( 'Working…', 'iworks-license-gate' ) );
 		$copied  = esc_js( __( 'Copied!', 'iworks-license-gate' ) );
-		return <<<HTML
+		ob_start();
+		?>
 <script>
 (function() {
 	// Accordion: opening one section closes the others and focuses
@@ -1963,7 +1964,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 			if (!button.dataset.label) {
 				button.dataset.label = button.textContent;
 			}
-			button.textContent = '{$working}';
+			button.textContent = '<?php echo $working; // phpcs:ignore WordPress.Security.EscapeOutput -- esc_js() above. ?>';
 			button.disabled = true;
 		});
 	}
@@ -2027,7 +2028,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 				document.body.removeChild(fallback);
 			}
 			button.classList.add('is-copied');
-			button.title = '{$copied}';
+			button.title = '<?php echo $copied; // phpcs:ignore WordPress.Security.EscapeOutput -- esc_js() above. ?>';
 			setTimeout(function() {
 				button.classList.remove('is-copied');
 			}, 1500);
@@ -2179,7 +2180,8 @@ If this was not you, you can safely ignore this message. No changes were made to
 	}
 })();
 </script>
-HTML;
+		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**

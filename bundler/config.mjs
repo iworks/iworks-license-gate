@@ -167,6 +167,7 @@ export function copyRules() {
     { glob: "postcss.config.js", include: false },
     { glob: "webpack.config.js", include: false },
     { glob: "release/**", include: false },
+    { glob: "coverage/**", include: false },
     { glob: ".sass-cache/**", include: false },
     { glob: "**/tests/**", include: false },
     { glob: "LICENSE", include: false },
@@ -192,7 +193,8 @@ export function copyRules() {
   // The catch-all include must come LAST (first match wins, like grunt).
   return [
     ...base,
-    { glob: "readme.txt", include: false },
+    // The plugin readme.txt IS part of the release (PCP: no_plugin_readme).
+    // Markdown readmes do not ship (excluded above).
     { glob: "**/*", include: true },
   ];
 }

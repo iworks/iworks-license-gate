@@ -1068,7 +1068,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 					<tr id="changelog-row">
 						<th><label for="iwp-changelog-url"><?php esc_html_e( 'Changelog URL', 'iworks-license-gate' ); ?></label></th>
 						<td>
-							<input type="url" name="changelog_url" id="iwp-changelog-url" value="<?php echo esc_attr( $product['changelog_url'] ?? '' ); ?>" class="large-text code" placeholder="https://raw.githubusercontent.com/user/repo/master/CHANGELOG.md" />
+							<input type="url" name="changelog_url" id="iwp-changelog-url" value="<?php echo esc_attr( $product['changelog_url'] ?? '' ); ?>" class="large-text code" placeholder="https://example.com/CHANGELOG.md" />
 							<p>
 								<button type="button" id="iwp-fetch-changelog" class="button" data-nonce="<?php echo esc_attr( wp_create_nonce( 'iwlg-fetch-changelog' ) ); ?>"><?php esc_html_e( 'Fetch', 'iworks-license-gate' ); ?></button>
 								<span class="description" style="display:inline-block;"><?php esc_html_e( 'Fetch the file now and put its content in the textarea below.', 'iworks-license-gate' ); ?></span>
@@ -1474,7 +1474,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				'requires'          => isset( $_POST['requires'] ) ? sanitize_text_field( wp_unslash( $_POST['requires'] ) ) : '',
 				'requires_php'      => isset( $_POST['requires_php'] ) ? sanitize_text_field( wp_unslash( $_POST['requires_php'] ) ) : '',
 				'changelog_url'     => $changelog_url,
-				'changelog'         => isset( $_POST['changelog'] ) ? wp_unslash( $_POST['changelog'] ) : '',
+				'changelog'         => isset( $_POST['changelog'] ) ? wp_kses_post( wp_unslash( $_POST['changelog'] ) ) : '',
 				'post_id'           => isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0,
 				'simpay_form_id'    => isset( $_POST['simpay_form_id'] ) ? absint( wp_unslash( $_POST['simpay_form_id'] ) ) : 0,
 				'changelog_page_id' => $changelog_page,

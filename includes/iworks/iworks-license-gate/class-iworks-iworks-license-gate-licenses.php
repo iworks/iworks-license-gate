@@ -1162,16 +1162,18 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			return $cached;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$row = $wpdb->get_row(
-			$wpdb->prepare(
-				'SELECT version, publish_date FROM %i WHERE product_id = %d AND status = %s' . ( '' !== $price_type ? ' AND price_type = %s' : '' ) . ' ORDER BY LPAD(SUBSTRING_INDEX(version, ".", 1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(SUBSTRING_INDEX(version, ".", 2), ".", -1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(version, ".", -1), 5, "0") DESC LIMIT 1',
-				'' !== $price_type
-					? array( $wpdb->iworks_license_gate_product_versions, $product_id, 'published', $price_type )
-					: array( $wpdb->iworks_license_gate_product_versions, $product_id, 'published' )
-			),
+		$sql        = 'SELECT version, publish_date FROM %i WHERE product_id = %d AND status = %s';
+		$parameters = array( $wpdb->iworks_license_gate_product_versions, $product_id, 'published' );
+		if ( '' !== $price_type ) {
+			$sql         .= ' AND price_type = %s';
+			$parameters[] = $price_type;
+		}
+		$sql .= ' ORDER BY LPAD(SUBSTRING_INDEX(version, ".", 1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(SUBSTRING_INDEX(version, ".", 2), ".", -1), 5, "0") DESC, LPAD(SUBSTRING_INDEX(version, ".", -1), 5, "0") DESC LIMIT 1';
+		$row  = $wpdb->get_row(
+			$wpdb->prepare( $sql, $parameters ), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql is fully placeholderized above.
 			ARRAY_A
 		);
-		$row = $row ? (array) $row : array();
+		$row  = $row ? (array) $row : array();
 		set_transient( $key, $row, 7 * DAY_IN_SECONDS );
 		return $row ? $row : null;
 	}
