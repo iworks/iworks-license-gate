@@ -663,7 +663,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		 */
 		$pass_change_email['message'] .= "\r\n\r\n"
 			. __(
-				'This can also be the first password you chose after confirming your account. In that case, no action is needed — you can log in with your new password.',
+				'This can also be the first password you chose after confirming your account. In that case, no action is needed. You can log in with your new password.',
 				'iworks-license-gate'
 			);
 		return $this->brand_core_email( $pass_change_email, $replacements );

@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T18:40:24+00:00\n"
+"POT-Creation-Date: 2026-12-28T19:45:06+00:00\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/iworks-license-gate\n"
 "X-Domain: iworks-license-gate\n"
@@ -107,7 +107,7 @@ msgid "Update storage directory"
 msgstr ""
 
 #: etc/options.php:161
-msgid "Absolute path outside the document root where plugin ZIP packages are stored. Served only after license validation."
+msgid "Absolute path outside the document root where plugin ZIP packages are stored. The server serves the packages only after license validation."
 msgstr ""
 
 #: etc/options.php:171
@@ -193,7 +193,7 @@ msgid "Send reminders (days before expiry)"
 msgstr ""
 
 #: etc/options.php:282
-msgid "Comma-separated list, e.g. 14,7,1. Leave empty to disable."
+msgid "Comma-separated list, for example 14,7,1. Leave empty to disable."
 msgstr ""
 
 #: etc/options.php:291
@@ -434,7 +434,7 @@ msgid "Awaiting (IWL)"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-accounts.php:665
-msgid "This can also be the first password you chose after confirming your account. In that case, no action is needed — you can log in with your new password."
+msgid "This can also be the first password you chose after confirming your account. In that case, no action is needed. You can log in with your new password."
 msgstr ""
 
 #. translators: %s: User login name.
@@ -806,7 +806,7 @@ msgid ""
 "\n"
 "If you forgot your password, use the \"Forgot your password?\" link on that page.\n"
 "\n"
-"If this was not you, you can safely ignore this message — no changes were made to your account."
+"If this was not you, you can safely ignore this message. No changes were made to your account."
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:1532
@@ -1220,7 +1220,7 @@ msgid "Label (optional)"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3064
-msgid "e.g. Company"
+msgid "For example: Company"
 msgstr ""
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-portal.php:3067

@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T18:18:11+00:00\n"
+"POT-Creation-Date: 2026-12-28T19:45:33+00:00\n"
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: iworks-license-gate-client\n"
@@ -174,7 +174,7 @@ msgid "This license is not valid."
 msgstr ""
 
 #: class-iworks-license-gate-client.php:793
-msgid "This will remove the license key from this site. The site will stop receiving updates, but your license stays active — you can attach it to another site at any time on premium.iworks.pl. Do you want to continue?"
+msgid "This will remove the license key from this site. The site will stop receiving updates, but your license stays active. You can attach it to another site at any time on premium.iworks.pl. Do you want to continue?"
 msgstr ""
 
 #: class-iworks-license-gate-client.php:800
@@ -213,11 +213,11 @@ msgstr ""
 #. translators: %s: plugin name
 #: class-iworks-license-gate-client.php:1209
 #, php-format
-msgid "Almost there! To receive updates and support for <strong>%s</strong>, please enter your license key."
+msgid "Enter your license key to receive updates and support for <strong>%s</strong>."
 msgstr ""
 
 #: class-iworks-license-gate-client.php:1221
-msgid "Enter your license key. It only takes a moment."
+msgid "Enter your license key."
 msgstr ""
 
 #: class-iworks-license-gate-client.php:1345
@@ -240,9 +240,9 @@ msgstr ""
 
 #: class-iworks-license-gate-client.php:1431
 #: class-iworks-license-gate-client.php:1441
-msgid "unknown upgrader result."
+msgid "Unknown upgrader result."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:1755
+#: class-iworks-license-gate-client.php:1775
 msgid "No license key saved."
 msgstr ""

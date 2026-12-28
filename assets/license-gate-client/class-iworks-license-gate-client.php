@@ -790,7 +790,7 @@ class iworks_license_gate_client {
 				box.appendChild(title);
 				var text = document.createElement('p');
 				text.style.cssText = 'margin:0 0 1em;color:#000;';
-				fillParagraph(text, <?php echo wp_json_encode( __( 'This will remove the license key from this site. The site will stop receiving updates, but your license stays active — you can attach it to another site at any time on premium.iworks.pl. Do you want to continue?', 'iworks-license-gate-client' ) ); ?>);
+				fillParagraph(text, <?php echo wp_json_encode( __( 'This will remove the license key from this site. The site will stop receiving updates, but your license stays active. You can attach it to another site at any time on premium.iworks.pl. Do you want to continue?', 'iworks-license-gate-client' ) ); ?>);
 				box.appendChild(text);
 				var buttons = document.createElement('div');
 				buttons.style.cssText = 'display:flex;gap:0.5em;justify-content:flex-end;';
@@ -1206,7 +1206,7 @@ class iworks_license_gate_client {
 			} elseif ( $missing ) {
 				$notice = sprintf(
 					/* translators: %s: plugin name */
-					__( 'Almost there! To receive updates and support for <strong>%s</strong>, please enter your license key.', 'iworks-license-gate-client' ),
+					__( 'Enter your license key to receive updates and support for <strong>%s</strong>.', 'iworks-license-gate-client' ),
 					esc_html( $name )
 				);
 			} else {
@@ -1218,7 +1218,7 @@ class iworks_license_gate_client {
 				<p>
 					<?php echo wp_kses_post( $notice ); ?>
 					<?php if ( $missing ) : ?>
-						<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter your license key. It only takes a moment.', 'iworks-license-gate-client' ); ?></a>
+						<a href="<?php echo esc_url( $this->get_edit_url( $row ) ); ?>"><?php esc_html_e( 'Enter your license key.', 'iworks-license-gate-client' ); ?></a>
 					<?php endif; ?>
 				</p>
 			</div>
@@ -1428,7 +1428,7 @@ class iworks_license_gate_client {
 		if ( is_wp_error( $result ) || ! is_array( $result ) ) {
 			$failures[] = is_wp_error( $result )
 				? $result->get_error_message()
-				: ( is_string( $result ) ? $result : __( 'unknown upgrader result.', 'iworks-license-gate-client' ) );
+				: ( is_string( $result ) ? $result : __( 'Unknown upgrader result.', 'iworks-license-gate-client' ) );
 		}
 		$ok = ( is_array( $result ) || true === $result ) && empty( $failures );
 		if ( ! $ok ) {
@@ -1438,7 +1438,7 @@ class iworks_license_gate_client {
 				$failures[] = $result;
 			}
 			if ( empty( $failures ) ) {
-				$failures[] = __( 'unknown upgrader result.', 'iworks-license-gate-client' );
+				$failures[] = __( 'Unknown upgrader result.', 'iworks-license-gate-client' );
 			}
 			wp_safe_redirect(
 				add_query_arg( 'iwlg-update', rawurlencode( implode( ' | ', array_unique( $failures ) ) ), $url )

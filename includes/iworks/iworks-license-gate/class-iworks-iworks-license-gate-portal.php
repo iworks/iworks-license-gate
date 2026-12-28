@@ -1298,7 +1298,7 @@ If it was you, you can log in here:
 
 If you forgot your password, use the "Forgot your password?" link on that page.
 
-If this was not you, you can safely ignore this message — no changes were made to your account.',
+If this was not you, you can safely ignore this message. No changes were made to your account.',
 				'iworks-license-gate'
 			),
 			$site_name
@@ -3061,7 +3061,7 @@ HTML;
 				</p>
 				<p>
 					<label for="iwlg-billing-label"><?php esc_html_e( 'Label (optional)', 'iworks-license-gate' ); ?></label>
-					<input type="text" name="billing_label" id="iwlg-billing-label" value="<?php echo esc_attr( $edit_entry['label'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'e.g. Company', 'iworks-license-gate' ); ?>" />
+					<input type="text" name="billing_label" id="iwlg-billing-label" value="<?php echo esc_attr( $edit_entry['label'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'For example: Company', 'iworks-license-gate' ); ?>" />
 				</p>
 				<p>
 					<label for="iwlg-billing-name"><?php esc_html_e( 'Name / Company', 'iworks-license-gate' ); ?> *</label>
