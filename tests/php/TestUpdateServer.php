@@ -274,6 +274,19 @@ class TestUpdateServer extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A paid product with a valid key but no site is blocked: the same
+	 * rule as the REST /download route — a bare key never fetches a
+	 * paid package.
+	 */
+	public function test_paid_product_without_site_is_blocked() {
+		$product_id = $this->make_product( 'us-paid-nosite' );
+		$key        = $this->make_license( $product_id );
+		$_GET['update'] = 'us-paid-nosite';
+		$_GET['key']    = $key;
+		$this->assertSame( array(), $this->run_request() );
+	}
+
+	/**
 	 * A paid product with a valid key and an activated site is served.
 	 */
 	public function test_paid_product_with_valid_key_and_site_is_served() {

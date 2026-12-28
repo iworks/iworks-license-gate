@@ -5,9 +5,9 @@
  * Generates licenses when a WP Simple Pay (Stripe) payment completes and
  * extends or expires them on subscription events.
  *
- * Product mapping: add a form custom field (or use the form metadata) named
- * "license_product" holding the product ID, or map forms to products via the
- * filter iworks-license-gate/simpay/form_product.
+ * Product mapping: attach a WP Simple Pay payment form to a product
+ * (products.simpay_form_id), or map forms to products via the filter
+ * iworks-license-gate/simpay/form_product.
  *
  * @package Iworks_License_Gate
  * @author  Marcin Pietrzak <marcin@iworks.pl>
@@ -399,8 +399,10 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	/**
 	 * Resolve the product ID for a payment object.
 	 *
-	 * Reads the "license_product" metadata value or maps the Stripe
-	 * checkout session/form through the filter.
+	 * The product comes from the **form mapping**: the payment form
+	 * (metadata.simpay_form_id) attached to a product, or the filter.
+	 * Stripe metadata sent by the client is never trusted to name the
+	 * product directly.
 	 *
 	 * @since 1.0.0
 	 *
@@ -409,15 +411,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 	 */
 	private function get_product_id( $object ): int {
 		$product_id = 0;
-		if ( isset( $object->metadata ) && is_object( $object->metadata ) ) {
-			$product_id = intval( $object->metadata->license_product ?? 0 );
-		}
-		/**
-		 * Fall back to the form mapping: the product form attaches a
-		 * WP Simple Pay payment form (metadata.simpay_form_id) to a
-		 * product, so any purchase through that form yields its license.
-		 */
-		if ( 0 >= $product_id && isset( $object->metadata->simpay_form_id ) ) {
+		if ( isset( $object->metadata->simpay_form_id ) ) {
 			$licenses   = $this->get_licenses();
 			$product_id = $licenses ? $licenses->get_product_by_payment_form( intval( $object->metadata->simpay_form_id ) ) : 0;
 		}

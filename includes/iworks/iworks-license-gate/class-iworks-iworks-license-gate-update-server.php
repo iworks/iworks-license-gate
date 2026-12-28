@@ -230,17 +230,18 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 			return $valid;
 		}
 		/**
-		 * The site must be the one registered on the license or an
-		 * active activation of it. Without a match the request never
-		 * reaches info or package mode.
+		 * Same rule as the REST /download route: a paid package needs a
+		 * site, so a bare key can never fetch it (e.g. from a leaked
+		 * key without knowing where it is used).
 		 */
-		if ( '' !== $site ) {
-			$normalized = $this->licenses->normalize_site( $site );
-			$bound      = $this->licenses->normalize_site( (string) ( $license['site_url'] ?? '' ) );
-			$activation = $this->licenses->find_activation( intval( $license['id'] ), $normalized );
-			if ( $normalized !== $bound && ( ! $activation || 'active' !== $activation['status'] ) ) {
-				return new WP_Error( 'iworks-license-gate/site-mismatch', __( 'This site is not registered on this license.', 'iworks-license-gate' ) );
-			}
+		if ( '' === $site ) {
+			return new WP_Error( 'iworks-license-gate/invalid-credentials', __( 'Invalid license key or site.', 'iworks-license-gate' ) );
+		}
+		$normalized = $this->licenses->normalize_site( $site );
+		$bound      = $this->licenses->normalize_site( (string) ( $license['site_url'] ?? '' ) );
+		$activation = $this->licenses->find_activation( intval( $license['id'] ), $normalized );
+		if ( $normalized !== $bound && ( ! $activation || 'active' !== $activation['status'] ) ) {
+			return new WP_Error( 'iworks-license-gate/site-mismatch', __( 'This site is not registered on this license.', 'iworks-license-gate' ) );
 		}
 		/**
 		 * Filter whether the license covers the requested product.
@@ -259,20 +260,17 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 			return new WP_Error( 'iworks-license-gate/not-covered', __( 'This license does not cover the requested plugin.', 'iworks-license-gate' ) );
 		}
 		/**
-		 * Update the activation heartbeat when a site is provided.
+		 * Update the activation heartbeat.
 		 */
-		$normalized = $this->licenses->normalize_site( $site );
-		if ( '' !== $normalized ) {
-			$activation = $this->licenses->find_activation( intval( $license['id'] ), $normalized );
-			if ( $activation ) {
-				$this->licenses->update_activation(
-					intval( $activation['id'] ),
-					array(
-						'last_check' => current_time( 'mysql' ),
-						'updated_at' => current_time( 'mysql' ),
-					)
-				);
-			}
+		$activation = $this->licenses->find_activation( intval( $license['id'] ), $normalized );
+		if ( $activation ) {
+			$this->licenses->update_activation(
+				intval( $activation['id'] ),
+				array(
+					'last_check' => current_time( 'mysql' ),
+					'updated_at' => current_time( 'mysql' ),
+				)
+			);
 		}
 		return $license;
 	}

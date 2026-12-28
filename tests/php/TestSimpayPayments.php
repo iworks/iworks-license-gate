@@ -44,9 +44,10 @@ class TestSimpayPayments extends WP_UnitTestCase {
 		$this->simpay   = new iworks_iworks_license_gate_integrations_simpay();
 		$id             = $this->licenses->save_product(
 			array(
-				'slug' => 'simpay-test',
-				'name' => 'Simpay Test',
-				'type' => 'plugin',
+				'slug'           => 'simpay-test',
+				'name'           => 'Simpay Test',
+				'type'           => 'plugin',
+				'simpay_form_id' => 77,
 			)
 		);
 		$this->assertNotInstanceOf( WP_Error::class, $id );
@@ -79,8 +80,8 @@ class TestSimpayPayments extends WP_UnitTestCase {
 			'id'       => 'first',
 			'metadata' => $this->metadata(
 				array(
-					'license_product' => (string) $this->product_id,
-					'email'           => 'buyer@example.com',
+					'simpay_form_id' => '77',
+					'email'          => 'buyer@example.com',
 				)
 			),
 		);
@@ -100,8 +101,8 @@ class TestSimpayPayments extends WP_UnitTestCase {
 			'id'       => 'replay',
 			'metadata' => $this->metadata(
 				array(
-					'license_product' => (string) $this->product_id,
-					'email'           => 'replay@example.com',
+					'simpay_form_id' => '77',
+					'email'          => 'replay@example.com',
 				)
 			),
 		);
@@ -133,8 +134,8 @@ class TestSimpayPayments extends WP_UnitTestCase {
 			'id'       => 'one',
 			'metadata' => $this->metadata(
 				array(
-					'license_product' => (string) $this->product_id,
-					'email'           => 'renewal@example.com',
+					'simpay_form_id' => '77',
+					'email'          => 'renewal@example.com',
 				)
 			),
 		);
@@ -145,8 +146,8 @@ class TestSimpayPayments extends WP_UnitTestCase {
 			'id'       => 'two',
 			'metadata' => $this->metadata(
 				array(
-					'license_product' => (string) $this->product_id,
-					'email'           => 'renewal@example.com',
+					'simpay_form_id' => '77',
+					'email'          => 'renewal@example.com',
 				)
 			),
 		);
@@ -214,5 +215,47 @@ class TestSimpayPayments extends WP_UnitTestCase {
 		$this->assertNull( $this->licenses->find_license_by_payment_reference( '' ) );
 		$this->assertNull( $this->licenses->find_license_by_subscription_id( 'sub_unknown' ) );
 		$this->assertNull( $this->licenses->find_license_by_subscription_id( '' ) );
+	}
+
+	/**
+	 * Stripe metadata never names the product: a payment whose
+	 * metadata carries a license_product value but no mapped form
+	 * issues nothing, and a wrong form maps to the form's product.
+	 */
+	public function test_metadata_cannot_pick_the_product() {
+		$event = (object) array( 'type' => 'payment_intent.succeeded' );
+		/**
+		 * Client-supplied license_product metadata without a mapped
+		 * form must not issue a license.
+		 */
+		$pi = (object) array(
+			'id'       => 'unmapped',
+			'metadata' => $this->metadata(
+				array(
+					'license_product' => (string) $this->product_id,
+					'email'           => 'attacker@example.com',
+				)
+			),
+		);
+		$this->simpay->handle_one_time( $event, $pi );
+		$this->assertNull( $this->licenses->find_license_by_payment_reference( 'pi_unmapped' ) );
+		/**
+		 * A payment through the mapped form yields the form's product,
+		 * whatever license_product claims.
+		 */
+		$pi = (object) array(
+			'id'       => 'wrong-metadata',
+			'metadata' => $this->metadata(
+				array(
+					'simpay_form_id'  => '77',
+					'license_product' => '999999',
+					'email'           => 'buyer@example.com',
+				)
+			),
+		);
+		$this->simpay->handle_one_time( $event, $pi );
+		$license = $this->licenses->find_license_by_payment_reference( 'pi_wrong-metadata' );
+		$this->assertIsArray( $license );
+		$this->assertSame( $this->product_id, intval( $license['product_id'] ) );
 	}
 }

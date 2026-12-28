@@ -335,9 +335,11 @@ Serves update info and packages:
 - Otherwise streams the product ZIP via PHP (chunked `fread`, `Content-Type:
 application/zip`) from the configured storage dir **outside the document
   root**; the license key + active status is the access control. The site
-  must match the license binding or an active activation, otherwise the
-  request answers 403 (`This site is not registered on this license.`)
-  before info or package mode. Streaming
+  is **required** for paid products (same rule as REST `/download`: a bare
+  key never fetches a paid package) and must match the license binding or
+  an active activation, otherwise the request answers 403
+  (`This site is not registered on this license.` / `Invalid license key
+or site.`) before info or package mode. Streaming
   itself lives in `licenses::stream_package()`, shared with the REST
   `GET /download` route. Failures → JSON error with 403/404/429/500.
   Info mode (`?info=1` / `Accept: application/json`) serves the latest
@@ -388,10 +390,12 @@ WP Simple Pay (Stripe) integration:
   A re-delivered invoice — or the first invoice of a subscription —
   matches the stored reference and is ignored.
 - Email from `$object->customer->email` (falls back to metadata/receipt_email).
-- Product mapping (first match wins): Stripe metadata `license_product`
-  (product ID), the **attached payment form** (`metadata.simpay_form_id`
-  resolved via `products.simpay_form_id`, see the licenses class), or the
-  filter `iworks-license-gate/simpay/product_id`.
+- Product mapping: the **attached payment form** only
+  (`metadata.simpay_form_id` resolved via `products.simpay_form_id`,
+  see the licenses class) or the filter
+  `iworks-license-gate/simpay/product_id`. Stripe metadata sent by the
+  client never names the product directly (`license_product` is not
+  read).
 - `ensure_user()` honors the `create_account` option: when off, no
   WordPress account is created or promoted (`user_id` 0, license is
   delivered by email only); when on, it creates the account with the
