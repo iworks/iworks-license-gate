@@ -200,21 +200,106 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			wp_safe_redirect( add_query_arg( 'iwlg-login', 'failed', $back ) . '#iwlg-portal' );
 			exit;
 		}
+		// phpcs:disable WordPress.Security.ValidatedSanitizedInput -- credentials go to wp_signon(), which sanitizes the login and hashes the password; sanitizing here would break authentication.
+		$login = isset( $_POST['log'] ) ? wp_unslash( $_POST['log'] ) : '';
 		$creds = array(
-			// phpcs:disable WordPress.Security.ValidatedSanitizedInput -- credentials go to wp_signon(), which sanitizes the login and hashes the password; sanitizing here would break authentication.
-			'user_login'    => isset( $_POST['log'] ) ? wp_unslash( $_POST['log'] ) : '',
+			'user_login'    => $login,
 			'user_password' => isset( $_POST['pwd'] ) ? wp_unslash( $_POST['pwd'] ) : '',
 			'remember'      => ! empty( $_POST['rememberme'] ),
 			// phpcs:enable
 		);
+		/**
+		 * The portal authenticates outside wp-login.php, so the
+		 * wp-login-specific throttles never see this request. Rate
+		 * limit here: too many failures lock the login for a while.
+		 */
+		if ( ! $this->login_allowed( $login ) ) {
+			$this->simple_history_logger_helper(
+				'Portal login rate-limited',
+				array( 'login' => $login ),
+				'warning'
+			);
+			wp_safe_redirect( add_query_arg( 'iwlg-login', 'busy', $back ) . '#iwlg-portal' );
+			exit;
+		}
 		$user = wp_signon( $creds, is_ssl() );
 		if ( is_wp_error( $user ) ) {
+			$this->login_failure( $login );
 			$this->simple_history_logger_helper( 'Portal login failed', array( 'login' => $creds['user_login'] ), 'notice' );
 			wp_safe_redirect( add_query_arg( 'iwlg-login', 'failed', $back ) . '#iwlg-portal' );
 			exit;
 		}
+		$this->login_reset( $login );
 		wp_safe_redirect( $back . '#iwlg-portal' );
 		exit;
+	}
+
+	/**
+	 * May this login attempt go ahead?
+	 *
+	 * Counts failed attempts per login name + IP. Buckets are hashed
+	 * and expire, so an attacker cannot grow the options table.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $login Login name.
+	 * @return bool True when allowed.
+	 */
+	private function login_allowed( string $login ): bool {
+		$option = $this->login_option( $login );
+		if ( '' === $option ) {
+			return true;
+		}
+		return intval( get_transient( $option ) ) < 10;
+	}
+
+	/**
+	 * Record a failed login attempt.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $login Login name.
+	 * @return void
+	 */
+	private function login_failure( string $login ): void {
+		$option = $this->login_option( $login );
+		if ( '' === $option ) {
+			return;
+		}
+		$count = intval( get_transient( $option ) );
+		set_transient( $option, $count + 1, 15 * MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * Clear the failure counter after a successful login.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $login Login name.
+	 * @return void
+	 */
+	private function login_reset( string $login ): void {
+		$option = $this->login_option( $login );
+		if ( '' !== $option ) {
+			delete_transient( $option );
+		}
+	}
+
+	/**
+	 * Transient option name for the login failure counter.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $login Login name.
+	 * @return string Empty when there is nothing to key on.
+	 */
+	private function login_option( string $login ): string {
+		$login = sanitize_user( $login, true );
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		if ( '' === $login || '' === $ip ) {
+			return '';
+		}
+		return IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'login_' . md5( $login . '|' . $ip );
 	}
 
 	/**
@@ -2315,6 +2400,11 @@ HTML;
 			printf(
 				'<p class="iworks-license-gate-error" role="alert">%s</p>',
 				esc_html__( 'Invalid username or password. Please try again.', 'iworks-license-gate' )
+			);
+		} elseif ( 'busy' === $login_status ) {
+			printf(
+				'<p class="iworks-license-gate-error" role="alert">%s</p>',
+				esc_html__( 'Too many login attempts. Please try again later.', 'iworks-license-gate' )
 			);
 		}
 		/**

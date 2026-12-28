@@ -1608,7 +1608,27 @@ class iworks_license_gate_client {
 		if ( defined( 'WP_DEBUG_LOG' ) && false === WP_DEBUG_LOG ) {
 			return;
 		}
-		error_log( '[iworks-license-gate-client] ' . $message );
+		error_log( '[iworks-license-gate-client] ' . $this->mask_secrets( $message ) );
+	}
+
+	/**
+	 * Mask the license key in a debug line.
+	 *
+	 * Debug logs land in plaintext files readable by anyone with server
+	 * access; the full key must never appear in them. Keeps the first
+	 * and last four characters so a line can still be matched to a key.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $message Log line.
+	 * @return string
+	 */
+	private function mask_secrets( string $message ): string {
+		return preg_replace(
+			'/(\bkey=)([A-Za-z0-9]{4})[A-Za-z0-9]*([A-Za-z0-9]{4})/',
+			'$1$2…$3',
+			$message
+		);
 	}
 
 	/**
