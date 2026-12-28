@@ -180,17 +180,18 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 			$gate = $this->gate( $product, $key, $site );
 			if ( is_wp_error( $gate ) ) {
 				/**
-				 * A paid product with a published free version falls
-				 * back to it when the license check fails; without a
-				 * free version the error stands.
+				 * A keyless request for a paid product with a free
+				 * package falls back to it. A request that CARRIES a
+				 * key never falls back: invalid credentials are an
+				 * error, not a silent downgrade.
 				 */
-				$free_version = null;
-				if ( ! empty( $product['has_free'] ) ) {
-					$free_version = $this->licenses->get_latest_published_version( intval( $product['id'] ), 'free' );
+				if ( '' !== $key || empty( $product['has_free'] ) ) {
+					$this->fail( 403, $gate->get_error_message() );
 				}
+				$free_version = $this->licenses->get_free_version( $product );
 				if ( $free_version ) {
-					$product['version']     = (string) $free_version['version'];
-					$product['_price_type'] = 'free';
+					$product['version'] = (string) $free_version['version'];
+					$product['flavor']  = 'free';
 				} else {
 					$this->fail( 403, $gate->get_error_message() );
 				}

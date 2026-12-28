@@ -1515,6 +1515,89 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * The version served to keyless visitors of a paid product with a
+	 * free package.
+	 *
+	 * Prefers a published version row with the "free" price type (the
+	 * free package may be older than the paid release). When no such
+	 * row exists, the free package sharing the latest published
+	 * version number is used — but only when its file is present in
+	 * the storage directory.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $product Product row.
+	 * @return array|null Array with "version" and "publish_date", or null.
+	 */
+	public function get_free_version( array $product ): ?array {
+		$product_id = intval( $product['id'] ?? 0 );
+		if ( $product_id <= 0 ) {
+			return null;
+		}
+		/**
+		 * A published version row with the "free" price type wins (the
+		 * free package may be older than the paid release). Without
+		 * such a row, a paid product with the free package enabled
+		 * falls back to the latest published version — but only when
+		 * the free package file for that version exists.
+		 */
+		$candidate = $this->get_latest_published_version( $product_id, 'free' );
+		if ( ! $candidate || empty( $candidate['version'] ) ) {
+			if ( empty( $product['has_free'] ) ) {
+				return null;
+			}
+			$candidate = $this->get_latest_published_version( $product_id );
+			if ( ! $candidate || empty( $candidate['version'] ) ) {
+				return null;
+			}
+			$check            = $product;
+			$check['flavor']  = 'free';
+			$check['type']    = (string) ( $product['type'] ?? 'plugin' );
+			$check['version'] = (string) $candidate['version'];
+			$path             = $this->get_product_file_path( $check );
+			if ( is_wp_error( $path ) || ! is_file( $path ) || ! is_readable( $path ) ) {
+				return null;
+			}
+		}
+		return array(
+			'version'      => (string) $candidate['version'],
+			'publish_date' => (string) ( $candidate['publish_date'] ?? '' ),
+		);
+	}
+
+	/**
+	 * Whether the product has a downloadable free package.
+	 *
+	 * Unlike get_free_version(), the package file must exist for the
+	 * reported version in every case — this drives the block's free
+	 * download button.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $product Product row.
+	 * @return bool
+	 */
+	public function has_free_package( array $product ): bool {
+		$free = $this->get_free_version( $product );
+		if ( ! $free || empty( $free['version'] ) ) {
+			return false;
+		}
+		$check            = $product;
+		$check['flavor']  = 'free';
+		$check['type']    = (string) ( $product['type'] ?? 'plugin' );
+		$check['version'] = (string) $free['version'];
+		$path             = $this->get_product_file_path( $check );
+		if ( is_wp_error( $path ) ) {
+			return false;
+		}
+		return is_file( $path ) && is_readable( $path );
+	}
+
+	/**
+	 * Discover product data (description, author, requires, requires_php)
+	 * from the package ZIP main file header.
+
+	/**
 	 * Discover product data (description, author, requires, requires_php)
 	 * from the package ZIP main file header.
 	 *

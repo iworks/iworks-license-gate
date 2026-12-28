@@ -144,23 +144,35 @@ class TestBlock extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Paid with a free version and the toggle on: secondary free
-	 * download link appears; off (default): it does not.
+	 * Paid with an available free package: the secondary free download
+	 * link appears by default; the toggle hides it. The free package
+	 * shares the version number with the release and lives in the
+	 * "free" flavor directory.
 	 */
 	public function test_paid_with_free_download_toggle() {
 		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
-		$id      = $this->make_product( array( 'slug' => 'block-paid-free', 'post_id' => $post_id ) );
+		$id      = $this->make_product( array( 'slug' => 'block-paid-free', 'post_id' => $post_id, 'has_free' => true ) );
 		$this->publish( $id, '2.0.0', 'paid' );
-		$this->publish( $id, '1.0.0', 'free' );
 		$this->go_to( get_permalink( $post_id ) );
-		$off = $this->render_for( $post_id );
-		$this->assertStringNotContainsString( 'Download the free version', $off );
-		$on = $this->render_for(
-			$post_id,
-			array( 'show_free_download' => true )
-		);
+		// No free package on disk: no link, even with the toggle on.
+		$no_package = $this->render_for( $post_id, array( 'show_free_download' => true ) );
+		$this->assertStringNotContainsString( 'Download the free version', $no_package );
+		// A real free package file (same version, "free" flavor) makes
+		// the link appear by default.
+		$storage  = get_temp_dir() . 'iwlg-block-free-storage';
+		$type_dir = $storage . '/plugin/block-paid-free/free';
+		if ( ! is_dir( $type_dir ) ) {
+			mkdir( $type_dir, 0755, true );
+		}
+		file_put_contents( $type_dir . '/block-paid-free.2.0.0.zip', 'zip' );
+		update_option( 'iworks_lg_storage_path', $storage );
+		$on = $this->render_for( $post_id );
 		$this->assertStringContainsString( 'Download the free version', $on );
 		$this->assertStringContainsString( 'update=block-paid-free', $on );
+		// The toggle hides the link again.
+		$off = $this->render_for( $post_id, array( 'show_free_download' => false ) );
+		$this->assertStringNotContainsString( 'Download the free version', $off );
+		delete_option( 'iworks_lg_storage_path' );
 	}
 
 	/**

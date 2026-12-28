@@ -1109,6 +1109,19 @@
 		}
 	}
 
+	.iwlg-plugin-free-link {
+		margin-top: 3em;
+		text-align: center;
+
+		.wp-block-button__link {
+			font-size: 0.85em;
+			background: none;
+			color: inherit;
+			border: 1px solid currentColor;
+			border-radius: var(--scm-button-border-radius, 10px);
+		}
+	}
+
 	> :first-child {
 		margin-top: 0;
 	}

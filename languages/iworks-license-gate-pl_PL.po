@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Polski <pl_PL@li.org>\n"
 "Last-Translator: \n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-27T14:48:09+00:00\n"
+"PO-Revision-Date: 2026-12-27T18:17:53+00:00\n"
 "POT-Creation-Date: 2026-12-22T17:59:32+00:00\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "Project-Id-Version: iWorks License Gate PLUGIN_VERSION\n"
@@ -21,22 +21,22 @@ msgid "iWorks License Gate"
 msgstr "iWorks License Gate"
 
 #. Plugin URI of the plugin
-#: iworks-license-gate.php:5
+#: iworks-license-gate.php:6
 msgid "PLUGIN_URI"
 msgstr "PLUGIN_URI"
 
 #. Description of the plugin
-#: iworks-license-gate.php:6
+#: iworks-license-gate.php:7
 msgid "PLUGIN_TAGLINE"
 msgstr "PLUGIN_TAGLINE"
 
 #. Author of the plugin
-#: iworks-license-gate.php:8
+#: iworks-license-gate.php:9
 msgid "Marcin Pietrzak"
 msgstr "Marcin Pietrzak"
 
 #. Author URI of the plugin
-#: iworks-license-gate.php:9
+#: iworks-license-gate.php:10
 msgid "http://iworks.pl/"
 msgstr "http://iworks.pl/"
 
@@ -498,8 +498,8 @@ msgstr "Hasło użytkownika zostało zmienione: %s"
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:460
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-api.php:570
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1272
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1808
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2015
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1839
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2046
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1511
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php:1515
 msgid "Unknown product."
@@ -567,11 +567,11 @@ msgstr "Kup"
 msgid "Buy the plugin"
 msgstr "Kup wtyczkę"
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:182
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:188
 msgid "Download the free version"
 msgstr "Pobierz wersję darmową"
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:183
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-block.php:189
 msgid "Download the free version of the plugin"
 msgstr "Pobierz darmową wersję wtyczki"
 
@@ -737,7 +737,7 @@ msgid "Unable to save the product."
 msgstr "Nie można było zapisać produktu."
 
 #: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1472
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2122
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2153
 msgid "The update storage directory is not configured."
 msgstr "Katalog przechowywania aktualizacji nie jest skonfigurowany."
 
@@ -755,46 +755,46 @@ msgstr "Nie udało się utworzyć katalogu pakietu (%s) w katalogu przechowywani
 msgid "The product has no version, so the package file name cannot be computed."
 msgstr "Produkt nie ma wersji, więc nie można ustalić nazwy pliku pakietu."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1640
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1671
 msgid "Invalid changelog URL."
 msgstr "Nieprawidłowy adres URL rejestru zmian."
 
 #. translators: %d: HTTP status code.
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1658
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1689
 #, php-format
 msgid "Changelog request failed with HTTP status %d."
 msgstr "Żądanie rejestru zmian nie powiodło się ze statusem HTTP %d."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1665
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1696
 msgid "The changelog file is empty."
 msgstr "Plik rejestru zmian jest pusty."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1811
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1842
 msgid "Version number must look like 1.2.3 or 1.2.3.beta.1."
 msgstr "Numer wersji musi wyglądać tak: 1.2.3 albo 1.2.3.beta.1."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1818
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1849
 msgid "Publish date is invalid."
 msgstr "Błędna data publikacji."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1857
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1888
 msgid "This version already exists for this product."
 msgstr "Wersja już istnieje dla wybranego produktu."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1869
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1878
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1900
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1909
 msgid "Database error."
 msgstr "Błąd bazy danych."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1945
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:1976
 msgid "No package available for this plugin."
 msgstr "Brak pakietu dla tej wtyczki."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2019
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2050
 msgid "There is no cached changelog to import from."
 msgstr "Brak zapisanego rejestru zmian do importu."
 
-#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2126
+#: includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-licenses.php:2157
 msgid "The file must be inside the configured storage directory."
 msgstr "Plik musi znajdować się w skonfigurowanym katalogu przechowywania."
 
@@ -1895,8 +1895,8 @@ msgid "Show description"
 msgstr "Pokaż opis"
 
 #: includes/iworks/iworks-license-gate/blocks/plugin/index.js:62
-msgid "Show free version download link (paid products)"
-msgstr "Pokaż link do pobrania wersji darmowej (produkty płatne)"
+msgid "Show free version download link (only when a free package is available)"
+msgstr "Pokaż odnośnik do pobrania wersji darmowej (tylko gdy pakiet darmowy jest dostępny)"
 
 #: includes/iworks/iworks-license-gate/blocks/plugin/index.js:72
 msgid "Show requirements"

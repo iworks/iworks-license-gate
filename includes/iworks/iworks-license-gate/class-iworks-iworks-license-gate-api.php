@@ -258,17 +258,16 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		/**
 		 * A keyless visitor can only obtain a free package: a free
 		 * flavor product reports its latest published version; a paid
-		 * product with a free version reports the free one (the paid
-		 * versions stay behind the license gate). Without either, no
-		 * version is exposed and there is no download URL.
+		 * product with a free package reports the free one (the paid
+		 * versions stay behind the license gate); a plain paid product
+		 * reports its latest published version. Without a version,
+		 * nothing is exposed and there is no download URL.
 		 */
-		$price_type = '';
-		if ( 'free' === $flavor ) {
-			$price_type = '';
-		} elseif ( $has_free ) {
-			$price_type = 'free';
+		if ( 'free' !== $flavor && $has_free ) {
+			$latest = $this->licenses->get_free_version( $product );
+		} else {
+			$latest = $this->licenses->get_latest_published_version( $product_id );
 		}
-		$latest = $this->licenses->get_latest_published_version( $product_id, $price_type );
 		if ( $latest ) {
 			$data['version']     = (string) $latest['version'];
 			$data['last_update'] = (string) $latest['publish_date'];
@@ -474,16 +473,21 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		 */
 		$gate = $this->download_gate( $product, $key, $site );
 		if ( is_wp_error( $gate ) ) {
-			$free_version = null;
-			if ( ! empty( $product['has_free'] ) ) {
-				$free_version = $this->licenses->get_latest_published_version( intval( $product['id'] ), 'free' );
-			}
-			if ( $free_version ) {
-				$product['version'] = (string) $free_version['version'];
-				$product['flavor']  = 'free';
-				$this->debug_log( 'download answer: license check failed, serving free version' );
-				$this->licenses->log_download( $product );
-				$this->licenses->stream_package( array(), $product );
+			/**
+			 * A keyless request for a paid product with a free package
+			 * falls back to it. A request that CARRIES a key never
+			 * falls back: invalid credentials are an error, not a
+			 * silent downgrade.
+			 */
+			if ( '' === $key && ! empty( $product['has_free'] ) ) {
+				$free_version = $this->licenses->get_free_version( $product );
+				if ( $free_version ) {
+					$product['version'] = (string) $free_version['version'];
+					$product['flavor']  = 'free';
+					$this->debug_log( 'download answer: license check failed, serving free version' );
+					$this->licenses->log_download( $product );
+					$this->licenses->stream_package( array(), $product );
+				}
 			}
 			$this->download_fail( 403, $gate->get_error_message() );
 		}

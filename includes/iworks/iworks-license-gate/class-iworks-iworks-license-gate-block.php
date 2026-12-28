@@ -175,8 +175,14 @@ class iworks_iworks_license_gate_block extends iworks_iworks_license_gate_base {
 					__( 'Buy the plugin', 'iworks-license-gate' )
 				);
 			}
-			$free_version = $this->get_licenses()->get_latest_published_version( intval( $product['id'] ), 'free' );
-			if ( $free_version && ! empty( $attributes['show_free_download'] ) ) {
+			/**
+			 * The free download appears automatically when the product
+			 * has a published free version with its package on disk;
+			 * the toggle only hides it.
+			 */
+			$show_free = ( ! isset( $attributes['show_free_download'] ) || $attributes['show_free_download'] )
+				&& $this->get_licenses()->has_free_package( $product );
+			if ( $show_free ) {
 				$out .= $this->button(
 					$download_url,
 					__( 'Download the free version', 'iworks-license-gate' ),

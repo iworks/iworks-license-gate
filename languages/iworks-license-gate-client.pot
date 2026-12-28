@@ -6,204 +6,243 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T14:32:04+00:00\n"
+"POT-Creation-Date: 2026-12-27T18:18:11+00:00\n"
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
 "X-Domain: iworks-license-gate-client\n"
 "X-Generator: WP-CLI 3.0.1\n"
 
-#: class-iworks-license-gate-client.php:214
-#: class-iworks-license-gate-client.php:215
-#: class-iworks-license-gate-client.php:261
+#: class-iworks-license-gate-client.php:223
+#: class-iworks-license-gate-client.php:224
+#: class-iworks-license-gate-client.php:273
 msgid "iWorks Licenses"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:261
+#: class-iworks-license-gate-client.php:273
 msgid "Check license"
 msgid_plural "Check licenses"
 msgstr[0] ""
 msgstr[1] ""
 
-#: class-iworks-license-gate-client.php:263
+#: class-iworks-license-gate-client.php:275
 msgid "License key saved."
 msgstr ""
 
+#: class-iworks-license-gate-client.php:282
+msgid "The Pro version was installed successfully."
+msgstr ""
+
+#: class-iworks-license-gate-client.php:284
+msgid "The update to Pro failed: the plugin could not be located."
+msgstr ""
+
+#: class-iworks-license-gate-client.php:286
+msgid "The update to Pro failed:"
+msgstr ""
+
 #. translators: %s: plugin name
-#: class-iworks-license-gate-client.php:281
+#: class-iworks-license-gate-client.php:305
 #, php-format
 msgid "The plugin removed the license key for %s. The plugin will no longer receive updates or support."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:292
+#: class-iworks-license-gate-client.php:316
 msgid "Plugin"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:293
+#: class-iworks-license-gate-client.php:317
 msgid "Version"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:294
+#: class-iworks-license-gate-client.php:318
 msgid "Available version"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:295
-#: class-iworks-license-gate-client.php:430
-#: class-iworks-license-gate-client.php:815
+#: class-iworks-license-gate-client.php:319
+#: class-iworks-license-gate-client.php:465
+#: class-iworks-license-gate-client.php:850
 msgid "License key"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:296
+#: class-iworks-license-gate-client.php:320
 msgid "Valid till"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:297
+#: class-iworks-license-gate-client.php:321
 msgid "Action"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:302
+#: class-iworks-license-gate-client.php:326
 msgid "No iWorks pro plugins registered."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:332
+#: class-iworks-license-gate-client.php:356
 msgid "This plugin is free. No license key is needed."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:334
-#: class-iworks-license-gate-client.php:923
+#: class-iworks-license-gate-client.php:358
+#: class-iworks-license-gate-client.php:958
 msgid "No license key yet. Enter it to unlock updates and support."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:336
+#: class-iworks-license-gate-client.php:360
 msgid "This license key does not seem to be valid. Check it again."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:347
-#: class-iworks-license-gate-client.php:710
+#: class-iworks-license-gate-client.php:371
+#: class-iworks-license-gate-client.php:745
 msgid "Why is this license key flagged?"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:353
+#: class-iworks-license-gate-client.php:377
 msgid "Show license key"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:361
+#: class-iworks-license-gate-client.php:385
 msgid "This key has not been confirmed yet. Click \"Check\" to confirm it with the license server."
 msgstr ""
 
 #. translators: %s: error message from the license server
-#: class-iworks-license-gate-client.php:368
+#: class-iworks-license-gate-client.php:392
 #, php-format
 msgid "This license key could not be confirmed: %s"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:375
+#: class-iworks-license-gate-client.php:399
 msgid "This license key could not be confirmed: the server reports it as not valid."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:386
-#: class-iworks-license-gate-client.php:770
+#: class-iworks-license-gate-client.php:410
+#: class-iworks-license-gate-client.php:805
 msgid "Delete key"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:396
+#: class-iworks-license-gate-client.php:420
 msgid "Edit key"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:401
+#: class-iworks-license-gate-client.php:425
 msgid "Enter key"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:407
+#: class-iworks-license-gate-client.php:431
 msgid "Check"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:420
+#: class-iworks-license-gate-client.php:444
 msgid "Download"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:432
-#: class-iworks-license-gate-client.php:834
+#: class-iworks-license-gate-client.php:454
+msgid "Update to Pro"
+msgstr ""
+
+#: class-iworks-license-gate-client.php:467
+#: class-iworks-license-gate-client.php:869
 msgid "Save license key"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:573
-#: class-iworks-license-gate-client.php:613
+#: class-iworks-license-gate-client.php:608
+#: class-iworks-license-gate-client.php:648
 msgid "Close"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:676
+#: class-iworks-license-gate-client.php:711
 msgid "License check failed."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:713
-#: class-iworks-license-gate-client.php:720
-#: class-iworks-license-gate-client.php:875
+#: class-iworks-license-gate-client.php:748
+#: class-iworks-license-gate-client.php:755
+#: class-iworks-license-gate-client.php:910
 msgid "This license key is valid, but it is already active on another site."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:714
-#: class-iworks-license-gate-client.php:721
-#: class-iworks-license-gate-client.php:876
+#: class-iworks-license-gate-client.php:749
+#: class-iworks-license-gate-client.php:756
+#: class-iworks-license-gate-client.php:911
 msgid "Automatic updates are disabled for this website."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:715
-#: class-iworks-license-gate-client.php:722
-#: class-iworks-license-gate-client.php:877
+#: class-iworks-license-gate-client.php:750
+#: class-iworks-license-gate-client.php:757
+#: class-iworks-license-gate-client.php:912
 msgid "Need help? Contact premium@iworks.pl or visit premium.iworks.pl."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:726
+#: class-iworks-license-gate-client.php:761
 msgid "This license is not valid."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:758
+#: class-iworks-license-gate-client.php:793
 msgid "This will remove the license key from this site. The site will stop receiving updates, but your license stays active — you can attach it to another site at any time on premium.iworks.pl. Do you want to continue?"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:765
-#: class-iworks-license-gate-client.php:829
+#: class-iworks-license-gate-client.php:800
+#: class-iworks-license-gate-client.php:864
 msgid "Cancel"
 msgstr ""
 
-#: class-iworks-license-gate-client.php:913
+#: class-iworks-license-gate-client.php:948
 msgid "You do not have permission to view license keys."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:919
+#: class-iworks-license-gate-client.php:954
 msgid "Unknown product."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:985
+#: class-iworks-license-gate-client.php:1020
 msgid "You do not have permission to check licenses."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:1056
+#: class-iworks-license-gate-client.php:1091
 msgid "You do not have permission to save license keys."
 msgstr ""
 
 #. translators: %s: plugin name
-#: class-iworks-license-gate-client.php:1155
+#: class-iworks-license-gate-client.php:1197
 #, php-format
 msgid "The license key for <strong>%s</strong> is invalid. Check the key or buy a license on iworks.pl."
 msgstr ""
 
 #. translators: %s: plugin name
-#: class-iworks-license-gate-client.php:1161
+#: class-iworks-license-gate-client.php:1203
 #, php-format
 msgid "The license for <strong>%s</strong> expired. Renew it on premium.iworks.pl. Then the plugin will get updates again."
 msgstr ""
 
 #. translators: %s: plugin name
-#: class-iworks-license-gate-client.php:1167
+#: class-iworks-license-gate-client.php:1209
 #, php-format
 msgid "Almost there! To receive updates and support for <strong>%s</strong>, please enter your license key."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:1179
+#: class-iworks-license-gate-client.php:1221
 msgid "Enter your license key. It only takes a moment."
 msgstr ""
 
-#: class-iworks-license-gate-client.php:1576
+#: class-iworks-license-gate-client.php:1345
+msgid "You are not allowed to do this."
+msgstr ""
+
+#: class-iworks-license-gate-client.php:1372
+msgid "This site is not registered on this license, so the Pro version cannot be installed. Attach the site to the license first."
+msgstr ""
+
+#: class-iworks-license-gate-client.php:1385
+msgid "Could not initialize the filesystem."
+msgstr ""
+
+#. translators: %s: plugin directory path
+#: class-iworks-license-gate-client.php:1398
+#, php-format
+msgid "The plugin directory (%s) is not writable by the web server. Fix the permissions and try again."
+msgstr ""
+
+#: class-iworks-license-gate-client.php:1431
+#: class-iworks-license-gate-client.php:1441
+msgid "unknown upgrader result."
+msgstr ""
+
+#: class-iworks-license-gate-client.php:1755
 msgid "No license key saved."
 msgstr ""

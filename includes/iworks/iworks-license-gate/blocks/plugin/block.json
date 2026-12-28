@@ -14,7 +14,7 @@
         },
         "show_free_download": {
             "type": "boolean",
-            "default": false
+            "default": true
         },
         "show_title": {
             "type": "boolean",

@@ -60,7 +60,7 @@
 					}),
 					el(ToggleControl, {
 						label: __(
-							"Show free version download link (paid products)",
+							"Show free version download link (only when a free package is available)",
 							"iworks-license-gate",
 						),
 						checked: !!attributes.show_free_download,
