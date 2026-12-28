@@ -903,7 +903,17 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		if ( '' === $raw || ! $this->is_valid_nip( $raw ) ) {
 			wp_send_json_error( array( 'message' => __( 'Please enter a valid NIP number.', 'iworks-license-gate' ) ) );
 		}
-		$nip = preg_replace( '/[^0-9]/', '', $raw );
+		/**
+		 * The registry is a government API: keep lookups well below its
+		 * rate limits. Per user + NIP, 20 per hour is generous for
+		 * filling in billing data.
+		 */
+		$nip    = preg_replace( '/[^0-9]/', '', $raw );
+		$bucket = IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'vat_' . md5( get_current_user_id() . '|' . $nip );
+		if ( intval( get_transient( $bucket ) ) >= 20 ) {
+			wp_send_json_error( array( 'message' => __( 'Too many registry lookups. Please try again later.', 'iworks-license-gate' ) ), 429 );
+		}
+		set_transient( $bucket, intval( get_transient( $bucket ) ) + 1, HOUR_IN_SECONDS );
 		$url = 'https://wykazpodatnikowvat.mf.gov.pl/api/search/nip/' . rawurlencode( $nip ) . '?date=' . gmdate( 'Y-m-d' );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions
 		$response = wp_safe_remote_get(

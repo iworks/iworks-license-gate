@@ -661,6 +661,10 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function route_deactivate( WP_REST_Request $request ) {
+		$rate = $this->check_rate_limit( 'deactivate:' . $request->get_param( 'token' ) );
+		if ( is_wp_error( $rate ) ) {
+			return $this->respond( $rate );
+		}
 		$result = $this->licenses->deactivate_site( (string) $request->get_param( 'token' ) );
 		if ( is_wp_error( $result ) ) {
 			return $this->respond( $result );

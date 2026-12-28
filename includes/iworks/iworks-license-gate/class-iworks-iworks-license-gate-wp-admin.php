@@ -1480,9 +1480,9 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				'changelog_page_id' => $changelog_page,
 			)
 		);
+		$product_id    = is_wp_error( $result ) ? ( isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0 ) : intval( $result );
 		// phpcs:enable
-		$product_id = is_wp_error( $result ) ? absint( $args['id'] ?? 0 ) : intval( $result );
-		$redirect   = admin_url( 'admin.php?page=iworks-license-gate-products&edit=' . $product_id );
+		$redirect = admin_url( 'admin.php?page=iworks-license-gate-products&edit=' . $product_id );
 		if ( is_wp_error( $result ) ) {
 			$redirect = add_query_arg( 'product-error', rawurlencode( $result->get_error_message() ), $redirect );
 		} else {
@@ -1606,7 +1606,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		$status  = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : '';
 		$expiry  = isset( $_POST['expiry_date'] ) ? sanitize_text_field( wp_unslash( $_POST['expiry_date'] ) ) : '';
 		$updates = array( 'updated_at' => current_time( 'mysql' ) );
-		if ( '' !== $status ) {
+		if ( '' !== $status && in_array( $status, iworks_iworks_license_gate_licenses::STATUSES, true ) ) {
 			$updates['status'] = $status;
 		}
 		if ( '' !== $expiry ) {

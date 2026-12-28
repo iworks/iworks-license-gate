@@ -1793,6 +1793,13 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( '' === $body ) {
 			return new WP_Error( 'iworks-license-gate/changelog-fetch', __( 'The changelog file is empty.', 'iworks-license-gate' ) );
 		}
+		/**
+		 * Cap the download: a changelog is a short text file; anything
+		 * larger is either wrong or hostile. 256 KB is generous.
+		 */
+		if ( strlen( $body ) > 256 * 1024 ) {
+			return new WP_Error( 'iworks-license-gate/changelog-fetch', __( 'The changelog file is too large.', 'iworks-license-gate' ) );
+		}
 		return $body;
 	}
 
@@ -1972,6 +1979,16 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			unset( $data['publish_date'] );
 		}
 		$id = absint( $args['id'] ?? 0 );
+		/**
+		 * An existing row may not be moved to another product: verify
+		 * the version row exists and belongs to the given product.
+		 */
+		if ( $id > 0 ) {
+			$existing_version = $this->get_product_version( $id );
+			if ( ! $existing_version || intval( $existing_version['product_id'] ) !== $product_id ) {
+				return new WP_Error( 'iworks-license-gate/unknown-version', __( 'Unknown version for this product.', 'iworks-license-gate' ) );
+			}
+		}
 		// Block duplicates of (product_id, version) on other rows.
 		$duplicate = $wpdb->get_var(
 			$wpdb->prepare(

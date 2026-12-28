@@ -180,6 +180,7 @@ class iworks_iworks_license_gate_privacy extends iworks_iworks_license_gate_base
 				$meta_keys = array(
 					'_iw_license_gate_confirmed',
 					'_iw_license_gate_confirm_token',
+					'_iw_license_gate_confirm_token_time',
 					'_iw_license_gate_registered',
 					'_iw_license_gate_confirm_reminders',
 				);

@@ -73,6 +73,22 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	const META_TOKEN = '_iw_license_gate_confirm_token';
 
 	/**
+	 * User meta key: timestamp the confirmation token was issued.
+	 *
+	 * @since 1.0.0
+	 * @var string
+	 */
+	const META_TOKEN_TIME = '_iw_license_gate_confirm_token_time';
+
+	/**
+	 * How long a confirmation token is valid.
+	 *
+	 * @since 1.0.0
+	 * @var int
+	 */
+	const TOKEN_LIFETIME = 7 * DAY_IN_SECONDS;
+
+	/**
 	 * User meta key: registration timestamp.
 	 *
 	 * @since 1.0.0
@@ -230,9 +246,28 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			return;
 		}
 		update_user_meta( $user_id, self::META_REGISTERED, current_time( 'mysql' ) );
-		update_user_meta( $user_id, self::META_TOKEN, wp_generate_password( 32, false, false ) );
 		update_user_meta( $user_id, self::META_CONFIRMED, 0 );
 		$this->send_confirmation_email( $user_id );
+	}
+
+	/**
+	 * Issue a fresh confirmation token.
+	 *
+	 * Only the HASH of the token is stored: a database read must not
+	 * reveal working confirmation links. The raw token travels in the
+	 * confirmation email only. Issuing also (re)starts the token
+	 * lifetime.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $user_id User ID.
+	 * @return string Raw token (empty on failure).
+	 */
+	private function issue_token( int $user_id ): string {
+		$token = wp_generate_password( 32, false, false );
+		update_user_meta( $user_id, self::META_TOKEN, wp_hash_password( $token ) );
+		update_user_meta( $user_id, self::META_TOKEN_TIME, (string) time() );
+		return $token;
 	}
 
 	/**
@@ -257,16 +292,21 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Build the confirmation URL for a user.
 	 *
+	 * Every call issues a FRESH token (the stored value is only a hash,
+	 * so a link cannot be rebuilt from the database). Old links stop
+	 * working the moment a new one is issued, and each link expires
+	 * after TOKEN_LIFETIME.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param int $user_id User ID.
 	 * @return string
 	 */
 	public function get_confirmation_url( int $user_id ): string {
-		$token = (string) get_user_meta( $user_id, self::META_TOKEN, true );
-		if ( '' === $token ) {
+		if ( $user_id < 1 ) {
 			return '';
 		}
+		$token = $this->issue_token( $user_id );
 		return add_query_arg(
 			array(
 				self::QUERY_VAR => rawurlencode( $token ),
@@ -301,6 +341,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		}
 		update_user_meta( intval( $user->ID ), self::META_CONFIRMED, 1 );
 		delete_user_meta( intval( $user->ID ), self::META_TOKEN );
+		delete_user_meta( intval( $user->ID ), self::META_TOKEN_TIME );
 		$this->simple_history_logger_helper(
 			'Account confirmed',
 			array( 'user' => $user->user_email ),
@@ -339,6 +380,9 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	/**
 	 * Find a user by confirmation token.
 	 *
+	 * The stored value is a hash, so the token is verified per user
+	 * with wp_check_password(). Tokens expire after TOKEN_LIFETIME.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string $token Token.
@@ -348,18 +392,26 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		if ( '' === $token ) {
 			return null;
 		}
-		$query   = new WP_User_Query(
+		$query = new WP_User_Query(
 			array(
-				'meta_key'   => self::META_TOKEN,
-				'meta_value' => $token,
-				'number'     => 1,
+				'meta_key'     => self::META_TOKEN, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_compare' => 'EXISTS', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_compare
+				'number'       => 100,
+				'fields'       => 'all',
 			)
 		);
-		$results = $query->get_results();
-		if ( empty( $results ) ) {
-			return null;
+		foreach ( $query->get_results() as $user ) {
+			$hash = (string) get_user_meta( $user->ID, self::META_TOKEN, true );
+			if ( '' === $hash || ! wp_check_password( $token, $hash, $user->ID ) ) {
+				continue;
+			}
+			$issued = (int) get_user_meta( $user->ID, self::META_TOKEN_TIME, true );
+			if ( $issued > 0 && ( time() - $issued ) > self::TOKEN_LIFETIME ) {
+				return null;
+			}
+			return $user;
 		}
-		return $results[0];
+		return null;
 	}
 
 	/**

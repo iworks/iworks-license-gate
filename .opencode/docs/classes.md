@@ -254,6 +254,7 @@ Key facts:
   a draft with a NULL publish date, so it is not served until published.
 - `is_valid_nip()` / `ajax_fetch_vat()` — Polish NIP checksum validation and
   the MF VAT white-list lookup for the Billing Data form (pl_PL only).
+  Rate-limited: 20 lookups per user + NIP per hour.
 - `get_available_description_posts( $exclude_product_id )` — description
   posts (CPT `iworks_lg_product`) not attached to any product; consumed by
   the product form's Description select.
@@ -420,15 +421,23 @@ WP Simple Pay (Stripe) integration:
 
 ### class-iworks-iworks-license-gate-accounts.php
 
-Email confirmation (meta keys `_iw_license_gate_confirmed/_token/_registered/
-_reminders/_warned` — the last two now store the `Y-m-d` day the email was
-sent):
+Email confirmation (meta keys `_iw_license_gate_confirmed/_token/_token_time/
+_registered/_reminders/_warned` — the last two now store the `Y-m-d` day the
+email was sent):
 
 - `mark_new_account()` on `iworks-license-gate/account/created` → stores
-  registration time + token, sends the confirmation email.
+  registration time, sends the confirmation email.
 - Accounts with no registration meta (admin-created) count as confirmed.
+- **Token storage:** only the HASH of the confirmation token is stored
+  (`_token`, plus `_token_time` = issue timestamp). The raw token exists
+  only inside the email. `get_confirmation_url()` issues a FRESH token on
+  every call (a link cannot be rebuilt from the database; issuing
+  invalidates the previous link). Tokens expire after `TOKEN_LIFETIME`
+  (7 days); reminders therefore always carry a fresh link.
 - Confirmation link: `home_url( '/?iwlg-confirm=<token>' )`, handled on
-  `template_redirect`, single use (token deleted after confirmation). Valid
+  `template_redirect`, single use (token + time deleted after
+  confirmation). Verification is per user with `wp_check_password()`
+  against the stored hash. Valid
   token → account confirmed, then `get_password_reset_key()` redirect to
   the portal set-password form (`/my-account/?iwlg-rp=<key>&login=<login>`;
   the link proves the email, so the user picks a password immediately).

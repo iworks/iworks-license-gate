@@ -160,7 +160,29 @@ function iworks_iworks_license_gate_options() {
 					'th'                => __( 'Update storage directory', 'iworks-license-gate' ),
 					'description'       => __( 'Absolute path outside the document root where plugin ZIP packages are stored. The server serves the packages only after license validation.', 'iworks-license-gate' ),
 					'classes'           => array( 'code', 'large-text' ),
-					'sanitize_callback' => 'sanitize_text_field',
+					/**
+					 * Packages sit outside the document root, so they can
+					 * never be fetched directly over HTTP. Reject any
+					 * path inside ABSPATH at save time.
+					 */
+					'sanitize_callback' => function ( $value ) {
+						$path = trim( sanitize_text_field( (string) $value ) );
+						if ( '' === $path ) {
+							return '';
+						}
+						$real = realpath( $path );
+						$base = wp_normalize_path( ABSPATH );
+						$full = wp_normalize_path( ( false !== $real ) ? $real : $path );
+						if ( '' !== $full && ( 0 === strpos( $full, $base ) || wp_normalize_path( $path ) === $base ) ) {
+							add_settings_error(
+								'storage_path',
+								'iworks-license-gate-storage-path',
+								__( 'The storage directory must be outside the WordPress installation directory.', 'iworks-license-gate' )
+							);
+							return '';
+						}
+						return $path;
+					},
 					'since' => '1.0.0',
 				),
 				/**
