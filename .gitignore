@@ -40,3 +40,4 @@ plugin-check.log
 
 # tool caches
 .phpunit.result.cache
+coverage/
