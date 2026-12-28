@@ -71,6 +71,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: mysqli, zip, curl, gd, mbstring, xml
+          coverage: ${{ matrix.php == '8.3' && 'xdebug' || 'none' }}
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --no-progress
@@ -118,4 +119,17 @@ jobs:
         env:
           WP_TESTS_DIR: /tmp/wordpress-tests-lib
           WP_TESTS_PHPUNIT_POLYFILLS_PATH: ${{ github.workspace }}/vendor/yoast/phpunit-polyfills
-        run: vendor/bin/phpunit --configuration tests/php/phpunit.xml --testdox
+        run: |
+          if [ "${{ matrix.php }}" = "8.3" ]; then
+            XDEBUG_MODE=coverage vendor/bin/phpunit --configuration tests/php/phpunit.xml --testdox --coverage-clover coverage/coverage.xml --coverage-html coverage/html
+          else
+            vendor/bin/phpunit --configuration tests/php/phpunit.xml --testdox
+          fi
+
+      - name: Upload coverage report
+        if: matrix.php == '8.3'
+        uses: actions/upload-artifact@v4
+        with:
+          name: phpunit-coverage
+          path: coverage/
+          if-no-files-found: error
