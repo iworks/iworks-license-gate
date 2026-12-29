@@ -49,6 +49,13 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	private $stats_data = array();
 
 	/**
+	 * License statistics for the current render (meta box callbacks).
+	 *
+	 * @var array
+	 */
+	private $stats_license_data = array();
+
+	/**
 	 * Single-product filter for the Statistics screen (0 = all).
 	 *
 	 * @var int
@@ -389,9 +396,10 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 * @return void
 	 */
 	private function fetch_stats_data() {
-		$product_id             = isset( $_GET['product'] ) ? absint( wp_unslash( $_GET['product'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$this->stats_product_id = $product_id;
-		$this->stats_data       = $this->get_licenses()->get_download_stats( $product_id );
+		$product_id               = isset( $_GET['product'] ) ? absint( wp_unslash( $_GET['product'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$this->stats_product_id   = $product_id;
+		$this->stats_data         = $this->get_licenses()->get_download_stats( $product_id );
+		$this->stats_license_data = $this->get_licenses()->get_license_stats( $product_id );
 	}
 
 	/**
@@ -421,6 +429,14 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			'normal',
 			'default'
 		);
+		add_meta_box(
+			'iwlg-stats-licenses',
+			__( 'Licenses', 'iworks-license-gate' ),
+			array( $this, 'render_stats_box_licenses' ),
+			$screen_id,
+			'normal',
+			'default'
+		);
 	}
 
 	/**
@@ -430,7 +446,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 * @return void
 	 */
 	public function render_stats_box_downloads() {
-		$this->render_stats_cards( 'downloads' );
+		$this->render_stats_cards( $this->stats_data['totals'], array() );
 		$this->render_stats_product_table( '' );
 	}
 
@@ -441,19 +457,41 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	 * @return void
 	 */
 	public function render_stats_box_updates() {
-		$this->render_stats_cards( 'updates' );
+		$this->render_stats_cards( $this->stats_data['totals'], array( 'prefix' => 'updates_' ) );
 		$this->render_stats_product_table( 'updates_' );
 	}
 
 	/**
-	 * Render the three count cards for one stats group.
+	 * Render the licenses meta box content.
 	 *
-	 * @param string $group 'downloads' or 'updates'.
+	 * @since 1.0.0
 	 * @return void
 	 */
-	private function render_stats_cards( string $group ) {
-		$prefix = 'downloads' === $group ? '' : 'updates_';
-		$keys   = array(
+	public function render_stats_box_licenses() {
+		$this->render_stats_cards(
+			$this->stats_license_data['totals'],
+			array(
+				'prefix' => '',
+				'labels' => array(
+					'last7'  => __( 'New in the last 7 days', 'iworks-license-gate' ),
+					'last31' => __( 'New in the last 31 days', 'iworks-license-gate' ),
+					'total'  => __( 'Total', 'iworks-license-gate' ),
+				),
+			)
+		);
+		$this->render_license_product_table();
+	}
+
+	/**
+	 * Render the three count cards.
+	 *
+	 * @param array $totals Totals array, keyed by card key.
+	 * @param array $args   {prefix: string, labels: array} Optional overrides.
+	 * @return void
+	 */
+	private function render_stats_cards( array $totals, array $args = array() ) {
+		$prefix = isset( $args['prefix'] ) ? (string) $args['prefix'] : '';
+		$keys   = $args['labels'] ?? array(
 			'last7'  => __( 'Last 7 days', 'iworks-license-gate' ),
 			'last31' => __( 'Last 31 days', 'iworks-license-gate' ),
 			'total'  => __( 'Total', 'iworks-license-gate' ),
@@ -462,11 +500,45 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		<div class="iwlg-stat-cards">
 			<?php foreach ( $keys as $suffix => $label ) : ?>
 				<div class="iwlg-stat-card">
-					<span class="iwlg-stat-value"><?php echo esc_html( number_format_i18n( intval( $this->stats_data['totals'][ $prefix . $suffix ] ) ) ); ?></span>
+					<span class="iwlg-stat-value"><?php echo esc_html( number_format_i18n( intval( $totals[ $prefix . $suffix ] ) ) ); ?></span>
 					<span class="iwlg-stat-label"><?php echo esc_html( $label ); ?></span>
 				</div>
 			<?php endforeach; ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Render the per-product license table: active, expired and total
+	 * counts per product.
+	 *
+	 * @return void
+	 */
+	private function render_license_product_table() {
+		if ( empty( $this->stats_license_data['products'] ) ) {
+			return;
+		}
+		?>
+		<table class="widefat striped iwlg-stats-product-table">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Active', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Expired', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Total', 'iworks-license-gate' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $this->stats_license_data['products'] as $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( '' !== (string) $row['name'] ? $row['name'] : sprintf( /* translators: %d: product ID. */ __( 'Unknown product (ID %d)', 'iworks-license-gate' ), intval( $row['product_id'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['active'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['expired'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['total'] ) ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
 		<?php
 	}
 

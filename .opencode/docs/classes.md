@@ -685,10 +685,15 @@ Gutenberg block "Gate: list button action" (`iworks-license-gate/plugin`):
   (`prepare_stats_screen()`) enqueues `common`/`postbox`, registers the
   `iworks_lg_downloads_per_page` screen option (default 20, persisted via
   the `set_stats_screen_option()` `set-screen-option` filter) and
-  registers two meta boxes: **Downloads** and **Update requests**, each
-  with three count cards (last 7 days, last 31 days, total) plus its own
-  per-product table ("Według produktu"; product names link to the
-  drill-down — update-box links carry `&type=update`). No
+  registers three meta boxes: **Downloads**, **Update requests** and
+  **Licenses**. Downloads and Update requests each have three count
+  cards (last 7 days, last 31 days, total) plus their own per-product
+  table (product names link to the drill-down — update-box links carry
+  `&type=update`). The Licenses box has three cards (new licenses in
+  the last 7/31 days, total) plus a per-product table with active /
+  expired / total columns (no links; data from
+  `get_license_stats( int $product_id = 0 )` — single grouped query
+  over `licenses` LEFT JOIN `products`). No
   `layout_columns` option: column count follows the screen size via core
   dashboard.css breakpoints. The render uses the Dashboard's exact markup
   (`#dashboard-widgets-wrap > #dashboard-widgets.metabox-holder` with

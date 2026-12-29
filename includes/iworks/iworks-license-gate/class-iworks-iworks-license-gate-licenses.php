@@ -2496,6 +2496,74 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Aggregate license statistics.
+	 *
+	 * Returns per-product rows and overall totals, each with new-license
+	 * counts (last 7 days, last 31 days) and the active / expired /
+	 * total breakdown.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $product_id Optional product filter.
+	 * @return array {products: array[], totals: array}
+	 */
+	public function get_license_stats( int $product_id = 0 ): array {
+		global $wpdb;
+		$totals = array(
+			'last7'   => 0,
+			'last31'  => 0,
+			'total'   => 0,
+			'active'  => 0,
+			'expired' => 0,
+		);
+		if ( ! isset( $this->db ) ) {
+			return array(
+				'products' => array(),
+				'totals'   => $totals,
+			);
+		}
+		$table    = $this->db->get_table( 'licenses' );
+		$products = $this->db->get_table( 'products' );
+		$since7   = gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS );
+		$since31  = gmdate( 'Y-m-d H:i:s', time() - 31 * DAY_IN_SECONDS );
+		$params   = array( $since7, $since31 );
+		$where    = '';
+		if ( $product_id > 0 ) {
+			$where     = 'WHERE l.product_id = %d';
+			$params[2] = $product_id;
+		}
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table names are internal, placeholders used.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT l.product_id AS product_id,
+					COALESCE( NULLIF( p.name, '' ), p.slug, '' ) AS name,
+					SUM( CASE WHEN l.created_at >= %s THEN 1 ELSE 0 END ) AS last7,
+					SUM( CASE WHEN l.created_at >= %s THEN 1 ELSE 0 END ) AS last31,
+					SUM( CASE WHEN l.status = 'active' THEN 1 ELSE 0 END ) AS active,
+					SUM( CASE WHEN l.status = 'expired' THEN 1 ELSE 0 END ) AS expired,
+					COUNT( * ) AS total
+				FROM {$table} AS l
+				LEFT JOIN {$products} AS p ON p.id = l.product_id
+				{$where}
+				GROUP BY l.product_id",
+				$params
+			),
+			ARRAY_A
+		);
+		// phpcs:enable
+		$rows = is_array( $rows ) ? $rows : array();
+		foreach ( $rows as $row ) {
+			foreach ( array_keys( $totals ) as $key ) {
+				$totals[ $key ] += intval( $row[ $key ] );
+			}
+		}
+		return array(
+			'products' => $rows,
+			'totals'   => $totals,
+		);
+	}
+
+	/**
 	 * Count download log rows.
 	 *
 	 * @since 1.0.0
