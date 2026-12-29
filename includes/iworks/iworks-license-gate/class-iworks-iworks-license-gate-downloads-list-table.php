@@ -65,12 +65,12 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 	 * @return void
 	 */
 	public function prepare_items(): void {
-		$product_id = isset( $_GET['product'] ) ? absint( wp_unslash( $_GET['product'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$type       = $this->get_type_filter();
-		$per_page   = $this->get_per_page();
-		$page       = $this->get_pagenum();
+		$product_id         = isset( $_GET['product'] ) ? absint( wp_unslash( $_GET['product'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$type               = $this->get_type_filter();
+		$per_page           = $this->get_per_page();
+		$page               = $this->get_pagenum();
 		$this->show_product = $product_id <= 0;
-		$this->items = $this->get_licenses()->get_download_logs(
+		$this->items        = $this->get_licenses()->get_download_logs(
 			array(
 				'product_id' => $product_id,
 				'type'       => $type,
@@ -78,7 +78,7 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 				'offset'     => ( $page - 1 ) * $per_page,
 			)
 		);
-		$total = $this->get_licenses()->count_download_logs( $product_id, $type );
+		$total              = $this->get_licenses()->count_download_logs( $product_id, $type );
 		$this->set_pagination_args(
 			array(
 				'total_items' => $total,
