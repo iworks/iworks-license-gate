@@ -42,6 +42,27 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	private $pages = array();
 
 	/**
+	 * Statistics data for the current render (meta box callbacks).
+	 *
+	 * @var array
+	 */
+	private $stats_data = array();
+
+	/**
+	 * Single-product filter for the Statistics screen (0 = all).
+	 *
+	 * @var int
+	 */
+	private $stats_product_id = 0;
+
+	/**
+	 * Statistics screen id, captured when the meta boxes register.
+	 *
+	 * @var string
+	 */
+	private $stats_screen_id = '';
+
+	/**
 	 * Class constructor.
 	 *
 	 * @since 1.0.0
@@ -295,25 +316,187 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		);
 		$this->pages['downloads'] = add_submenu_page(
 			'iworks-license-gate',
-			__( 'Downloads', 'iworks-license-gate' ),
-			__( 'Downloads', 'iworks-license-gate' ),
+			__( 'Statistics', 'iworks-license-gate' ),
+			__( 'Statistics', 'iworks-license-gate' ),
 			$capability,
 			'iworks-license-gate-downloads',
 			array( $this, 'render_downloads_page' )
 		);
 		add_action( 'load-' . $this->pages['licenses'], array( $this, 'prepare_licenses_table' ) );
-		add_action( 'load-' . $this->pages['downloads'], array( $this, 'prepare_downloads_table' ) );
+		add_action( 'load-' . $this->pages['downloads'], array( $this, 'prepare_stats_screen' ) );
 	}
 
 	/**
-	 * Instantiate and prepare the downloads list table.
+	 * Prepare the Statistics screen: dashboard-style meta boxes with
+	 * Screen Options (layout columns, drag, collapse, hide).
 	 *
 	 * @since 1.0.0
 	 * @return void
 	 */
-	public function prepare_downloads_table() {
-		$this->require_downloads_list_table();
-		new iworks_license_gate_downloads_list_table( $this->get_licenses() );
+	public function prepare_stats_screen() {
+		$screen = get_current_screen();
+		if ( ! $screen instanceof WP_Screen ) {
+			return;
+		}
+		wp_enqueue_script( 'common' );
+		wp_enqueue_script( 'postbox' );
+		/**
+		 * No 'layout_columns' screen option: the column count follows
+		 * the screen size via core dashboard.css responsive rules,
+		 * exactly like the Dashboard welcome widgets.
+		 */
+		$this->register_stats_meta_boxes( $screen->id );
+		wp_add_inline_script(
+			'postbox',
+			sprintf(
+				'jQuery( function() { var pb = window.postboxes || window.postbox; pb.add_postbox_toggles( %s ); } );',
+				wp_json_encode( $screen->id )
+			)
+		);
+	}
+
+	/**
+	 * Fetch the statistics data for the meta boxes, applying the
+	 * single-product filter.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	private function fetch_stats_data() {
+		$product_id             = isset( $_GET['product'] ) ? absint( wp_unslash( $_GET['product'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$this->stats_product_id = $product_id;
+		$this->stats_data       = $this->get_licenses()->get_download_stats( $product_id );
+	}
+
+	/**
+	 * Register the Statistics meta boxes: downloads, update requests
+	 * and the by-product table.
+	 *
+	 * @param string $screen_id Screen id the boxes attach to.
+	 * @since 1.0.0
+	 * @return void
+	 */
+	public function register_stats_meta_boxes( string $screen_id ) {
+		$this->fetch_stats_data();
+		$this->stats_screen_id = $screen_id;
+		add_meta_box(
+			'iwlg-stats-downloads',
+			__( 'Downloads', 'iworks-license-gate' ),
+			array( $this, 'render_stats_box_downloads' ),
+			$screen_id,
+			'normal',
+			'high'
+		);
+		add_meta_box(
+			'iwlg-stats-updates',
+			__( 'Update requests', 'iworks-license-gate' ),
+			array( $this, 'render_stats_box_updates' ),
+			$screen_id,
+			'normal',
+			'default'
+		);
+		if ( $this->stats_product_id < 1 ) {
+			add_meta_box(
+				'iwlg-stats-products',
+				__( 'By product', 'iworks-license-gate' ),
+				array( $this, 'render_stats_box_products' ),
+				$screen_id,
+				'side',
+				'default'
+			);
+		}
+	}
+
+	/**
+	 * Render the downloads meta box content.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	public function render_stats_box_downloads() {
+		$this->render_stats_cards( 'downloads' );
+	}
+
+	/**
+	 * Render the update-requests meta box content.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	public function render_stats_box_updates() {
+		$this->render_stats_cards( 'updates' );
+	}
+
+	/**
+	 * Render the three count cards for one stats group.
+	 *
+	 * @param string $group 'downloads' or 'updates'.
+	 * @return void
+	 */
+	private function render_stats_cards( string $group ) {
+		$prefix = 'downloads' === $group ? '' : 'updates_';
+		$keys   = array(
+			'last7'  => __( 'Last 7 days', 'iworks-license-gate' ),
+			'last31' => __( 'Last 31 days', 'iworks-license-gate' ),
+			'total'  => __( 'Total', 'iworks-license-gate' ),
+		);
+		?>
+		<div class="iwlg-stat-cards">
+			<?php foreach ( $keys as $suffix => $label ) : ?>
+				<div class="iwlg-stat-card">
+					<span class="iwlg-stat-value"><?php echo esc_html( number_format_i18n( intval( $this->stats_data['totals'][ $prefix . $suffix ] ) ) ); ?></span>
+					<span class="iwlg-stat-label"><?php echo esc_html( $label ); ?></span>
+				</div>
+			<?php endforeach; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the by-product meta box content.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	public function render_stats_box_products() {
+		if ( empty( $this->stats_data['products'] ) ) {
+			echo '<p>' . esc_html__( 'No data yet.', 'iworks-license-gate' ) . '</p>';
+			return;
+		}
+		$page_url = admin_url( 'admin.php?page=iworks-license-gate-downloads' );
+		$groups   = array(
+			''         => __( 'Downloads', 'iworks-license-gate' ),
+			'updates_' => __( 'Update requests', 'iworks-license-gate' ),
+		);
+		foreach ( $groups as $prefix => $label ) {
+			?>
+			<h3 class="iwlg-stats-group-title"><?php echo esc_html( $label ); ?></h3>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+						<th class="iwlg-stat-num"><?php esc_html_e( '7 days', 'iworks-license-gate' ); ?></th>
+						<th class="iwlg-stat-num"><?php esc_html_e( '31 days', 'iworks-license-gate' ); ?></th>
+						<th class="iwlg-stat-num"><?php esc_html_e( 'Total', 'iworks-license-gate' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ( $this->stats_data['products'] as $row ) : ?>
+						<tr>
+							<td>
+								<a href="<?php echo esc_url( add_query_arg( 'product', intval( $row['product_id'] ), $page_url ) ); ?>">
+									<?php echo esc_html( '' !== (string) $row['name'] ? $row['name'] : sprintf( /* translators: %d: product ID. */ __( 'Unknown product (ID %d)', 'iworks-license-gate' ), intval( $row['product_id'] ) ) ); ?>
+								</a>
+							</td>
+							<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row[ $prefix . 'last7' ] ) ) ); ?></td>
+							<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row[ $prefix . 'last31' ] ) ) ); ?></td>
+							<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row[ $prefix . 'total' ] ) ) ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+			<?php
+		}
 	}
 
 	/**
@@ -333,7 +516,13 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	}
 
 	/**
-	 * Render the downloads page.
+	/**
+	 * Render the statistics page.
+	 *
+	 * Dashboard-style meta boxes (draggable, collapsible, hideable via
+	 * Screen Options): Downloads, Update requests and By product.
+	 * Product names link to a single-product view (?product=ID); the
+	 * detailed log is not part of this page.
 	 *
 	 * @since 1.0.0
 	 * @return void
@@ -342,20 +531,54 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		if ( ! current_user_can( $this->get_this_capability() ) ) {
 			wp_die( esc_html__( 'You are not allowed to access this page.', 'iworks-license-gate' ) );
 		}
-		$this->require_downloads_list_table();
-		$table = new iworks_license_gate_downloads_list_table( $this->get_licenses() );
-		$table->prepare_items();
+		$screen    = get_current_screen();
+		$screen_id = $screen instanceof WP_Screen ? $screen->id : $this->stats_screen_id;
+		if ( empty( $this->stats_data ) ) {
+			// Direct render (e.g. server-side checks): prepare the data.
+			$this->register_stats_meta_boxes( $screen_id );
+		}
+		if ( $this->stats_product_id > 0 && ! empty( $this->stats_data['products'] ) ) {
+			printf(
+				'<div class="wrap"><h1 class="wp-heading-inline">%s</h1><hr class="wp-header-end" /><p class="iwlg-stats-filter">%s — <a href="%s">%s</a></p>',
+				esc_html__( 'Statistics', 'iworks-license-gate' ),
+				sprintf(
+					/* translators: %s: product name. */
+					esc_html__( 'Product: %s', 'iworks-license-gate' ),
+					'<strong>' . esc_html( (string) $this->stats_data['products'][0]['name'] ) . '</strong>'
+				),
+				esc_url( admin_url( 'admin.php?page=iworks-license-gate-downloads' ) ),
+				esc_html__( 'All products', 'iworks-license-gate' )
+			);
+			echo '</div>';
+		} else {
+			printf(
+				'<div class="wrap"><h1 class="wp-heading-inline">%s</h1><hr class="wp-header-end" />',
+				esc_html__( 'Statistics', 'iworks-license-gate' )
+			);
+		}
 		?>
-		<div class="wrap">
-			<h1 class="wp-heading-inline"><?php esc_html_e( 'Downloads', 'iworks-license-gate' ); ?></h1>
-			<hr class="wp-header-end" />
-			<form method="get">
-				<input type="hidden" name="page" value="iworks-license-gate-downloads" />
-				<?php $table->views(); ?>
-				<?php $table->display(); ?>
-			</form>
+		<div id="dashboard-widgets-wrap">
+			<div id="dashboard-widgets" class="metabox-holder">
+				<div id="postbox-container-1" class="postbox-container">
+					<?php do_meta_boxes( $screen_id, 'normal', null ); ?>
+				</div>
+				<div id="postbox-container-2" class="postbox-container">
+					<?php do_meta_boxes( $screen_id, 'side', null ); ?>
+				</div>
+				<div id="postbox-container-3" class="postbox-container">
+					<?php do_meta_boxes( $screen_id, 'column3', null ); ?>
+				</div>
+				<div id="postbox-container-4" class="postbox-container">
+					<?php do_meta_boxes( $screen_id, 'column4', null ); ?>
+				</div>
+			</div>
+			<?php
+			wp_nonce_field( 'meta-box-order', 'meta-box-order-nonce', false );
+			wp_nonce_field( 'closedpostboxes', 'closedpostboxesnonce', false );
+			?>
 		</div>
 		<?php
+		echo '</div>';
 	}
 
 	/**

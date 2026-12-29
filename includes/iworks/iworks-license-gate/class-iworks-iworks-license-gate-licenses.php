@@ -2308,18 +2308,20 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
-	 * Record a served package in the download log.
+	 * Record a served package or update request in the download log.
 	 *
-	 * One row per actual package delivery (not per update-info
-	 * request). Never breaks the download: any failure is silent.
+	 * One row per actual package delivery or update-info request
+	 * (deduplicated per client within a minute). Never breaks the
+	 * download: any failure is silent.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array $product Product row.
-	 * @param array $license License row (empty for free downloads).
+	 * @param array  $product Product row.
+	 * @param array  $license License row (empty for free downloads).
+	 * @param string $type    Log entry type: 'download' (default) or 'update'.
 	 * @return void
 	 */
-	public function log_download( array $product, array $license = array() ) {
+	public function log_download( array $product, array $license = array(), string $type = 'download' ) {
 		global $wpdb;
 		if ( empty( $product['id'] ) || ! isset( $this->db ) ) {
 			return;
@@ -2360,6 +2362,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		}
 		$data = array(
 			'product_id'   => intval( $product['id'] ),
+			'type'         => in_array( $type, array( 'download', 'update' ), true ) ? $type : 'download',
 			'version'      => substr( sanitize_text_field( (string) ( $product['version'] ?? '' ) ), 0, 64 ),
 			'flavor'       => sanitize_key( (string) ( $product['_price_type'] ?? $product['flavor'] ?? '' ) ),
 			'wp_version'   => substr( sanitize_text_field( (string) ( $request['wp'] ?? '' ) ), 0, 20 ),
@@ -2375,7 +2378,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$wpdb->insert(
 			$this->db->get_table( 'download_log' ),
 			$data,
-			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
 		);
 	}
 
@@ -2411,6 +2414,81 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		);
 		// phpcs:enable
 		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Aggregate download and update-request statistics.
+	 *
+	 * Returns per-product rows and overall totals, each with download
+	 * counts (last 7 days, last 31 days, total) and update-request
+	 * counts (same windows).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $product_id Optional product filter.
+	 * @return array {
+	 *     @type array $products Rows: product_id, name, last7, last31,
+	 *                           total, updates_last7, updates_last31, updates_total.
+	 *     @type array $totals   Overall counts, same keys.
+	 * }
+	 */
+	public function get_download_stats( int $product_id = 0 ): array {
+		global $wpdb;
+		$totals = array(
+			'last7'          => 0,
+			'last31'         => 0,
+			'total'          => 0,
+			'updates_last7'  => 0,
+			'updates_last31' => 0,
+			'updates_total'  => 0,
+		);
+		if ( ! isset( $this->db ) ) {
+			return array(
+				'products' => array(),
+				'totals'   => $totals,
+			);
+		}
+		$table    = $this->db->get_table( 'download_log' );
+		$products = $this->db->get_table( 'products' );
+		$since7   = gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS );
+		$since31  = gmdate( 'Y-m-d H:i:s', time() - 31 * DAY_IN_SECONDS );
+		$params   = array( $since7, $since31, $since7, $since31 );
+		$where    = '';
+		if ( $product_id > 0 ) {
+			$where     = 'WHERE l.product_id = %d';
+			$params[4] = $product_id;
+		}
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table names are internal, placeholders used.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT l.product_id AS product_id,
+					COALESCE( NULLIF( p.name, '' ), p.slug, '' ) AS name,
+					SUM( CASE WHEN l.type = 'download' AND l.created_at >= %s THEN 1 ELSE 0 END ) AS last7,
+					SUM( CASE WHEN l.type = 'download' AND l.created_at >= %s THEN 1 ELSE 0 END ) AS last31,
+					SUM( CASE WHEN l.type = 'download' THEN 1 ELSE 0 END ) AS total,
+					SUM( CASE WHEN l.type = 'update' AND l.created_at >= %s THEN 1 ELSE 0 END ) AS updates_last7,
+					SUM( CASE WHEN l.type = 'update' AND l.created_at >= %s THEN 1 ELSE 0 END ) AS updates_last31,
+					SUM( CASE WHEN l.type = 'update' THEN 1 ELSE 0 END ) AS updates_total
+				FROM {$table} AS l
+				LEFT JOIN {$products} AS p ON p.id = l.product_id
+				{$where}
+				GROUP BY l.product_id
+				ORDER BY total DESC, updates_total DESC, name ASC",
+				$params
+			),
+			ARRAY_A
+		);
+		// phpcs:enable
+		$rows = is_array( $rows ) ? $rows : array();
+		foreach ( $rows as $row ) {
+			foreach ( array_keys( $totals ) as $key ) {
+				$totals[ $key ] += intval( $row[ $key ] );
+			}
+		}
+		return array(
+			'products' => $rows,
+			'totals'   => $totals,
+		);
 	}
 
 	/**

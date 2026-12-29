@@ -305,6 +305,12 @@ class iworks_iworks_license_gate_update_server extends iworks_iworks_license_gat
 		}
 		$changelog = $this->licenses->get_changelog_section( (string) ( $product['changelog'] ?? '' ), $version );
 		$this->log( 'Update info served', array( 'slug' => $product['slug'] ) );
+		/**
+		 * Record the update request for the Statistics page. Products
+		 * and remote data are captured by log_download(); the 60-second
+		 * per-client dedup collapses repeated checks.
+		 */
+		$this->licenses->log_download( $product, $license, 'update' );
 		wp_send_json(
 			array(
 				'name'         => $product['name'],

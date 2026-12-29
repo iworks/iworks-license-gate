@@ -109,6 +109,9 @@ class TestUpdateServer extends WP_UnitTestCase {
 			( new iworks_iworks_license_gate_licenses() )->delete_product( intval( $product_id ) );
 		}
 		$this->product_ids = array();
+		// Remove logged update/download rows so counts do not leak.
+		global $wpdb;
+		$wpdb->query( 'DELETE FROM ' . ( new iworks_iworks_license_gate_licenses() )->get_db()->get_table( 'download_log' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
 		parent::tear_down();
 	}
 
@@ -374,6 +377,22 @@ class TestUpdateServer extends WP_UnitTestCase {
 		$this->assertSame( '1.0.0', $data['version'] );
 		$this->assertStringContainsString( 'update=us-info', $data['download_url'] );
 		$this->assertStringContainsString( 'First release', $data['sections']['changelog'] );
+
+		/**
+		 * The update request is logged with type 'update' for the
+		 * Statistics page, with product and remote data.
+		 */
+		global $wpdb;
+		global $wpdb;
+		$log_table = ( new iworks_iworks_license_gate_licenses() )->get_db()->get_table( 'download_log' );
+		$row       = $wpdb->get_row( "SELECT * FROM {$log_table} ORDER BY id DESC LIMIT 1", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- internal table name.
+		$this->assertIsArray( $row );
+		$this->assertSame( 'update', $row['type'] );
+		$this->assertSame( 'us-info', (string) ( new iworks_iworks_license_gate_licenses() )->get_product( intval( $row['product_id'] ) )['slug'] );
+		$this->assertSame( '1.0.0', $row['version'] );
+		$this->assertSame( 0, intval( $row['license_id'] ), 'free product logs without a license' );
+		$this->assertArrayHasKey( 'wp_version', $row );
+		$this->assertNotEmpty( $row['request_data'], 'remote request data is stored' );
 	}
 
 	/**

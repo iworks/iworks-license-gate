@@ -169,9 +169,13 @@ class TestCron extends WP_UnitTestCase {
 		$this->assertContains( 5, $sent );
 		$this->emails = array();
 		/**
-		 * The 1-day threshold fires when only one day remains.
+		 * The 1-day threshold fires when only one day remains. The
+		 * expiry is an exact instant (not rounded up to end-of-day):
+		 * rounding "half a day from now" to 23:59:59 would land on
+		 * tomorrow 23:59:59, outside the 1-day threshold, whenever the
+		 * test runs after noon UTC.
 		 */
-		$licenses->update_license( $license_id, array( 'expiry_date' => gmdate( 'Y-m-d 23:59:59', time() + DAY_IN_SECONDS / 2 ) ) );
+		$licenses->update_license( $license_id, array( 'expiry_date' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS / 2 ) ) );
 		$this->run_daily();
 		$this->assertCount( 1, $this->emails );
 	}

@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 21;
+	const DB_VERSION = 22;
 
 	/**
 	 * Array of database table names without prefix.
@@ -779,6 +779,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			$sql             = 'CREATE TABLE ' . $this->get_table( 'download_log' ) . " (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				type varchar(20) NOT NULL DEFAULT 'download',
 				version varchar(64) NOT NULL DEFAULT '',
 				flavor varchar(20) NOT NULL DEFAULT '',
 				wp_version varchar(20) NOT NULL DEFAULT '',
@@ -794,6 +795,24 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				KEY created_at (created_at)
 			) {$charset_collate};";
 			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 22: log entry type — 'download' (served package, the
+		 * historical default) or 'update' (update-info request), so the
+		 * Statistics page can count both flows separately.
+		 */
+		$version_to_update = 22;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'download_log' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$exists = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'type' )
+			);
+			if ( empty( $exists ) ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN type varchar(20) NOT NULL DEFAULT 'download'" );
+			}
 			update_option( $this->_db_version, $version_to_update );
 		}
 	}

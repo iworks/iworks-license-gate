@@ -124,6 +124,14 @@ replaced at build (grunt parity) — the scaffolding script bakes it in once.
   driver is available — the matrix jobs on PHP 8.4+ have no driver.
 - `composer.lock` is gitignored, so CI resolves fresh PHPUnit each run;
   keep the test config compatible with new PHPUnit releases.
+- The WP test suite rewrites `CREATE TABLE` / `DROP TABLE` queries into
+  temporary-table queries (`WP_UnitTestCase::start_transaction`, `query`
+  filter). Consequences for tests: `drop_tables()` is a no-op on real
+  tables unless the filters are removed first (`remove_all_filters('query')`),
+  and tables recreated in tests are per-connection temporary tables.
+- The test bootstrap loads the plugin inside a function scope, so the
+  plugin instance is NOT a global — inspect `$GLOBALS['wp_filter']` to
+  assert hook registration (see `tests/php/TestWiring.php`).
 - A missing main plugin file logs a warning; staging proceeds.
 
 ## Tests

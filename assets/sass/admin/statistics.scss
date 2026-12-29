@@ -1,0 +1,53 @@
+/**
+ * Statistics page: dashboard-style meta boxes.
+ *
+ * @package iworks_license_gate
+ */
+
+.iwlg-stats-filter strong {
+	color: #1d2327;
+}
+
+.iwlg-stat-cards {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.iwlg-stat-card {
+	background: #f6f7f7;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	padding: 8px 12px;
+	flex: 1 1 120px;
+	overflow: hidden;
+}
+
+.iwlg-stat-value {
+	display: block;
+	font-size: 22px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.iwlg-stat-label {
+	display: block;
+	color: #50575e;
+	padding: 4px 0;
+}
+
+.iwlg-stat-num,
+th.iwlg-stat-num {
+	text-align: right;
+}
+
+.iwlg-stats-group-title {
+	margin: 4px 0 8px;
+	font-size: 13px;
+}
+
+/*
+ * Layout, breakpoints and the dashed empty-column placeholders come
+ * from core dashboard.css via the #dashboard-widgets markup — the
+ * exact same structure as the WP Dashboard, no overrides needed.
+ */
