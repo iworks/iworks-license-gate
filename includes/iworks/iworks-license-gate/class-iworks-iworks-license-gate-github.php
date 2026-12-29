@@ -153,7 +153,7 @@ class iworks_iworks_license_gate_github {
 		if ( empty( $repo_info ) ) {
 			return $result;
 		}
-		$details = get_plugin_data( dirname( $this->base ) . '/iworks-license-gate.php' );
+		$details = get_plugin_data( dirname( __DIR__, 3 ) . '/iworks-license-gate.php' );
 		// Create array to hold the plugin data
 		$plugin = array(
 			'name'              => $details['Name'],

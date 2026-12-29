@@ -117,6 +117,12 @@ replaced at build (grunt parity) — the scaffolding script bakes it in once.
   artifacts or `coverage/` survive into the staged tree.
 - Local PHPUnit coverage runs write `coverage/` into the plugin root — it is
   gitignored, build-excluded, and can be deleted at any time.
+- `tests/php/phpunit.xml` deliberately has NO `<coverage>` block: CI passes
+  the coverage flags on the CLI (PHP 8.3 job has Xdebug). PHPUnit 12.5.5x
+  executes ZERO tests when the config declares a coverage report but no
+  driver is available — the matrix jobs on PHP 8.4+ have no driver.
+- `composer.lock` is gitignored, so CI resolves fresh PHPUnit each run;
+  keep the test config compatible with new PHPUnit releases.
 - A missing main plugin file logs a warning; staging proceeds.
 
 ## Tests
