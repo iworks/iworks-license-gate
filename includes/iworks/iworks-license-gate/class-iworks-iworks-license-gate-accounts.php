@@ -146,6 +146,37 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		add_action( 'init', array( __CLASS__, 'register_roles' ) );
 		add_action( 'iworks/iworks-license-gate/register_activation_hook', array( __CLASS__, 'register_roles' ) );
 		add_action( 'iworks/iworks-license-gate/register_uninstall_hook', array( __CLASS__, 'unregister_roles' ) );
+		/**
+		 * After a standard wp-login.php login, send non-portal users to
+		 * the dashboard; portal roles keep the requested redirect.
+		 */
+		add_filter( 'login_redirect', array( $this, 'login_redirect' ), 10, 3 );
+	}
+
+	/**
+	 * Redirect users without a portal role to the wp-admin dashboard
+	 * after login.
+	 *
+	 * Portal roles (customer, awaiting) keep the requested redirect so
+	 * the portal login flow lands where it should.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string  $redirect_to           Requested redirect destination.
+	 * @param string  $requested_redirect_to The original destination.
+	 * @param WP_User $user                  Logged-in user.
+	 * @return string
+	 */
+	public function login_redirect( $redirect_to, $requested_redirect_to, $user ) {
+		if (
+			$user instanceof WP_User
+			&& $user->ID
+			&& ! in_array( self::ROLE_CUSTOMER, $user->roles, true )
+			&& ! in_array( self::ROLE_AWAITING, $user->roles, true )
+		) {
+			return admin_url();
+		}
+		return $redirect_to;
 	}
 
 	/**

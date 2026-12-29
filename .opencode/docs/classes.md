@@ -425,6 +425,10 @@ Email confirmation (meta keys `_iw_license_gate_confirmed/_token/_token_time/
 _registered/_reminders/_warned` — the last two now store the `Y-m-d` day the
 email was sent):
 
+- `login_redirect()` on the core `login_redirect` filter: after a
+  standard wp-login.php login, users without a portal role
+  (`ROLE_CUSTOMER` / `ROLE_AWAITING`) are sent to `admin_url()`; portal
+  roles keep the requested redirect.
 - `mark_new_account()` on `iworks-license-gate/account/created` → stores
   registration time, sends the confirmation email.
 - Accounts with no registration meta (admin-created) count as confirmed.

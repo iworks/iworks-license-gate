@@ -161,4 +161,37 @@ class TestAccountLifecycle extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'was deleted', strtolower( $this->subjects[0] ) );
 		$this->assertFalse( get_user_by( 'id', $user_id ) );
 	}
+
+	/**
+	 * login_redirect() sends users without a portal role to wp-admin.
+	 */
+	public function test_login_redirect_sends_non_portal_users_to_admin() {
+		$accounts = new iworks_iworks_license_gate_accounts();
+		$user_id  = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$user     = new WP_User( $user_id );
+		$this->assertSame(
+			admin_url(),
+			$accounts->login_redirect( 'https://example.com/portal/', '', $user )
+		);
+	}
+
+	/**
+	 * login_redirect() keeps the requested redirect for portal roles.
+	 */
+	public function test_login_redirect_keeps_portal_redirect() {
+		$accounts = new iworks_iworks_license_gate_accounts();
+		$portal   = 'https://example.com/my-account/';
+		foreach ( array(
+			iworks_iworks_license_gate_accounts::ROLE_CUSTOMER,
+			iworks_iworks_license_gate_accounts::ROLE_AWAITING,
+		) as $role ) {
+			$user_id = self::factory()->user->create( array( 'role' => $role ) );
+			$user    = new WP_User( $user_id );
+			$this->assertSame(
+				$portal,
+				$accounts->login_redirect( $portal, '', $user ),
+				"Role $role should keep the redirect"
+			);
+		}
+	}
 }
