@@ -1,0 +1,928 @@
+<?php
+/**
+ * Portal unit tests.
+ *
+ * Pure-ish portal helpers: Polish NIP validation, site URL
+ * normalization, changelog markdown rendering, slug/version
+ * placeholders, rate limiting, login lockout helpers and flash
+ * notices. Private methods are invoked via reflection. A second
+ * section covers the POST action handlers and the AJAX VAT lookup
+ * with redirect / wp_die interception.
+ *
+ * @package iworks_license_gate
+ */
+
+class TestPortalUnits extends WP_UnitTestCase {
+
+	/**
+	 * The portal instance under test.
+	 *
+	 * @var iworks_iworks_license_gate_portal
+	 */
+	private $portal;
+
+	/**
+	 * Captured redirect target.
+	 *
+	 * @var string
+	 */
+	private $redirect;
+
+	/**
+	 * Captured wp_die message (JSON for wp_send_json).
+	 *
+	 * @var string
+	 */
+	private $died;
+
+	/**
+	 * User id of the logged-in portal user.
+	 *
+	 * @var int
+	 */
+	private $user_id;
+
+	/**
+	 * Build the portal instance.
+	 *
+	 * @return void
+	 */
+	public function setUp(): void {
+		parent::setUp();
+		$this->portal   = new iworks_iworks_license_gate_portal();
+		$this->redirect = '';
+		$this->died     = '';
+	}
+
+	/**
+	 * Install the redirect interception: capture the location and stop
+	 * the exit inside redirect_to_section().
+	 *
+	 * @return void
+	 */
+	private function capture_redirects(): void {
+		$_SERVER['REQUEST_URI'] = '/';
+		$_SERVER['HTTP_HOST']   = 'example.org';
+		remove_all_filters( 'wp_redirect' );
+		add_filter(
+			'wp_redirect',
+			function ( $location ) {
+				$this->redirect = (string) $location;
+				throw new Exception( 'redirect: ' . $location );
+			}
+		);
+	}
+
+	/**
+	 * Log in a subscriber (portal user) and remember the id.
+	 *
+	 * @return void
+	 */
+	private function log_in(): void {
+		$this->user_id = self::factory()->user->create(
+			array(
+				'user_email' => 'portal-units@example.org',
+				'user_login' => 'portalunits',
+				'user_pass'  => 'OriginalPass123!',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $this->user_id );
+	}
+
+	/**
+	 * POST a portal action and return the redirect target.
+	 *
+	 * @param string $action Action name.
+	 * @param array  $fields Extra POST fields.
+	 * @param string $nonce  Nonce value ('valid', 'invalid' or raw string).
+	 * @return string
+	 */
+	private function post_action( string $action, array $fields = array(), string $nonce = 'valid' ): string {
+		$this->capture_redirects();
+		$_POST                               = array();
+		$_POST['iworks_license_gate_action'] = $action;
+		$_POST['_wpnonce']                   = 'valid' === $nonce
+			? wp_create_nonce( 'iworks-license-gate-portal' )
+			: $nonce;
+		foreach ( $fields as $key => $value ) {
+			$_POST[ $key ] = $value;
+		}
+		try {
+			$this->portal->handle_actions();
+		} catch ( Exception $e ) {
+			// Expected: the redirect was intercepted.
+		}
+		return $this->redirect;
+	}
+
+	/**
+	 * Call a private method on the portal via reflection.
+	 *
+	 * @param string $method Method name.
+	 * @param mixed  ...$args Arguments.
+	 * @return mixed
+	 */
+	private function call( string $method, ...$args ) {
+		$reflection = new ReflectionMethod( $this->portal, $method );
+		return $reflection->invoke( $this->portal, ...$args );
+	}
+
+	/**
+	 * A valid NIP passes checksum, with or without formatting.
+	 */
+	public function test_valid_nip() {
+		$this->assertTrue( $this->call( 'is_valid_nip', '1000000006' ) );
+		$this->assertTrue( $this->call( 'is_valid_nip', '100-000-00-06' ) );
+		$this->assertTrue( $this->call( 'is_valid_nip', '100 000 00 06' ) );
+	}
+
+	/**
+	 * Wrong checksum, wrong length and repeated digits all fail.
+	 */
+	public function test_invalid_nip() {
+		$this->assertFalse( $this->call( 'is_valid_nip', '1000000007' ) );
+		$this->assertFalse( $this->call( 'is_valid_nip', '1111111111' ) );
+		$this->assertFalse( $this->call( 'is_valid_nip', '123456789' ) );
+		$this->assertFalse( $this->call( 'is_valid_nip', '12345678901' ) );
+		$this->assertFalse( $this->call( 'is_valid_nip', '' ) );
+		$this->assertFalse( $this->call( 'is_valid_nip', 'abcdefghij' ) );
+	}
+
+	/**
+	 * Site URLs are lowercased, untrailed and default to https.
+	 */
+	public function test_normalize_site_url() {
+		// Scheme and host are lowercased; the www prefix is kept here.
+		$this->assertSame( 'https://www.example.com', $this->call( 'normalize_site_url', 'HTTPS://WWW.Example.COM/' ) );
+		$this->assertSame( 'https://example.com/sub', $this->call( 'normalize_site_url', 'https://example.com/sub/' ) );
+		$this->assertSame( 'http://example.com:8080', $this->call( 'normalize_site_url', 'http://example.com:8080' ) );
+		// No scheme and no host: rejected.
+		$this->assertSame( '', $this->call( 'normalize_site_url', 'example.com' ) );
+		$this->assertSame( '', $this->call( 'normalize_site_url', '/path/only' ) );
+		$this->assertSame( '', $this->call( 'normalize_site_url', '' ) );
+	}
+
+	/**
+	 * Registration rate limit: five attempts per email + IP, then
+	 * blocked.
+	 */
+	public function test_register_rate_limit() {
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.50';
+		$email                  = 'ratelimit@example.com';
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->assertTrue( $this->call( 'register_rate_limit', $email ) );
+		}
+		$this->assertFalse( $this->call( 'register_rate_limit', $email ) );
+		// A different email is not affected.
+		$this->assertTrue( $this->call( 'register_rate_limit', 'other@example.com' ) );
+	}
+
+	/**
+	 * Login lockout option keys on sanitized login + IP.
+	 */
+	public function test_login_option_key() {
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.60';
+		$key                    = $this->call( 'login_option', 'some_user' );
+		$this->assertStringStartsWith( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'login_', $key );
+		$this->assertSame( 32, strlen( substr( $key, strlen( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'login_' ) ) ) );
+		// No IP or no login: no key.
+		unset( $_SERVER['REMOTE_ADDR'] );
+		$this->assertSame( '', $this->call( 'login_option', 'some_user' ) );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.60';
+		$this->assertSame( '', $this->call( 'login_option', '' ) );
+	}
+
+	/**
+	 * Failed logins accumulate; 10 failures lock out; reset clears.
+	 */
+	public function test_login_failure_lockout_and_reset() {
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.70';
+		$login                  = 'lockout_user';
+		$this->assertTrue( $this->call( 'login_allowed', $login ) );
+		for ( $i = 0; $i < 10; $i++ ) {
+			$this->call( 'login_failure', $login );
+		}
+		$this->assertFalse( $this->call( 'login_allowed', $login ) );
+		$this->call( 'login_reset', $login );
+		$this->assertTrue( $this->call( 'login_allowed', $login ) );
+	}
+
+	/**
+	 * Markdown changelog converts to Gutenberg blocks: the leading
+	 * title is dropped, headings bump one level, lists group, plain
+	 * lines become paragraphs.
+	 */
+	public function test_render_changelog_blocks() {
+		$markdown = "# Changelog\n## Added\n- one\n- two\n\nFixed some bug\n### Deep\n* star item";
+		$html     = $this->call( 'render_changelog_blocks', $markdown );
+		$this->assertStringNotContainsString( 'Changelog', $html );
+		$this->assertStringContainsString( '<h3>Added</h3>', $html );
+		$this->assertStringContainsString( '<h4>Deep</h4>', $html );
+		$this->assertStringContainsString( '<ul><li>one</li><li>two</li></ul>', $html );
+		$this->assertStringContainsString( '<p>Fixed some bug</p>', $html );
+		$this->assertStringContainsString( '<li>star item</li>', $html );
+		$this->assertStringContainsString( '<!-- wp:heading {"level":3} -->', $html );
+		$this->assertStringContainsString( '<!-- wp:list -->', $html );
+	}
+
+	/**
+	 * Changelog inline markdown: links become safe anchors, the rest
+	 * is escaped.
+	 */
+	public function test_render_changelog_inline() {
+		$this->assertSame(
+			'<a href="https://example.com/a" target="_blank" rel="nofollow noopener">label</a>',
+			$this->call( 'render_changelog_inline', '[label](https://example.com/a)' )
+		);
+		$this->assertSame(
+			'before <a href="https://example.com/a" target="_blank" rel="nofollow noopener">label</a> after',
+			$this->call( 'render_changelog_inline', 'before [label](https://example.com/a) after' )
+		);
+		$this->assertSame( 'a &lt;b&gt; c', $this->call( 'render_changelog_inline', 'a <b> c' ) );
+		// javascript: URLs are stripped by esc_url.
+		$this->assertStringNotContainsString( 'javascript:', $this->call( 'render_changelog_inline', '[x](javascript:alert(1))' ) );
+	}
+
+	/**
+	 * get_changelog_html() strips disallowed tags and caches the
+	 * result.
+	 */
+	public function test_get_changelog_html_kses_and_cache() {
+		$product = array(
+			'id'        => 987654,
+			'changelog' => "## Added\n- [link](https://example.com/) with <script>alert(1)</script>",
+		);
+		$html    = $this->call( 'get_changelog_html', $product );
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringContainsString( '<a href="https://example.com/"', $html );
+		// Second call is served from the transient cache.
+		$this->assertSame( $html, get_transient( 'iwlg_changelog_html_987654' ) );
+		$this->assertSame( $html, $this->call( 'get_changelog_html', $product ) );
+	}
+
+	/**
+	 * Slug placeholders resolve to the newest published version;
+	 * unknown slugs stay as-is; content without % is untouched.
+	 */
+	public function test_replace_slug_placeholders() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$slug     = 'slotest-' . strtolower( wp_generate_password( 6, false, false ) );
+		$product  = $licenses->save_product(
+			array(
+				'slug' => $slug,
+				'name' => 'Slug Test',
+				'type' => 'plugin',
+			)
+		);
+		$this->assertNotFalse( $product );
+		$this->assertNotWPError( $licenses->save_product_version(
+			array(
+				'product_id'   => intval( $product ),
+				'version'      => '1.2.3',
+				'publish_date' => '2026-01-15',
+				'status'       => 'published',
+			)
+		) );
+		$content = 'Now at %' . strtoupper( $slug ) . ':LAST_VERSION% from %' . $slug . ':LAST_UPDATE%!';
+		$result  = $this->call( 'replace_slug_placeholders', $licenses, $content );
+		$this->assertStringContainsString( 'Now at 1.2.3 from 2026-01-15!', $result );
+		// Unknown slug: left as-is.
+		$this->assertSame( '%nope:LAST_VERSION%', $this->call( 'replace_slug_placeholders', $licenses, '%nope:LAST_VERSION%' ) );
+		// No placeholders: unchanged.
+		$this->assertSame( 'plain text', $this->call( 'replace_slug_placeholders', $licenses, 'plain text' ) );
+	}
+
+	/**
+	 * Flash notices render only for known message codes; error codes
+	 * use the error class.
+	 */
+	public function test_render_flash_notice() {
+		$_GET['iwlg-msg'] = 'resend_ok';
+		$html             = $this->call( 'render_flash_notice' );
+		$this->assertStringContainsString( 'class="iworks-license-gate-notice"', $html );
+		$this->assertStringContainsString( '<p ', $html );
+		$_GET['iwlg-msg'] = 'resend_err';
+		$this->assertStringContainsString( 'class="iworks-license-gate-error"', $this->call( 'render_flash_notice' ) );
+		// Unknown and missing codes: empty.
+		$_GET['iwlg-msg'] = 'not-a-code';
+		$this->assertSame( '', $this->call( 'render_flash_notice' ) );
+		unset( $_GET['iwlg-msg'] );
+		$this->assertSame( '', $this->call( 'render_flash_notice' ) );
+	}
+
+	/**
+	 * The login form marker nonce is added to the portal login form
+	 * only.
+	 */
+	public function test_login_form_marker() {
+		$html = '<p>form</p>';
+		$this->assertSame( $html, $this->portal->login_form_marker( $html, array( 'id_prefix' => 'other' ) ) );
+		$marked = $this->portal->login_form_marker( $html, array( 'id_prefix' => 'iworks-license-gate-' ) );
+		$this->assertStringContainsString( 'iwlg_login_nonce', $marked );
+		$this->assertStringContainsString( '<p>form</p>', $marked );
+	}
+
+	/**
+	 * redirect_wp_login() does nothing without a configured portal
+	 * page or on POST requests.
+	 */
+	public function test_redirect_wp_login_noop_paths() {
+		update_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'portal_page_id', 0 );
+		$this->assertNull( $this->portal->redirect_wp_login() );
+		// With a portal page, a POST still reaches wp-login.php.
+		$page_id = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		update_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'portal_page_id', $page_id );
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$this->assertNull( $this->portal->redirect_wp_login() );
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_REQUEST['action']        = 'logout';
+		$this->assertNull( $this->portal->redirect_wp_login() );
+		unset( $_REQUEST['action'], $_SERVER['REQUEST_METHOD'] );
+	}
+
+	/**
+	 * append_changelog_to_content() leaves content untouched outside
+	 * the main loop.
+	 */
+	public function test_append_changelog_outside_loop() {
+		$content = 'Some content %LAST_VERSION%';
+		$this->assertSame( $content, $this->portal->append_changelog_to_content( $content ) );
+	}
+
+	/**
+	 * fetch_site() reports availability and extracts a decoded,
+	 * stripped title; a transport error is unavailable.
+	 */
+	public function test_fetch_site() {
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => '<html><title>My &amp; Site</title><body>x</body></html>',
+			)
+		);
+		$check = $this->call( 'fetch_site', 'https://ok.example.com' );
+		$this->assertTrue( $check['available'] );
+		$this->assertSame( 'My & Site', $check['title'] );
+		remove_all_filters( 'pre_http_request' );
+		add_filter(
+			'pre_http_request',
+			static fn() => new WP_Error( 'http_request_failed', 'timeout' )
+		);
+		$check = $this->call( 'fetch_site', 'https://down.example.com' );
+		$this->assertFalse( $check['available'] );
+		$this->assertSame( '', $check['title'] );
+		remove_all_filters( 'pre_http_request' );
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 500 ),
+				'body'     => '<title>Error</title>',
+			)
+		);
+		$this->assertFalse( $this->call( 'fetch_site', 'https://err.example.com' )['available'] );
+		remove_all_filters( 'pre_http_request' );
+	}
+
+	/**
+	 * The daily re-check promotes reachable unverified sites to active
+	 * and syncs the activation row; unreachable sites stay flagged.
+	 */
+	public function test_recheck_unverified_sites() {
+		global $wpdb;
+		$now      = current_time( 'mysql' );
+		$s_table  = $wpdb->prefix . 'iworks_license_gate_sites';
+		$a_table  = $wpdb->prefix . 'iworks_license_gate_activations';
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$db       = $licenses->get_db();
+		$s_table  = $db->get_table( 'sites' );
+		$a_table  = $db->get_table( 'activations' );
+		$wpdb->insert(
+			$s_table,
+			array(
+				'site_url'   => 'https://promoted.example.com',
+				'title'      => 'Old Title',
+				'user_id'    => 1,
+				'status'     => 'unverified',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$site_id = intval( $wpdb->insert_id );
+		$wpdb->insert(
+			$a_table,
+			array(
+				'license_id' => 1,
+				'title'      => 'Old Title',
+				'site_url'   => 'https://promoted.example.com',
+				'token'      => 'tok-promote',
+				'status'     => 'unverified',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$wpdb->insert(
+			$s_table,
+			array(
+				'site_url'   => 'https://down-still.example.com',
+				'title'      => 'Down',
+				'user_id'    => 1,
+				'status'     => 'unverified',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		add_filter(
+			'pre_http_request',
+			static function ( $pre, $args, $url ) {
+				if ( str_contains( (string) $url, 'down' ) ) {
+					return new WP_Error( 'http_request_failed', 'timeout' );
+				}
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '<title>New Title</title>',
+				);
+			},
+			10,
+			3
+		);
+		$this->portal->recheck_unverified_sites();
+		remove_all_filters( 'pre_http_request' );
+		// Reachable site promoted, activation synced.
+		$site = $wpdb->get_row( $wpdb->prepare( "SELECT status, last_check FROM {$s_table} WHERE id = %d", $site_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertSame( 'active', $site['status'] );
+		$this->assertNotEmpty( $site['last_check'] );
+		$activation = $wpdb->get_row( "SELECT title, status FROM {$a_table} WHERE token = 'tok-promote'", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertSame( 'active', $activation['status'] );
+		$this->assertSame( 'New Title', $activation['title'] );
+		// Unreachable site stays unverified.
+		$down = $wpdb->get_var( "SELECT status FROM {$s_table} WHERE site_url = 'https://down-still.example.com'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertSame( 'unverified', $down );
+	}
+
+	/**
+	 * handle_actions() ignores POSTs without a login, without a valid
+	 * action name or without a valid nonce.
+	 */
+	public function test_handle_actions_gates() {
+		$this->log_in();
+		// Invalid action name.
+		$this->assertSame( '', $this->post_action( 'not_an_action' ) );
+		// Valid action, invalid nonce.
+		$this->assertSame( '', $this->post_action( 'save_billing', array( 'billing_name' => 'X' ), 'invalid' ) );
+		// No user meta was written.
+		$this->assertSame( '', $this->call( 'get_billing_entries' ) ? '' : '' );
+		$this->assertSame( array(), $this->call( 'get_billing_entries' ) );
+	}
+
+	/**
+	 * Billing entries are stored per user and deleted by id.
+	 */
+	public function test_billing_save_and_delete() {
+		$this->log_in();
+		$redirect = $this->post_action(
+			'save_billing',
+			array(
+				'billing_name'   => 'ACME Ltd',
+				'billing_vat'    => '1000000006',
+				'billing_street' => 'Main St 1',
+				'billing_zip'    => '00-001',
+				'billing_city'   => 'Warsaw',
+				'billing_email'  => 'billing@example.org',
+			)
+		);
+		$this->assertStringContainsString( 'iwlg-billing=saved', $redirect );
+		$entries = $this->call( 'get_billing_entries' );
+		$this->assertCount( 1, $entries );
+		$this->assertSame( 'ACME Ltd', $entries[0]['name'] );
+		$this->assertSame( '00-001', $entries[0]['zip'] );
+		// Edit the entry (same id): fields reset, count unchanged.
+		$redirect = $this->post_action(
+			'save_billing',
+			array(
+				'billing_id'   => $entries[0]['id'],
+				'billing_name' => 'ACME Renamed',
+			)
+		);
+		$this->assertStringContainsString( 'iwlg-billing=saved', $redirect );
+		$entries = $this->call( 'get_billing_entries' );
+		$this->assertCount( 1, $entries );
+		$this->assertSame( 'ACME Renamed', $entries[0]['name'] );
+		$this->assertSame( '', $entries[0]['zip'] );
+		// A second entry (no id): appended.
+		$redirect = $this->post_action(
+			'save_billing',
+			array( 'billing_name' => 'Second Co' )
+		);
+		$this->assertStringContainsString( 'iwlg-billing=saved', $redirect );
+		$entries = $this->call( 'get_billing_entries' );
+		$this->assertCount( 2, $entries );
+		// Delete the first entry.
+		$redirect = $this->post_action( 'delete_billing', array( 'billing_id' => $entries[0]['id'] ) );
+		$this->assertStringContainsString( 'iwlg-billing=deleted', $redirect );
+		$entries = $this->call( 'get_billing_entries' );
+		$this->assertCount( 1, $entries );
+		$this->assertSame( 'Second Co', $entries[0]['name'] );
+	}
+
+	/**
+	 * A billing entry without a company name is rejected.
+	 */
+	public function test_save_billing_requires_name() {
+		$this->log_in();
+		$redirect = $this->post_action( 'save_billing', array( 'billing_street' => 'Main St 1' ) );
+		$this->assertStringContainsString( 'iwlg-billing=invalid', $redirect );
+		$this->assertSame( array(), $this->call( 'get_billing_entries' ) );
+	}
+
+	/**
+	 * On a Polish locale an invalid NIP is rejected in billing data.
+	 */
+	public function test_save_billing_invalid_nip() {
+		$this->log_in();
+		add_filter( 'locale', static fn() => 'pl_PL' );
+		$redirect = $this->post_action(
+			'save_billing',
+			array(
+				'billing_name' => 'Bad NIP Ltd',
+				'billing_vat'  => '1000000007',
+			)
+		);
+		remove_all_filters( 'locale' );
+		$this->assertStringContainsString( 'iwlg-billing=invalid-nip', $redirect );
+		$this->assertSame( array(), $this->call( 'get_billing_entries' ) );
+	}
+
+	/**
+	 * save_settings() updates the standard profile fields.
+	 */
+	public function test_save_settings() {
+		$this->log_in();
+		$redirect = $this->post_action(
+			'save_settings',
+			array(
+				'profile_first_name'   => 'Ada',
+				'profile_last_name'    => 'Lovelace',
+				'profile_display_name' => 'Ada L.',
+				'profile_description'  => 'Pioneer',
+			)
+		);
+		$this->assertStringContainsString( 'iwlg-settings=saved', $redirect );
+		$user = get_user_by( 'id', $this->user_id );
+		$this->assertSame( 'Ada', $user->first_name );
+		$this->assertSame( 'Lovelace', $user->last_name );
+		$this->assertSame( 'Pioneer', $user->description );
+	}
+
+	/**
+	 * change_password() requires the current password and matching
+	 * new passwords; on success the password changes.
+	 */
+	public function test_change_password_flows() {
+		$this->log_in();
+		// Wrong current password.
+		$redirect = $this->post_action(
+			'change_password',
+			array(
+				'password_current' => 'WrongPass123!',
+				'password_1'       => 'NewPass123!',
+				'password_2'       => 'NewPass123!',
+			)
+		);
+		$this->assertStringContainsString( 'iwlg-settings=password_wrong', $redirect );
+		// Mismatched new passwords.
+		$redirect = $this->post_action(
+			'change_password',
+			array(
+				'password_current' => 'OriginalPass123!',
+				'password_1'       => 'NewPass123!',
+				'password_2'       => 'OtherPass123!',
+			)
+		);
+		$this->assertStringContainsString( 'iwlg-settings=password_mismatch', $redirect );
+		// Success.
+		$redirect = $this->post_action(
+			'change_password',
+			array(
+				'password_current' => 'OriginalPass123!',
+				'password_1'       => 'NewPass123!',
+				'password_2'       => 'NewPass123!',
+			)
+		);
+		$this->assertStringContainsString( 'iwlg-settings=password_changed', $redirect );
+		$this->assertTrue( wp_check_password( 'NewPass123!', get_user_by( 'id', $this->user_id )->user_pass, $this->user_id ) );
+	}
+
+	/**
+	 * deactivate_site() removes the connector and deactivates the
+	 * activation; other users' sites are off limits.
+	 */
+	public function test_deactivate_site() {
+		global $wpdb;
+		$this->log_in();
+		$now   = current_time( 'mysql' );
+		$lic   = $wpdb->prefix . 'iworks_license_gate_licenses';
+		$sites = $wpdb->prefix . 'iworks_license_gate_sites';
+		$conn  = $wpdb->prefix . 'iworks_license_gate_license_sites';
+		$act   = $wpdb->prefix . 'iworks_license_gate_activations';
+		$wpdb->insert(
+			$lic,
+			array(
+				'license_key' => 'UNIT-DEACT-000001',
+				'user_id'     => $this->user_id,
+				'owner_email' => 'portal-units@example.org',
+				'product_id'  => 1,
+				'status'      => 'active',
+				'created_at'  => $now,
+				'updated_at'  => $now,
+			)
+		);
+		$license_id = intval( $wpdb->insert_id );
+		$wpdb->insert(
+			$sites,
+			array(
+				'site_url'   => 'https://deactivate.example.com',
+				'title'      => 'Deactivate',
+				'user_id'    => $this->user_id,
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$site_id = intval( $wpdb->insert_id );
+		$wpdb->insert(
+			$conn,
+			array(
+				'license_id' => $license_id,
+				'site_id'    => $site_id,
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$wpdb->insert(
+			$act,
+			array(
+				'license_id' => $license_id,
+				'title'      => 'Deactivate',
+				'site_url'   => 'https://deactivate.example.com',
+				'token'      => 'tok-deact',
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$redirect = $this->post_action( 'deactivate_site', array( 'site_id' => (string) $site_id ) );
+		$this->assertStringContainsString( 'iwlg-msg=site_deactivated', $redirect );
+		$this->assertSame( '0', (string) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$conn} WHERE site_id = %d", $site_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertSame( 'deactivated', $wpdb->get_var( "SELECT status FROM {$act} WHERE token = 'tok-deact'" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Another user's site: plain redirect without a message.
+		$other_redirect = $this->post_action( 'deactivate_site', array( 'site_id' => '999999' ) );
+		$this->assertStringNotContainsString( 'iwlg-msg', $other_redirect );
+	}
+
+	/**
+	 * delete_site() refuses attached sites and deletes free ones.
+	 */
+	public function test_delete_site() {
+		global $wpdb;
+		$this->log_in();
+		$now   = current_time( 'mysql' );
+		$lic   = $wpdb->prefix . 'iworks_license_gate_licenses';
+		$sites = $wpdb->prefix . 'iworks_license_gate_sites';
+		$conn  = $wpdb->prefix . 'iworks_license_gate_license_sites';
+		// Site attached to a license.
+		$wpdb->insert(
+			$lic,
+			array(
+				'license_key' => 'UNIT-DEL-00000001',
+				'user_id'     => $this->user_id,
+				'owner_email' => 'portal-units@example.org',
+				'product_id'  => 1,
+				'status'      => 'active',
+				'created_at'  => $now,
+				'updated_at'  => $now,
+			)
+		);
+		$license_id = intval( $wpdb->insert_id );
+		$wpdb->insert(
+			$sites,
+			array(
+				'site_url'   => 'https://attached.example.com',
+				'title'      => 'Attached',
+				'user_id'    => $this->user_id,
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$attached_id = intval( $wpdb->insert_id );
+		$wpdb->insert(
+			$conn,
+			array(
+				'license_id' => $license_id,
+				'site_id'    => $attached_id,
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$redirect = $this->post_action( 'delete_site', array( 'site_id' => (string) $attached_id ) );
+		$this->assertStringContainsString( 'iwlg-msg=site_delete_attached', $redirect );
+		$this->assertSame( '1', (string) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$sites} WHERE id = %d", $attached_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Free site is deleted for real.
+		$wpdb->insert(
+			$sites,
+			array(
+				'site_url'   => 'https://free.example.com',
+				'title'      => 'Free',
+				'user_id'    => $this->user_id,
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$free_id = intval( $wpdb->insert_id );
+		$redirect = $this->post_action( 'delete_site', array( 'site_id' => (string) $free_id ) );
+		$this->assertStringContainsString( 'iwlg-msg=site_deleted', $redirect );
+		$this->assertSame( '0', (string) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$sites} WHERE id = %d", $free_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * resend_key() emails the license key when templates exist.
+	 */
+	public function test_resend_key() {
+		global $wpdb;
+		$this->log_in();
+		update_option(
+			IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'resend_subject',
+			'Your key {key}'
+		);
+		update_option(
+			IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'resend_body',
+			'Key: {key}'
+		);
+		$now = current_time( 'mysql' );
+		$wpdb->insert(
+			$wpdb->prefix . 'iworks_license_gate_licenses',
+			array(
+				'license_key' => 'UNIT-RESEND-00001',
+				'user_id'     => $this->user_id,
+				'owner_email' => 'portal-units@example.org',
+				'product_id'  => 0,
+				'status'      => 'active',
+				'created_at'  => $now,
+				'updated_at'  => $now,
+			)
+		);
+		$license_id = intval( $wpdb->insert_id );
+		$redirect   = $this->post_action( 'resend_key', array( 'license_id' => (string) $license_id ) );
+		$this->assertStringContainsString( 'iwlg-msg=resend_ok', $redirect );
+		// Unknown license: error message.
+		$redirect = $this->post_action( 'resend_key', array( 'license_id' => '999999' ) );
+		$this->assertStringContainsString( 'iwlg-msg=resend_err', $redirect );
+	}
+
+	/**
+	 * Make wp_send_json() catchable and capture the JSON payload.
+	 *
+	 * wp_send_json() echoes the JSON before wp_die(), so the payload
+	 * is read from the output buffer by ajax_vat(); the handler only
+	 * stops the die.
+	 *
+	 * @return void
+	 */
+	private function capture_ajax(): void {
+		if ( ! defined( 'DOING_AJAX' ) ) {
+			define( 'DOING_AJAX', true );
+		}
+		remove_all_filters( 'wp_die_ajax_handler' );
+		add_filter(
+			'wp_die_ajax_handler',
+			static function () {
+				return static function () {
+					throw new Exception( 'ajax-die' );
+				};
+			}
+		);
+	}
+
+	/**
+	 * Call the VAT AJAX endpoint and return the JSON payload echoed by
+	 * wp_send_json().
+	 *
+	 * @param string $nip NIP to submit.
+	 * @param bool   $with_nonce Whether to send a valid nonce.
+	 * @return string
+	 */
+	private function ajax_vat( string $nip, bool $with_nonce = true ): string {
+		$this->capture_ajax();
+		$_POST    = array(
+			'nip' => $nip,
+		);
+		$_REQUEST = $_POST;
+		if ( $with_nonce ) {
+			$_REQUEST['nonce'] = wp_create_nonce( 'iworks-license-gate-portal' );
+		}
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.80';
+		ob_start();
+		try {
+			$this->portal->ajax_fetch_vat();
+		} catch ( Exception $e ) {
+			// Expected: wp_send_json dies.
+		}
+		return ob_get_clean();
+	}
+
+	/**
+	 * The VAT endpoint requires a logged-in user with a valid nonce.
+	 */
+	public function test_ajax_vat_requires_login_and_nonce() {
+		// Logged out with a nonce: rejected.
+		wp_set_current_user( 0 );
+		$json = $this->ajax_vat( '1000000006' );
+		$this->assertSame( '{"success":false', substr( $json, 0, 16 ) );
+		$this->assertStringContainsString( 'Please log in first', $json );
+		// Logged in without a nonce: check_ajax_referer dies first.
+		$this->log_in();
+		ob_start();
+		try {
+			$this->portal->ajax_fetch_vat();
+		} catch ( Exception $e ) {
+			// Expected.
+		}
+		$this->assertSame( '', ob_get_clean() );
+	}
+
+	/**
+	 * An invalid NIP is rejected before any registry call.
+	 */
+	public function test_ajax_vat_invalid_nip() {
+		$this->log_in();
+		$json = $this->ajax_vat( '1000000007' );
+		$this->assertSame( '{"success":false', substr( $json, 0, 16 ) );
+		$this->assertStringContainsString( 'valid NIP', $json );
+	}
+
+	/**
+	 * A registry answer is parsed into name / street / zip / city; the
+	 * address may live in either address field.
+	 */
+	public function test_ajax_vat_success_parses_address() {
+		$this->log_in();
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode(
+					array(
+						'result' => array(
+							'subject' => array(
+								'name'             => 'ACME Sp. z o.o.',
+								'residenceAddress' => 'ul. Main 10, 00-001 Warszawa',
+							),
+						),
+					)
+				),
+			)
+		);
+		$json = $this->ajax_vat( '1000000006' );
+		remove_all_filters( 'pre_http_request' );
+		$this->assertSame( '{"success":true', substr( $json, 0, 15 ) );
+		$data = json_decode( $json, true );
+		$this->assertSame( 'ACME Sp. z o.o.', $data['data']['name'] );
+		$this->assertSame( 'ul. Main 10', $data['data']['street'] );
+		$this->assertSame( '00-001', $data['data']['zip'] );
+		$this->assertSame( 'Warszawa', $data['data']['city'] );
+	}
+
+	/**
+	 * Registry lookups are capped per user + NIP (429 after 20).
+	 */
+	public function test_ajax_vat_rate_limit() {
+		$this->log_in();
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode(
+					array(
+						'result' => array(
+							'subject' => array( 'name' => 'X' ),
+						),
+					)
+				),
+			)
+		);
+		for ( $i = 0; $i < 20; $i++ ) {
+			$this->ajax_vat( '2000000001' );
+		}
+		remove_all_filters( 'pre_http_request' );
+		$json = $this->ajax_vat( '2000000001' );
+		$this->assertStringContainsString( 'Too many registry lookups', $json );
+	}
+}
