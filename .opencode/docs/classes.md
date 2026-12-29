@@ -681,29 +681,40 @@ Gutenberg block "Gate: list button action" (`iworks-license-gate/plugin`):
   No product, no published version or a draft post → renders nothing.
 
 - Statistics page (`iworks-license-gate-downloads` slug kept for backward
-  compatibility): dashboard-style meta boxes, not a list table. The
-  `load-` hook (`prepare_stats_screen()`) enqueues `common`/`postbox`/`box`,
-  adds the `layout_columns` screen option (max 2, default 2) and registers
-  three meta boxes on the screen: **Downloads**, **Update requests**
-  (three count cards each: last 7 days, last 31 days, total) and **By
-  product** (per-product table; hidden on the single-product view). The
-  render uses the Dashboard's exact markup (`#dashboard-widgets-wrap >
-#dashboard-widgets.metabox-holder` with four `postbox-container` divs —
-  normal boxes in container-1, side in container-2, empty column3/column4
-  placeholders — plus `do_meta_boxes()`), so core `dashboard.css` provides
-  the layout, breakpoints and dashed empty-column placeholders, and drag,
-  collapse, hide all work per user. The inline
-  `postbox.add_postbox_toggles()` script targets `window.postboxes` first
-  (WP 7.3 renamed the object from `postbox` to `postboxes`).
-  Single-product view via `?product=ID` (data + UI filter,
-  `get_download_stats( int $product_id = 0 )`); product names link there
-  from the By-product box. Data comes from a single grouped query over
-  `download_log` LEFT JOIN `products`, split by the `type` column
-  (`download` = served package, `update` = update-info request, logged by
-  the update server's `serve_info()`; DB_VERSION 22). The old
-  `iworks_license_gate_downloads_list_table` / download log table are no
-  longer part of this page; the list-table class file remains but is dead
-  code (`require_downloads_list_table()` is unused).
+  compatibility): dashboard-style meta boxes. The `load-` hook
+  (`prepare_stats_screen()`) enqueues `common`/`postbox`, registers the
+  `iworks_lg_downloads_per_page` screen option (default 20, persisted via
+  the `set_stats_screen_option()` `set-screen-option` filter) and
+  registers two meta boxes: **Downloads** and **Update requests**, each
+  with three count cards (last 7 days, last 31 days, total) plus its own
+  per-product table ("Według produktu"; product names link to the
+  drill-down — update-box links carry `&type=update`). No
+  `layout_columns` option: column count follows the screen size via core
+  dashboard.css breakpoints. The render uses the Dashboard's exact markup
+  (`#dashboard-widgets-wrap > #dashboard-widgets.metabox-holder` with
+  four `postbox-container` divs — normal boxes in container-1, side in
+  container-2, empty column3/column4 placeholders — plus
+  `do_meta_boxes()`), so core `dashboard.css` provides the layout,
+  breakpoints and dashed empty-column placeholders, and drag, collapse,
+  hide all work per user. The inline `postbox.add_postbox_toggles()`
+  script targets `window.postboxes` first (WP 7.3 renamed the object from
+  `postbox` to `postboxes`).
+  Drill-down: `?product=ID` (optionally `&type=download|update`) replaces
+  the meta-box grid with the revived `iworks_license_gate_downloads_list_table`
+  (WP_List_Table): date (+ type label), version, flavor, environment, IP,
+  collapsed request-data JSON; type + product filters in `extra_tablenav`,
+  per-page from the screen option, pagination, sortable date; the product
+  column is hidden when filtered to one product. Back link returns to the
+  two-block view. Data layer: `get_download_logs( array $args )` supports
+  `product_id`/`type`/`per_page`/`offset`; `count_download_logs( int
+$product_id = 0, string $type = '' )` counts with the same filters.
+  Data comes from a single grouped query over `download_log` LEFT JOIN
+  `products`, split by the `type` column (`download` = served package,
+  `update` = update-info request, logged by the update server's
+  `serve_info()`; DB_VERSION 23 — composite index
+  `product_type_created (product_id, type, created_at)` on `download_log`,
+  added to the v21 CREATE and via a guarded v23 `SHOW INDEX`/ALTER
+  migration).
 
 ## Vendored frameworks (includes/iworks/)
 

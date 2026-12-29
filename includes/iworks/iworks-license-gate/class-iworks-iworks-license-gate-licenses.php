@@ -2387,7 +2387,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array $args {product_id, per_page, offset}.
+	 * @param array $args {product_id, type, per_page, offset}.
 	 * @return array[] Rows.
 	 */
 	public function get_download_logs( array $args = array() ): array {
@@ -2401,6 +2401,10 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( ! empty( $args['product_id'] ) ) {
 			$where   .= ' AND product_id = %d';
 			$params[] = intval( $args['product_id'] );
+		}
+		if ( ! empty( $args['type'] ) ) {
+			$where   .= ' AND type = %s';
+			$params[] = (string) $args['type'];
 		}
 		$per_page = max( 1, min( 100, intval( $args['per_page'] ?? 20 ) ) );
 		$offset   = max( 0, intval( $args['offset'] ?? 0 ) );
@@ -2496,20 +2500,31 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param int $product_id Optional product filter.
+	 * @param int    $product_id Optional product filter.
+	 * @param string $type       Optional type filter ('download' or 'update').
 	 * @return int
 	 */
-	public function count_download_logs( int $product_id = 0 ): int {
+	public function count_download_logs( int $product_id = 0, string $type = '' ): int {
 		global $wpdb;
 		if ( ! isset( $this->db ) ) {
 			return 0;
 		}
-		$table = $this->db->get_table( 'download_log' );
+		$table  = $this->db->get_table( 'download_log' );
+		$where  = 'WHERE 1=1';
+		$params = array();
 		if ( $product_id > 0 ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal, placeholder used.
-			return intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE product_id = %d", $product_id ) ) );
+			$where   .= ' AND product_id = %d';
+			$params[] = $product_id;
 		}
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal.
-		return intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ) );
+		if ( '' !== $type ) {
+			$where   .= ' AND type = %s';
+			$params[] = $type;
+		}
+		if ( empty( $params ) ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal, no placeholders needed.
+			return intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$table} {$where}" ) );
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table name is internal, placeholders used.
+		return intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} {$where}", $params ) ) );
 	}
 }

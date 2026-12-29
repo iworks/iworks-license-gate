@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 22;
+	const DB_VERSION = 23;
 
 	/**
 	 * Array of database table names without prefix.
@@ -792,7 +792,8 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				created_at datetime NOT NULL,
 				PRIMARY KEY  (id),
 				KEY product_id (product_id),
-				KEY created_at (created_at)
+				KEY created_at (created_at),
+				KEY product_type_created (product_id, type, created_at)
 			) {$charset_collate};";
 			dbDelta( $sql );
 			update_option( $this->_db_version, $version_to_update );
@@ -812,6 +813,23 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			if ( empty( $exists ) ) {
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN type varchar(20) NOT NULL DEFAULT 'download'" );
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 23: composite index powering the per-product,
+		 * per-type, time-windowed statistics and log queries.
+		 */
+		$version_to_update = 23;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'download_log' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$exists = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table, 'product_type_created' )
+			);
+			if ( empty( $exists ) ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( "ALTER TABLE {$table} ADD INDEX product_type_created (product_id, type, created_at)" );
 			}
 			update_option( $this->_db_version, $version_to_update );
 		}

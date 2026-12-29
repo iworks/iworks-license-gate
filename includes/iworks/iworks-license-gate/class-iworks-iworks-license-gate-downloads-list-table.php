@@ -2,8 +2,10 @@
 /**
  * Download log list table.
  *
- * Read-only table of served packages: date, product, version, flavor,
- * client environment and the raw request data.
+ * Read-only table of log rows (downloads and update requests): date,
+ * product, version, flavor, client environment and the raw request
+ * data, with type and product filters, per-page screen option and
+ * pagination.
  *
  * @package Iworks_License_Gate
  * @since 1.0.0
@@ -35,6 +37,13 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 	private $product_names = array();
 
 	/**
+	 * Whether the product column should be shown.
+	 *
+	 * @var bool
+	 */
+	private $show_product = true;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param iworks_iworks_license_gate_licenses|null $licenses Licenses service.
@@ -56,17 +65,20 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 	 * @return void
 	 */
 	public function prepare_items(): void {
-		$per_page    = 20;
-		$page        = $this->get_pagenum();
-		$product_id  = isset( $_GET['product_id'] ) ? absint( wp_unslash( $_GET['product_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$product_id = isset( $_GET['product'] ) ? absint( wp_unslash( $_GET['product'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$type       = $this->get_type_filter();
+		$per_page   = $this->get_per_page();
+		$page       = $this->get_pagenum();
+		$this->show_product = $product_id <= 0;
 		$this->items = $this->get_licenses()->get_download_logs(
 			array(
 				'product_id' => $product_id,
+				'type'       => $type,
 				'per_page'   => $per_page,
 				'offset'     => ( $page - 1 ) * $per_page,
 			)
 		);
-		$total       = $this->get_licenses()->count_download_logs( $product_id );
+		$total = $this->get_licenses()->count_download_logs( $product_id, $type );
 		$this->set_pagination_args(
 			array(
 				'total_items' => $total,
@@ -75,6 +87,35 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 			)
 		);
 		$this->_column_headers = array( $this->get_columns(), array(), $this->get_sortable_columns(), 'created_at' );
+	}
+
+	/**
+	 * Current type filter, validated.
+	 *
+	 * @return string '' | 'download' | 'update'.
+	 */
+	private function get_type_filter(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$type = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : '';
+		return in_array( $type, array( 'download', 'update' ), true ) ? $type : '';
+	}
+
+	/**
+	 * Per-page count from the screen option (default 20).
+	 *
+	 * @return int
+	 */
+	private function get_per_page(): int {
+		$screen  = get_current_screen();
+		$default = 20;
+		if ( ! $screen instanceof WP_Screen ) {
+			return $default;
+		}
+		$per_page = get_user_option( 'iworks_lg_downloads_per_page' );
+		if ( $per_page ) {
+			return max( 1, min( 100, intval( $per_page ) ) );
+		}
+		return $default;
 	}
 
 	/**
@@ -99,14 +140,32 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 	 * @return array
 	 */
 	public function get_columns(): array {
-		return array(
+		$columns = array(
 			'created_at'   => __( 'Date', 'iworks-license-gate' ),
-			'product'      => __( 'Product', 'iworks-license-gate' ),
 			'version'      => __( 'Version', 'iworks-license-gate' ),
 			'flavor'       => __( 'Flavor', 'iworks-license-gate' ),
 			'env'          => __( 'Environment', 'iworks-license-gate' ),
 			'ip'           => __( 'IP', 'iworks-license-gate' ),
 			'request_data' => __( 'Request data', 'iworks-license-gate' ),
+		);
+		if ( $this->show_product ) {
+			$columns = array_merge(
+				array_slice( $columns, 0, 1, true ),
+				array( 'product' => __( 'Product', 'iworks-license-gate' ) ),
+				array_slice( $columns, 1, null, true )
+			);
+		}
+		return $columns;
+	}
+
+	/**
+	 * Sortable columns.
+	 *
+	 * @return array
+	 */
+	protected function get_sortable_columns(): array {
+		return array(
+			'created_at' => array( 'created_at', true ),
 		);
 	}
 
@@ -124,8 +183,7 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 		if ( ! $licenses ) {
 			return '';
 		}
-		$products = $licenses->get_products();
-		foreach ( $products as $product ) {
+		foreach ( $licenses->get_products() as $product ) {
 			$this->product_names[ intval( $product['id'] ) ] = (string) $product['name'];
 		}
 		return $this->product_names[ $product_id ] ?? '';
@@ -143,7 +201,7 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 	}
 
 	/**
-	 * Date column (GMT stored).
+	 * Date column (GMT stored) plus the row type.
 	 *
 	 * @param array $item Row.
 	 * @return string
@@ -153,11 +211,15 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 		if ( ! $ts ) {
 			return '';
 		}
-		return esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $ts ) );
+		$type = 'update' === ( $item['type'] ?? '' )
+			? __( 'update request', 'iworks-license-gate' )
+			: __( 'download', 'iworks-license-gate' );
+		return esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $ts ) )
+			. '<br /><span class="iwlg-log-type">' . esc_html( $type ) . '</span>';
 	}
 
 	/**
-	 * Product column with flavor pill.
+	 * Product column.
 	 *
 	 * @param array $item Row.
 	 * @return string
@@ -236,11 +298,11 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 	 * @return void
 	 */
 	public function no_items() {
-		esc_html_e( 'No downloads logged yet.', 'iworks-license-gate' );
+		esc_html_e( 'No log entries found.', 'iworks-license-gate' );
 	}
 
 	/**
-	 * Extra controls: product filter.
+	 * Extra controls: type and product filters.
 	 *
 	 * @param string $which Position (top or bottom).
 	 * @return void
@@ -253,14 +315,26 @@ class iworks_license_gate_downloads_list_table extends WP_List_Table {
 		if ( ! $licenses ) {
 			return;
 		}
-		$selected = isset( $_GET['product_id'] ) ? absint( wp_unslash( $_GET['product_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$selected_product = isset( $_GET['product'] ) ? absint( wp_unslash( $_GET['product'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$selected_type    = $this->get_type_filter();
+		$types            = array(
+			''         => __( 'All types', 'iworks-license-gate' ),
+			'download' => __( 'Downloads', 'iworks-license-gate' ),
+			'update'   => __( 'Update requests', 'iworks-license-gate' ),
+		);
 		?>
 		<div class="alignleft actions">
+			<label for="filter-by-type" class="screen-reader-text"><?php esc_html_e( 'Filter by type', 'iworks-license-gate' ); ?></label>
+			<select name="type" id="filter-by-type">
+				<?php foreach ( $types as $value => $label ) : ?>
+					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $selected_type, $value ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
 			<label for="filter-by-product" class="screen-reader-text"><?php esc_html_e( 'Filter by product', 'iworks-license-gate' ); ?></label>
-			<select name="product_id" id="filter-by-product">
+			<select name="product" id="filter-by-product">
 				<option value="0"><?php esc_html_e( 'All products', 'iworks-license-gate' ); ?></option>
 				<?php foreach ( $licenses->get_products() as $product ) : ?>
-					<option value="<?php echo esc_attr( $product['id'] ); ?>" <?php selected( $selected, intval( $product['id'] ) ); ?>><?php echo esc_html( $product['name'] ); ?></option>
+					<option value="<?php echo esc_attr( $product['id'] ); ?>" <?php selected( $selected_product, intval( $product['id'] ) ); ?>><?php echo esc_html( $product['name'] ); ?></option>
 				<?php endforeach; ?>
 			</select>
 			<?php submit_button( __( 'Filter', 'iworks-license-gate' ), '', 'filter_action', false ); ?>

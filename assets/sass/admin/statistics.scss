@@ -41,9 +41,9 @@ th.iwlg-stat-num {
 	text-align: right;
 }
 
-.iwlg-stats-group-title {
-	margin: 4px 0 8px;
-	font-size: 13px;
+/* Per-product table inside a stats box: spacing below the cards. */
+.iwlg-stats-product-table {
+	margin-top: 1em;
 }
 
 /*

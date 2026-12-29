@@ -148,4 +148,27 @@ class TestDownloadLog extends WP_UnitTestCase {
 		$this->licenses->log_download( array() );
 		$this->assertSame( 0, count( $this->licenses->get_download_logs( array( 'product_id' => 0 ) ) ) );
 	}
+
+	/**
+	 * Type filter in get_download_logs() and count_download_logs().
+	 */
+	public function test_type_filter() {
+		$product = $this->product();
+		$this->licenses->log_download( $product );
+		$_GET['wp'] = '6.9';
+		$this->licenses->log_download( $product, array(), 'update' );
+		unset( $_GET['wp'] );
+		$downloads = $this->licenses->get_download_logs( array( 'type' => 'download' ) );
+		$this->assertSame( 1, count( $downloads ) );
+		$this->assertSame( 'download', $downloads[0]['type'] );
+		$updates = $this->licenses->get_download_logs( array( 'type' => 'update' ) );
+		$this->assertSame( 1, count( $updates ) );
+		$this->assertSame( 'update', $updates[0]['type'] );
+		$this->assertSame( 2, count( $this->licenses->get_download_logs() ) );
+		$this->assertSame( 1, $this->licenses->count_download_logs( 0, 'download' ) );
+		$this->assertSame( 1, $this->licenses->count_download_logs( 0, 'update' ) );
+		$this->assertSame( 2, $this->licenses->count_download_logs() );
+		$this->assertSame( 1, $this->licenses->count_download_logs( intval( $product['id'] ), 'update' ) );
+		$this->assertSame( 0, $this->licenses->count_download_logs( 999999, 'update' ) );
+	}
 }
