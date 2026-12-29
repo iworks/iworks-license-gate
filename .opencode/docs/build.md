@@ -43,6 +43,7 @@ script renames the plugin and the bundler follows automatically.
 | `bun run install-libs`    | Add iWorks libraries as git submodules: `bun run install-libs <https\|git> <option\|rate\|all>` — both args required                                                                                        |
 | `bun run check`           | Coding standards: phpcs with `phpcs.xml.dist` (WPCS). Uses `phpcs` from PATH or `~/.config/composer/vendor/bin/phpcs`; full report → `plugin-check.log` (gitignored, never shipped)                         |
 | `bun run test`            | PHPUnit (`tests/php/phpunit.xml`) with `--testdox` (test titles, not dots)                                                                                                                                  |
+| `bun run coverage`        | PHPUnit with coverage: text report + HTML in `coverage/html/`; requires Xdebug or PCOV                                                                                                                      |
 | `bun run sync-client`     | Copy the client library to local host plugins (`config.clientSyncTargets`); missing targets are skipped silently. Also runs automatically on `build` and when the client file changes during `dev`          |
 | (env) `DEV_EXIT_AFTER_MS` | Dev mode exits itself after N ms — headless testing (put it in `.env`, see `.env.example`)                                                                                                                  |
 
@@ -127,6 +128,10 @@ replaced at build (grunt parity) — the scaffolding script bakes it in once.
 
 ## Tests
 
+- `bun run test` runs the suite; it auto-falls-back to `--no-coverage`
+  when no driver (Xdebug/PCOV) is loaded.
+- `bun run coverage` forces a coverage run: text report + `coverage/html/`.
+  It fails with a clear message when no driver is installed.
 - CI: `.github/workflows/tests.yml` — PHP matrix 8.3–8.6 (security-supported
   versions per php.net/supported-versions.php), MySQL 8 service, WP test
   suite installed via wp-cli `install-wp-tests.sh`, PHPUnit 12 + Yoast

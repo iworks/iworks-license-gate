@@ -48,4 +48,5 @@ main file + PHP classes (`/includes/iworks`) + options config (`/etc/options.php
 - `bun run update-libs` â git pull on the installed iWorks submodules
 - `bun run check` â coding standards (WPCS via phpcs)
 - `bun run test` — PHPUnit (composer: `vendor/bin/phpunit`; CI: `.github/workflows/tests.yml`, PHP 8.3–8.6)
+- `bun run coverage` — PHPUnit with coverage (text report + `coverage/html/`; needs PCOV or Xdebug)
 - `postinstall` â runs automatically on `bun install` (downloads wp-cli.phar)
