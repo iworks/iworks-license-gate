@@ -925,4 +925,355 @@ class TestPortalUnits extends WP_UnitTestCase {
 		$json = $this->ajax_vat( '2000000001' );
 		$this->assertStringContainsString( 'Too many registry lookups', $json );
 	}
+
+	/**
+	 * A transport failure reports "could not reach the registry".
+	 */
+	public function test_ajax_vat_transport_error() {
+		$this->log_in();
+		add_filter(
+			'pre_http_request',
+			static fn() => new WP_Error( 'http_request_failed', 'timeout' )
+		);
+		$json = $this->ajax_vat( '1000000006' );
+		remove_all_filters( 'pre_http_request' );
+		$this->assertStringContainsString( 'Could not reach the registry', $json );
+	}
+
+	/**
+	 * The retired registry shape (result.subjects[0]) is accepted.
+	 */
+	public function test_ajax_vat_legacy_subjects_shape() {
+		$this->log_in();
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode(
+					array(
+						'result' => array(
+							'subjects' => array(
+								array(
+									'name'             => 'Legacy Ltd',
+									'workingAddress'   => 'ul. Work 5, 11-222 Kraków',
+									'residenceAddress' => null,
+								),
+							),
+						),
+					)
+				),
+			)
+		);
+		$json = $this->ajax_vat( '1000000006' );
+		remove_all_filters( 'pre_http_request' );
+		$data = json_decode( $json, true );
+		$this->assertTrue( (bool) $data['success'] );
+		$this->assertSame( 'Legacy Ltd', $data['data']['name'] );
+		$this->assertSame( 'ul. Work 5', $data['data']['street'] );
+		$this->assertSame( '11-222', $data['data']['zip'] );
+		$this->assertSame( 'Kraków', $data['data']['city'] );
+	}
+
+	/**
+	 * A 200 without a subject (or a non-200) reports "no company".
+	 */
+	public function test_ajax_vat_no_company() {
+		$this->log_in();
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode( array( 'result' => array() ) ),
+			)
+		);
+		$json = $this->ajax_vat( '1000000006' );
+		$this->assertStringContainsString( 'No company found', $json );
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 404 ),
+				'body'     => '',
+			)
+		);
+		$json = $this->ajax_vat( '1000000006' );
+		remove_all_filters( 'pre_http_request' );
+		$this->assertStringContainsString( 'No company found', $json );
+	}
+
+	/**
+	 * An address without a postal code falls back to the whole
+	 * address as street.
+	 */
+	public function test_ajax_vat_address_without_zip() {
+		$this->log_in();
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode(
+					array(
+						'result' => array(
+							'subject' => array(
+								'name'             => 'Plain Ltd',
+								'residenceAddress' => 'Just a street 7',
+							),
+						),
+					)
+				),
+			)
+		);
+		$json = $this->ajax_vat( '1000000006' );
+		remove_all_filters( 'pre_http_request' );
+		$data = json_decode( $json, true );
+		$this->assertSame( 'Just a street 7', $data['data']['street'] );
+		$this->assertSame( '', $data['data']['zip'] );
+	}
+
+	/**
+	 * replace_version_placeholders() fills %LAST_VERSION% /
+	 * %LAST_UPDATE%; without a published version the content is
+	 * unchanged.
+	 */
+	public function test_replace_version_placeholders() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$product  = $licenses->save_product(
+			array(
+				'slug' => 'vplace-' . strtolower( wp_generate_password( 6, false, false ) ),
+				'name' => 'V Place',
+				'type' => 'plugin',
+			)
+		);
+		$product_id = intval( $product );
+		$product    = $licenses->get_product( $product_id );
+		$content    = 'v=%LAST_VERSION% u=%LAST_UPDATE%';
+		// No published version yet: unchanged.
+		$this->assertSame( $content, $this->call( 'replace_version_placeholders', $licenses, $content, $product ) );
+		$this->assertNotWPError( $licenses->save_product_version(
+			array(
+				'product_id'   => $product_id,
+				'version'      => '3.1.4',
+				'publish_date' => '2026-02-01',
+				'status'       => 'published',
+			)
+		) );
+		$result = $this->call( 'replace_version_placeholders', $licenses, $content, $product );
+		$this->assertSame( 'v=3.1.4 u=2026-02-01', $result );
+	}
+
+	/**
+	 * replace_slug_placeholders() leaves placeholders for a product
+	 * that has no published versions.
+	 */
+	public function test_replace_slug_placeholders_without_versions() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$slug     = 'novers-' . strtolower( wp_generate_password( 6, false, false ) );
+		$licenses->save_product(
+			array(
+				'slug' => $slug,
+				'name' => 'No Vers',
+				'type' => 'plugin',
+			)
+		);
+		$content = '%' . $slug . ':LAST_VERSION%';
+		$this->assertSame( $content, $this->call( 'replace_slug_placeholders', $licenses, $content ) );
+	}
+
+	/**
+	 * get_my_licenses() returns the user's licenses (by user id or
+	 * owner email).
+	 */
+	public function test_get_my_licenses() {
+		global $wpdb;
+		$this->log_in();
+		$now = current_time( 'mysql' );
+		$wpdb->insert(
+			$wpdb->prefix . 'iworks_license_gate_licenses',
+			array(
+				'license_key' => 'UNIT-MY-000000001',
+				'user_id'     => $this->user_id,
+				'owner_email' => 'portal-units@example.org',
+				'product_id'  => 1,
+				'status'      => 'active',
+				'created_at'  => $now,
+				'updated_at'  => $now,
+			)
+		);
+		$rows = $this->call( 'get_my_licenses' );
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'UNIT-MY-000000001', $rows[0]['license_key'] );
+	}
+
+	/**
+	 * get_site_row() finds own rows; unknown ids return null.
+	 */
+	public function test_get_site_row() {
+		global $wpdb;
+		$this->log_in();
+		$now = current_time( 'mysql' );
+		$wpdb->insert(
+			$wpdb->prefix . 'iworks_license_gate_sites',
+			array(
+				'site_url'   => 'https://siterow.example.com',
+				'title'      => 'Row',
+				'user_id'    => $this->user_id,
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$site_id = intval( $wpdb->insert_id );
+		$row     = $this->call( 'get_site_row', $site_id );
+		$this->assertIsArray( $row );
+		$this->assertSame( 'https://siterow.example.com', $row['site_url'] );
+		$this->assertNull( $this->call( 'get_site_row', 999999 ) );
+	}
+
+	/**
+	 * check_site_available() mirrors fetch_site()[available].
+	 */
+	public function test_check_site_available() {
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => '<title>x</title>',
+			)
+		);
+		$this->assertTrue( $this->call( 'check_site_available', 'https://up.example.com' ) );
+		remove_all_filters( 'pre_http_request' );
+		add_filter(
+			'pre_http_request',
+			static fn() => new WP_Error( 'http_request_failed', 'timeout' )
+		);
+		$this->assertFalse( $this->call( 'check_site_available', 'https://down.example.com' ) );
+		remove_all_filters( 'pre_http_request' );
+	}
+
+	/**
+	 * On the product changelog page the content gets version
+	 * placeholders and the rendered changelog appended.
+	 */
+	public function test_append_changelog_on_changelog_page() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$page_id  = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		$licenses->save_product(
+			array(
+				'slug'              => 'clpage-' . strtolower( wp_generate_password( 6, false, false ) ),
+				'name'              => 'Changelog Page',
+				'type'              => 'plugin',
+				'changelog'         => "## Added\n- thing",
+				'changelog_page_id' => $page_id,
+			)
+		);
+		$product = $licenses->get_product_by_changelog_page( $page_id );
+		$this->assertIsArray( $product );
+		$this->assertNotWPError( $licenses->save_product_version(
+			array(
+				'product_id'   => intval( $product['id'] ),
+				'version'      => '2.0.0',
+				'publish_date' => '2026-03-01',
+				'status'       => 'published',
+			)
+		) );
+		$this->go_to( get_permalink( $page_id ) );
+		the_post();
+		$content = $this->portal->append_changelog_to_content( 'Body %LAST_VERSION%' );
+		$this->assertStringContainsString( 'Body 2.0.0', $content );
+		$this->assertStringContainsString( '<div class="iworks-license-gate-changelog">', $content );
+		$this->assertStringContainsString( '<h3>Added</h3>', $content );
+	}
+
+	/**
+	 * On the product description page the content gets version
+	 * placeholders only (no changelog block).
+	 */
+	public function test_append_changelog_on_description_post() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$page_id  = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		$licenses->save_product(
+			array(
+				'slug'    => 'desc-' . strtolower( wp_generate_password( 6, false, false ) ),
+				'name'    => 'Description Page',
+				'type'    => 'plugin',
+				'post_id' => $page_id,
+			)
+		);
+		$this->assertIsArray( $licenses->get_product_by_description_post( $page_id ) );
+		$this->assertNotWPError( $licenses->save_product_version(
+			array(
+				'product_id'   => intval( $licenses->get_product_by_description_post( $page_id )['id'] ),
+				'version'      => '1.0.0',
+				'publish_date' => '2026-03-02',
+				'status'       => 'published',
+			)
+		) );
+		$this->go_to( get_permalink( $page_id ) );
+		the_post();
+		$content = $this->portal->append_changelog_to_content( 'Body %LAST_VERSION% %LAST_UPDATE%' );
+		$this->assertStringContainsString( 'Body 1.0.0 2026-03-02', $content );
+		$this->assertStringNotContainsString( 'iworks-license-gate-changelog', $content );
+	}
+
+	/**
+	 * add_website with an invalid address is dispatched from
+	 * handle_actions() and reports "invalid".
+	 */
+	public function test_handle_actions_dispatch_add_website() {
+		$this->log_in();
+		add_filter(
+			'pre_http_request',
+			static fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => '<title>x</title>',
+			)
+		);
+		$redirect = $this->post_action( 'add_website', array( 'site_url' => 'not-a-url' ) );
+		remove_all_filters( 'pre_http_request' );
+		$this->assertStringContainsString( 'iwlg-website=invalid', $redirect );
+	}
+
+	/**
+	 * edit_website changes the site title; an unknown site reports an
+	 * error.
+	 */
+	public function test_edit_website() {
+		global $wpdb;
+		$this->log_in();
+		$now = current_time( 'mysql' );
+		$wpdb->insert(
+			$wpdb->prefix . 'iworks_license_gate_sites',
+			array(
+				'site_url'   => 'https://editme.example.com',
+				'title'      => 'Old Title',
+				'user_id'    => $this->user_id,
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$site_id  = intval( $wpdb->insert_id );
+		$redirect = $this->post_action(
+			'edit_website',
+			array(
+				'site_id'    => (string) $site_id,
+				'site_title' => 'New Title',
+			)
+		);
+		$this->assertStringNotContainsString( 'iwlg-website=error', $redirect );
+		$title = $wpdb->get_var( $wpdb->prepare( "SELECT title FROM {$wpdb->prefix}iworks_license_gate_sites WHERE id = %d", $site_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertSame( 'New Title', $title );
+		// Unknown site: error message.
+		$redirect = $this->post_action( 'edit_website', array( 'site_id' => '999999' ) );
+		$this->assertStringContainsString( 'iwlg-website=error', $redirect );
+	}
 }
