@@ -154,7 +154,11 @@ never `get_table()` concatenation.
   `php_version`, `locale`, `ip`, `license_id` (0 for free downloads),
   `user_agent`, `request_data` (allowlisted `$_GET` JSON; the license key
   is stripped), `created_at` (GMT). Written by
-  `log_download()` from `serve_package()`; queried by
+  `log_download()` from `serve_package()` and from the REST
+  `/version` and `/download` routes; `wp_version` comes from the
+  client's `wp` query param (client lib `env_params()`), with a
+  fallback parsing `WordPress/<version>` from the user agent for
+  clients deployed before the param existed; queried by
   `get_download_logs()` / `count_download_logs()`.
 
 `get_table( $key )` returns the prefixed name; `register_tables()` sets
@@ -289,7 +293,9 @@ changelog — the `version` and keyless `?update=<slug>` `download_url`
 reflect what an anonymous visitor can obtain: everything for a free
 flavor product, only the free version for a paid product with
 `has_free`; a plain paid product exposes no `download_url`). Both
-serve `changelog`
+serve `changelog`; `/version` also logs an `update` row in
+`download_log` for the Statistics page (same 60-second per-client
+dedup as `/download`; the key is never stored)
 as only the current version's section, extracted by
 `get_changelog_section()` (heading `X.Y.Z - date` / `X.Y.Z (date)`,
 body until the next heading of the same or higher level); the key is

@@ -1721,9 +1721,12 @@ class iworks_license_gate_client {
 	public function check_version() {
 		$result = $this->request(
 			$this->api_path( '/version' ),
-			array(
-				'slug' => $this->slug,
-				'key'  => $this->get_license_key(),
+			array_merge(
+				array(
+					'slug' => $this->slug,
+					'key'  => $this->get_license_key(),
+				),
+				$this->env_params()
 			),
 			'GET'
 		);
@@ -1889,15 +1892,34 @@ class iworks_license_gate_client {
 	public function download_url(): string {
 		return add_query_arg(
 			array_filter(
-				array(
-					'key'  => $this->get_license_key(),
-					'site' => home_url(),
+				array_merge(
+					array(
+						'key'  => $this->get_license_key(),
+						'site' => home_url(),
+					),
+					$this->env_params()
 				),
 				static function ( $value ) {
 					return '' !== (string) $value;
 				}
 			),
 			$this->update_url . $this->api_path( '/download' ) . '?slug=' . rawurlencode( $this->slug )
+		);
+	}
+
+	/**
+	 * Environment parameters describing this installation: they let the
+	 * license server record the WordPress and PHP versions plus the
+	 * locale per logged request (Statistics → Environment column).
+	 *
+	 * @since 1.0.0
+	 * @return array Query parameters.
+	 */
+	private function env_params(): array {
+		return array(
+			'wp'     => (string) ( function_exists( 'get_bloginfo' ) ? get_bloginfo( 'version' ) : '' ),
+			'php'    => PHP_VERSION,
+			'locale' => (string) ( function_exists( 'get_locale' ) ? get_locale() : '' ),
 		);
 	}
 

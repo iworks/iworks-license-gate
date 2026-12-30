@@ -124,6 +124,39 @@ class TestDownloadLog extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Without a `wp` query param, the WP version is parsed from the
+	 * WordPress user agent; a non-WP user agent stores nothing.
+	 */
+	public function test_wp_version_fallback_from_user_agent() {
+		$_GET    = array();
+		$_SERVER = array(
+			'REMOTE_ADDR'     => '203.0.113.7',
+			'HTTP_USER_AGENT' => 'WordPress/7.3-alpha-66005; https://omnibus.test',
+		);
+		$this->licenses->log_download( $this->product() );
+		$row = $this->licenses->get_download_logs()[0];
+		$this->assertSame( '7.3-alpha-66005', $row['wp_version'] );
+		// Explicit param wins over the user agent.
+		$_GET    = array( 'wp' => '6.5' );
+		$_SERVER = array(
+			'REMOTE_ADDR'     => '203.0.113.8',
+			'HTTP_USER_AGENT' => 'WordPress/7.3-alpha-66005; https://omnibus.test',
+		);
+		$this->licenses->log_download( $this->product() );
+		$row = $this->licenses->get_download_logs()[0];
+		$this->assertSame( '6.5', $row['wp_version'] );
+		// No WordPress user agent: stays empty.
+		$_GET    = array();
+		$_SERVER = array(
+			'REMOTE_ADDR'     => '203.0.113.9',
+			'HTTP_USER_AGENT' => 'curl/8.5.0',
+		);
+		$this->licenses->log_download( $this->product() );
+		$row = $this->licenses->get_download_logs()[0];
+		$this->assertSame( '', $row['wp_version'] );
+	}
+
+	/**
 	 * Query helpers return and count rows.
 	 */
 	public function test_get_and_count_download_logs() {

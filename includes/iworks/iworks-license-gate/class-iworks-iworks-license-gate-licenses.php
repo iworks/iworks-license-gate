@@ -2338,6 +2338,18 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		if ( isset( $request['key'] ) ) {
 			unset( $request['key'] );
 		}
+		/**
+		 * Clients deployed before the environment parameters existed do
+		 * not send `wp`; fall back to the WordPress user agent
+		 * ("WordPress/<version>; <siteurl>") so the Environment column
+		 * stays useful for them.
+		 */
+		if ( ! isset( $request['wp'] ) ) {
+			$ua = sanitize_text_field( (string) ( $server['HTTP_USER_AGENT'] ?? '' ) );
+			if ( preg_match( '/^WordPress\/([0-9][0-9a-zA-Z.\-]*)/', $ua, $matches ) ) {
+				$request['wp'] = $matches[1];
+			}
+		}
 		$ip = isset( $server['REMOTE_ADDR'] ) ? sanitize_text_field( (string) $server['REMOTE_ADDR'] ) : '';
 		$ip = filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
 		/**

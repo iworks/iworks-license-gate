@@ -386,6 +386,44 @@ class TestSecurity extends WP_UnitTestCase {
 	}
 
 	/**
+	 * GET /version records an 'update' entry in the download log for
+	 * the Statistics page: repeated checks collapse via the dedup, and
+	 * the license key is never stored.
+	 */
+	public function test_rest_version_logs_update_request() {
+		global $wpdb;
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product( array( 'slug' => 'verlog', 'name' => 'Ver Log', 'type' => 'plugin' ) );
+		$licenses->save_product_version( array( 'product_id' => $id, 'version' => '1.0.0', 'publish_date' => '2026-12-01', 'status' => 'published', 'price_type' => 'paid' ) );
+		$_GET    = array(
+			'slug' => 'verlog',
+			'key'  => 'IWL-SECRET-KEY-VALUE',
+		);
+		$_SERVER = array(
+			'REMOTE_ADDR'     => '203.0.113.9',
+			'HTTP_USER_AGENT' => 'WordPress/6.9; verlog-test',
+		);
+		$response = $this->server->dispatch( $this->version_request( 'verlog' ) );
+		$this->assertSame( 200, $response->get_status() );
+		// Second check within the dedup window must not add a row.
+		$this->server->dispatch( $this->version_request( 'verlog' ) );
+		$table = $wpdb->prefix . 'iworks_license_gate_download_log';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+		$rows = $wpdb->get_results( "SELECT * FROM {$table} WHERE product_id = " . intval( $id ), ARRAY_A );
+		$this->assertCount( 1, $rows, 'Two /version checks must collapse to one log row' );
+		$row = $rows[0];
+		$this->assertSame( 'update', $row['type'] );
+		$this->assertSame( '203.0.113.9', $row['ip'] );
+		$this->assertSame( 'WordPress/6.9; verlog-test', $row['user_agent'] );
+		$request = json_decode( $row['request_data'], true );
+		$this->assertSame( 'verlog', $request['slug'] );
+		$this->assertSame( '6.9', $row['wp_version'], 'WP version must be parsed from the user agent when the wp param is absent' );
+		$this->assertArrayNotHasKey( 'key', $request, 'The license key must never be stored in the log' );
+		$this->assertStringNotContainsString( 'IWL-SECRET', (string) $row['request_data'] );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
 	 * GET /version for an unknown slug answers a generic 404 that
 	 * leaks nothing about the database.
 	 */

@@ -585,6 +585,7 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		$flavor   = (string) ( $product['flavor'] ?? 'paid' );
 		$has_free = ! empty( $product['has_free'] );
 		$price    = '';
+		$license  = array();
 		if ( 'paid' === $flavor && $has_free ) {
 			$price   = 'free';
 			$key     = (string) $request->get_param( 'key' );
@@ -611,6 +612,13 @@ class iworks_iworks_license_gate_api extends iworks_iworks_license_gate_base {
 		if ( '' !== $changelog ) {
 			$data['changelog'] = $changelog;
 		}
+		/**
+		 * Record the update request for the Statistics page, same as
+		 * the legacy update endpoint. log_download() captures slug and
+		 * request data (never the key) and dedups repeated checks
+		 * within one minute.
+		 */
+		$this->licenses->log_download( $product, is_array( $license ) ? $license : array(), 'update' );
 		$this->debug_log( 'version answer: ' . wp_json_encode( $data ) );
 		return rest_ensure_response( $data );
 	}
