@@ -160,6 +160,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		$restricted = array(
 			iworks_iworks_license_gate_accounts::ROLE_CUSTOMER,
 			iworks_iworks_license_gate_accounts::ROLE_AWAITING,
+			iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR,
 		);
 		if ( ! array_intersect( $user->roles, $restricted ) ) {
 			return;
@@ -469,6 +470,8 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			'delete_billing',
 			'save_settings',
 			'change_password',
+			'generate_license',
+			'set_license_expiry',
 		);
 		if ( ! in_array( $action, $valid, true ) ) {
 			return;
@@ -504,6 +507,12 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 				break;
 			case 'change_password':
 				$this->action_change_password();
+				break;
+			case 'generate_license':
+				$this->action_generate_license();
+				break;
+			case 'set_license_expiry':
+				$this->action_set_license_expiry();
 				break;
 		}
 	}
@@ -613,6 +622,85 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		$wpdb->delete( $s_table, array( 'id' => $site_id ), array( '%d' ) );
 		$this->simple_history_logger_helper( 'Site deleted from portal', array( 'site_url' => $site['site_url'] ), 'notice' );
 		$this->redirect_to_section( array( 'iwlg-msg' => 'site_deleted' ) );
+	}
+
+	/**
+	 * Resend a license key by email.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	/**
+	 * Is the current user a collaborator?
+	 *
+	 * @since 1.0.0
+	 * @return bool
+	 */
+	private function is_collaborator(): bool {
+		$user = wp_get_current_user();
+		return $user->ID && in_array( iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR, (array) $user->roles, true );
+	}
+
+	/**
+	 * Generate a free license (collaborators only).
+	 *
+	 * The key always ends with the collaborator's static ID and the
+	 * license is marked with the 'collaborator' origin. Standard
+	 * validity: one year, changeable afterwards via set_license_expiry.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	private function action_generate_license() {
+		if ( ! $this->is_collaborator() ) {
+			$this->redirect_to_section( array( 'iwlg-sub' => 'error' ) );
+		}
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			$this->redirect_to_section( array( 'iwlg-sub' => 'error' ) );
+		}
+		$product_id = isset( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$product    = $product_id ? $licenses->get_product( $product_id ) : null;
+		if ( ! $product ) {
+			$this->redirect_to_section( array( 'iwlg-sub' => 'error' ) );
+		}
+		$user         = wp_get_current_user();
+		$collaborator = iworks_iworks_license_gate_accounts::get_collaborator_id( $user->ID );
+		$created      = $licenses->create_license(
+			array(
+				'product_id'    => $product_id,
+				'user_id'       => $user->ID,
+				'owner_email'   => (string) $user->user_email,
+				'validity_days' => 365,
+				'origin'        => 'collaborator',
+				'key_suffix'    => $collaborator,
+			)
+		);
+		if ( is_wp_error( $created ) ) {
+			$this->redirect_to_section( array( 'iwlg-sub' => 'error' ) );
+		}
+		$this->redirect_to_section( array( 'iwlg-sub' => 'generated' ) );
+	}
+
+	/**
+	 * Change the expiry date of a collaborator-generated license.
+	 *
+	 * @since 1.0.0
+	 * @return void
+	 */
+	private function action_set_license_expiry() {
+		$licenses   = $this->get_licenses();
+		$license_id = isset( $_POST['license_id'] ) ? absint( wp_unslash( $_POST['license_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$license    = $this->get_license_for_user( $licenses, get_current_user_id(), $license_id );
+		if ( ! $license || 'collaborator' !== ( $license['origin'] ?? '' ) ) {
+			$this->redirect_to_section( array( 'iwlg-sub' => 'error' ) );
+		}
+		$expiry = isset( $_POST['expiry_date'] ) ? sanitize_text_field( wp_unslash( $_POST['expiry_date'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified by the caller.
+		$result = $licenses->set_expiry_date( $license_id, $expiry . ( strlen( $expiry ) > 10 ? '' : ' 23:59:59' ) );
+		if ( is_wp_error( $result ) ) {
+			$this->redirect_to_section( array( 'iwlg-sub' => 'expiry_invalid' ) );
+		}
+		$this->redirect_to_section( array( 'iwlg-sub' => 'expiry' ) );
 	}
 
 	/**
@@ -2620,6 +2708,47 @@ If this was not you, you can safely ignore this message. No changes were made to
 			</nav>
 			<?php
 		}
+		/**
+		 * Status notes for the collaborator actions (generate license,
+		 * change generated-license expiry).
+		 */
+		$sub_status = isset( $_GET['iwlg-sub'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-sub'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$sub_notes  = array(
+			'generated'      => array( 'iworks-license-gate-notice', __( 'New license generated.', 'iworks-license-gate' ) ),
+			'expiry'         => array( 'iworks-license-gate-notice', __( 'License expiry date changed.', 'iworks-license-gate' ) ),
+			'expiry_invalid' => array( 'iworks-license-gate-error', __( 'Please enter a valid future expiry date.', 'iworks-license-gate' ) ),
+			'error'          => array( 'iworks-license-gate-error', __( 'Something went wrong. Please try again.', 'iworks-license-gate' ) ),
+		);
+		if ( $sub_status && isset( $sub_notes[ $sub_status ] ) ) {
+			printf(
+				'<p class="%1$s">%2$s</p>',
+				esc_attr( $sub_notes[ $sub_status ][0] ),
+				esc_html( $sub_notes[ $sub_status ][1] )
+			);
+		}
+		/**
+		 * Collaborators can generate free licenses for any product; the
+		 * key ends with their static collaborator ID.
+		 */
+		if ( $this->is_collaborator() ) {
+			$products = $licenses->get_products();
+			if ( ! empty( $products ) ) {
+				?>
+				<form method="post" class="iworks-license-gate-generate">
+					<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+					<input type="hidden" name="iworks_license_gate_action" value="generate_license" />
+					<input type="hidden" name="iwlg_section" value="subscriptions" />
+					<label class="screen-reader-text" for="iwlg-generate-product"><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></label>
+					<select name="product_id" id="iwlg-generate-product">
+						<?php foreach ( $products as $product ) : ?>
+							<option value="<?php echo esc_attr( $product['id'] ); ?>"><?php echo esc_html( sprintf( '%s (%s)', $product['name'], $product['slug'] ) ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Generate license', 'iworks-license-gate' ); ?></button></div>
+				</form>
+				<?php
+			}
+		}
 		global $wpdb;
 		$c_table = $licenses->get_db()->get_table( 'license_sites' );
 		foreach ( $filtered as $license ) {
@@ -2705,6 +2834,17 @@ If this was not you, you can safely ignore this message. No changes were made to
 				<input type="hidden" name="license_id" value="<?php echo esc_attr( $license['id'] ); ?>" />
 				<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Resend key by email', 'iworks-license-gate' ); ?></button></div>
 			</form>
+			<?php if ( 'collaborator' === ( $license['origin'] ?? '' ) ) : ?>
+				<form method="post" class="iworks-license-gate-expiry">
+					<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+					<input type="hidden" name="iworks_license_gate_action" value="set_license_expiry" />
+					<input type="hidden" name="license_id" value="<?php echo esc_attr( $license['id'] ); ?>" />
+					<input type="hidden" name="iwlg_section" value="subscriptions" />
+					<label for="iwlg-expiry-<?php echo esc_attr( $license['id'] ); ?>"><?php esc_html_e( 'Valid until', 'iworks-license-gate' ); ?></label>
+					<input type="date" name="expiry_date" id="iwlg-expiry-<?php echo esc_attr( $license['id'] ); ?>" value="<?php echo esc_attr( substr( (string) ( $license['expiry_date'] ?? '' ), 0, 10 ) ); ?>" required />
+					<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Change expiry date', 'iworks-license-gate' ); ?></button></div>
+				</form>
+			<?php endif; ?>
 		</div>
 		<?php
 	}

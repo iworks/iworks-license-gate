@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 23;
+	const DB_VERSION = 24;
 
 	/**
 	 * Array of database table names without prefix.
@@ -183,6 +183,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				site_url varchar(190) NOT NULL DEFAULT '',
 				subscription_id varchar(190) NULL,
 				payment_reference varchar(190) NULL,
+				origin varchar(20) NOT NULL DEFAULT 'purchase',
 				reminders_sent text NULL,
 				created_at datetime NOT NULL,
 				updated_at datetime NOT NULL,
@@ -830,6 +831,24 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			if ( empty( $exists ) ) {
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( "ALTER TABLE {$table} ADD INDEX product_type_created (product_id, type, created_at)" );
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 24: origin of a license — 'purchase' (default, WP
+		 * Simple Pay) or 'collaborator' (free license generated in the
+		 * portal; its key always ends with the collaborator ID).
+		 */
+		$version_to_update = 24;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'licenses' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$exists = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'origin' )
+			);
+			if ( empty( $exists ) ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN origin varchar(20) NOT NULL DEFAULT 'purchase'" );
 			}
 			update_option( $this->_db_version, $version_to_update );
 		}

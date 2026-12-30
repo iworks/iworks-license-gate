@@ -136,6 +136,7 @@ never `get_table()` concatenation.
 - `licenses` → `iworks_license_gate_licenses` — license_key (unique, plain),
   status (`active|expired|revoked|disabled`), product_id, user_id, owner_email,
   expiry_date, subscription_id, payment_reference,
+  origin (`purchase` default | `collaborator`, DB v24),
   reminders_sent (CSV of day-thresholds already emailed), timestamps.
 - `activations` → `iworks_license_gate_activations` — license_id, site_url
   (normalized host+path), token (unique), status, last_check, timestamps. Kept
@@ -433,8 +434,8 @@ email was sent):
 
 - `login_redirect()` on the core `login_redirect` filter: after a
   standard wp-login.php login, users without a portal role
-  (`ROLE_CUSTOMER` / `ROLE_AWAITING`) are sent to `admin_url()`; portal
-  roles keep the requested redirect.
+  (`ROLE_CUSTOMER` / `ROLE_AWAITING` / `ROLE_COLLABORATOR`) are sent to
+  `admin_url()`; portal roles keep the requested redirect.
 - `mark_new_account()` on `iworks-license-gate/account/created` → stores
   registration time, sends the confirmation email.
 - Accounts with no registration meta (admin-created) count as confirmed.
@@ -476,6 +477,18 @@ email was sent):
   **never removed** (a customer without an active license is still a customer).
 - `ROLE_AWAITING` (`iworks_license_gate_awaiting`, "Awaiting", caps: `read`) —
   default role for portal self-registration (easy users-screen filtering).
+- `ROLE_COLLABORATOR` (`iworks_license_gate_collaborator`, "Collaborator",
+  caps: `read`) — same portal access as Customer, plus free license
+  generation. Assigned by admin (`assign_role` or the users screen). On
+  assignment a **static collaborator ID** (random 5-char group from the key
+  charset) is minted once into user meta `META_COLLABORATOR_ID`
+  (`_iw_license_gate_collaborator_id`) and never changes; unique among
+  collaborators. Licenses the collaborator generates in the portal have
+  `origin = 'collaborator'` and keys ending with that ID; bought licenses
+  are regular. Generated licenses get a one-year default expiry that the
+  collaborator can change (`set_license_expiry` action →
+  `set_expiry_date()`, future dates only, own collaborator-origin licenses
+  only).
 - `register_roles()` idempotent; hooked to activation + called lazily in the
   constructor; `unregister_roles()` on uninstall.
 - `assign_role( $user_id, $role )` — validates the role, applies only when the
@@ -566,7 +579,8 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
       `wp-admin/profile.php#password`). Per-section status notices via
       `?iwlg-website=…`, `?iwlg-billing=…`, `?iwlg-settings=…`. All POST actions
       (`deactivate_site`, `resend_key`, `add_website`, `save_billing`,
-      `delete_billing`, `save_settings`) verify
+      `delete_billing`, `save_settings`, `generate_license`,
+      `set_license_expiry`) verify
       `wp_verify_nonce( 'iworks-license-gate-portal' )` and ownership checks
       (same user_id-or-email rule). "Log out" link at the bottom of every
       section; legacy `/my-licenses/` 301-redirects to the portal's
@@ -726,7 +740,7 @@ $product_id = 0, string $type = '' )` counts with the same filters.
   Data comes from a single grouped query over `download_log` LEFT JOIN
   `products`, split by the `type` column (`download` = served package,
   `update` = update-info request, logged by the update server's
-  `serve_info()`; DB_VERSION 23 — composite index
+  `serve_info()`; DB_VERSION 24 — licenses.`origin`; v23 — composite index
   `product_type_created (product_id, type, created_at)` on `download_log`,
   added to the v21 CREATE and via a guarded v23 `SHOW INDEX`/ALTER
   migration).

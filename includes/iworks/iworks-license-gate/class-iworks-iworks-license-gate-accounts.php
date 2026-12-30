@@ -57,12 +57,34 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	const ROLE_AWAITING = 'iworks_license_gate_awaiting';
 
 	/**
+	 * Role slug for collaborator accounts ("Collaborator").
+	 *
+	 * A collaborator has the same portal access as a customer and can
+	 * additionally generate free licenses (extension point; the extra
+	 * rights are defined by the collaborator features).
+	 *
+	 * @since 1.0.0
+	 * @var string
+	 */
+	const ROLE_COLLABORATOR = 'iworks_license_gate_collaborator';
+
+	/**
 	 * Roles the assignment helper is allowed to replace.
 	 *
 	 * @since 1.0.0
 	 * @var string[]
 	 */
-	const REPLACEABLE_ROLES = array( 'subscriber', self::ROLE_AWAITING, self::ROLE_CUSTOMER );
+	const REPLACEABLE_ROLES = array( 'subscriber', self::ROLE_AWAITING, self::ROLE_CUSTOMER, self::ROLE_COLLABORATOR );
+
+	/**
+	 * User meta key: static collaborator ID (last group of generated
+	 * license keys). Minted once when the role is assigned and never
+	 * changed.
+	 *
+	 * @since 1.0.0
+	 * @var string
+	 */
+	const META_COLLABORATOR_ID = '_iw_license_gate_collaborator_id';
 
 	/**
 	 * User meta key: confirmation token.
@@ -173,6 +195,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			&& $user->ID
 			&& ! in_array( self::ROLE_CUSTOMER, $user->roles, true )
 			&& ! in_array( self::ROLE_AWAITING, $user->roles, true )
+			&& ! in_array( self::ROLE_COLLABORATOR, $user->roles, true )
 		) {
 			return admin_url();
 		}
@@ -197,6 +220,12 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		} else {
 			// Keep the label in sync with Customer (IWL).
 			self::rename_role( self::ROLE_AWAITING, __( 'Awaiting (IWL)', 'iworks-license-gate' ) );
+		}
+		if ( ! get_role( self::ROLE_COLLABORATOR ) ) {
+			add_role( self::ROLE_COLLABORATOR, __( 'Collaborator (IWL)', 'iworks-license-gate' ), array( 'read' => true ) );
+		} else {
+			// Keep the label in sync with Customer (IWL).
+			self::rename_role( self::ROLE_COLLABORATOR, __( 'Collaborator (IWL)', 'iworks-license-gate' ) );
 		}
 	}
 
@@ -233,6 +262,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	public static function unregister_roles() {
 		remove_role( self::ROLE_CUSTOMER );
 		remove_role( self::ROLE_AWAITING );
+		remove_role( self::ROLE_COLLABORATOR );
 	}
 
 	/**
@@ -246,11 +276,11 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 * @since 1.0.0
 	 *
 	 * @param int    $user_id User ID.
-	 * @param string $role    Role slug: ROLE_CUSTOMER or ROLE_AWAITING.
+	 * @param string $role    Role slug: ROLE_CUSTOMER, ROLE_AWAITING or ROLE_COLLABORATOR.
 	 * @return void
 	 */
 	public static function assign_role( int $user_id, string $role ) {
-		if ( ! in_array( $role, array( self::ROLE_CUSTOMER, self::ROLE_AWAITING ), true ) ) {
+		if ( ! in_array( $role, array( self::ROLE_CUSTOMER, self::ROLE_AWAITING, self::ROLE_COLLABORATOR ), true ) ) {
 			return;
 		}
 		$user = get_user_by( 'id', $user_id );
@@ -262,6 +292,66 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			return;
 		}
 		$user->set_role( $role );
+		/**
+		 * A new collaborator gets their static ID immediately, even
+		 * before any license exists. Users promoted to the role through
+		 * the admin screen are covered by the lazy mint in
+		 * get_collaborator_id().
+		 */
+		if ( self::ROLE_COLLABORATOR === $role ) {
+			self::mint_collaborator_id( $user_id );
+		}
+	}
+
+	/**
+	 * Get the static collaborator ID for a user.
+	 *
+	 * The ID is a random 5-character group from the license key charset,
+	 * minted once and stored in user meta; it is never regenerated, so
+	 * generated license keys keep pointing at the same collaborator.
+	 * Unique among collaborators: a fresh mint re-rolls on a clash with
+	 * an existing collaborator ID.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $user_id User ID.
+	 * @return string Collaborator ID or '' for unknown users.
+	 */
+	public static function get_collaborator_id( int $user_id ): string {
+		if ( $user_id < 1 ) {
+			return '';
+		}
+		$existing = get_user_meta( $user_id, self::META_COLLABORATOR_ID, true );
+		if ( is_string( $existing ) && '' !== $existing ) {
+			return $existing;
+		}
+		return self::mint_collaborator_id( $user_id );
+	}
+
+	/**
+	 * Mint (once) and store the collaborator ID for a user.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $user_id User ID.
+	 * @return string The collaborator ID.
+	 */
+	private static function mint_collaborator_id( int $user_id ): string {
+		global $wpdb;
+		$charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+		$meta    = self::META_COLLABORATOR_ID;
+		do {
+			$id = '';
+			for ( $i = 0; $i < 5; $i++ ) {
+				$id .= $charset[ random_int( 0, strlen( $charset ) - 1 ) ];
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+			$clash = $wpdb->get_var(
+				$wpdb->prepare( "SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value = %s LIMIT 1", $meta, $id )
+			);
+		} while ( $clash && intval( $clash ) !== $user_id );
+		update_user_meta( $user_id, $meta, $id );
+		return $id;
 	}
 
 	/**

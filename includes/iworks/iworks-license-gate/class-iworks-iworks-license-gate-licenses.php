@@ -113,10 +113,22 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * Generate a new license key: IWL-XXXXX-XXXXX-XXXXX.
 	 *
 	 * @since 1.0.0
+	 *
+	 * @param string $suffix Optional fixed last group (collaborator ID);
+	 *                       when empty all three groups are random.
 	 * @return string
 	 */
-	public function generate_key(): string {
+	public function generate_key( string $suffix = '' ): string {
 		$charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+		/**
+		 * Keep only characters from the key charset and accept exactly
+		 * five of them (a collaborator ID), so a malformed suffix can
+		 * never widen the format; anything else is ignored.
+		 */
+		$suffix = strtoupper( preg_replace( '/[^A-HJ-NP-Z2-9]/i', '', $suffix ) ?? '' );
+		if ( 5 !== strlen( $suffix ) ) {
+			$suffix = '';
+		}
 		do {
 			$groups = array();
 			for ( $i = 0; $i < 3; $i++ ) {
@@ -125,6 +137,9 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 					$group .= $charset[ random_int( 0, strlen( $charset ) - 1 ) ];
 				}
 				$groups[] = $group;
+			}
+			if ( '' !== $suffix ) {
+				$groups[2] = $suffix;
 			}
 			$key = self::KEY_PREFIX . '-' . implode( '-', $groups );
 		} while ( $this->get_license_by_key( $key ) );
@@ -194,6 +209,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			'validity_days'     => 0,
 			'subscription_id'   => '',
 			'payment_reference' => '',
+			'origin'            => 'purchase',
+			'key_suffix'        => '',
 		);
 		$args     = wp_parse_args( $args, $defaults );
 
@@ -209,7 +226,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			$args['expiry_date'] = gmdate( 'Y-m-d H:i:s', strtotime( $now . ' +' . $days . ' days' ) );
 		}
 		$license = array(
-			'license_key'       => $this->generate_key(),
+			'license_key'       => $this->generate_key( (string) $args['key_suffix'] ),
 			'status'            => 'active',
 			'product_id'        => intval( $args['product_id'] ),
 			'user_id'           => intval( $args['user_id'] ),
@@ -217,6 +234,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			'expiry_date'       => $args['expiry_date'],
 			'subscription_id'   => sanitize_text_field( $args['subscription_id'] ),
 			'payment_reference' => sanitize_text_field( $args['payment_reference'] ),
+			'origin'            => in_array( $args['origin'], array( 'purchase', 'collaborator' ), true ) ? $args['origin'] : 'purchase',
 			'created_at'        => $now,
 			'updated_at'        => $now,
 		);
@@ -224,7 +242,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$inserted = $wpdb->insert(
 			$this->db->get_table( 'licenses' ),
 			$license,
-			array( '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
+			array( '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to create the license.', 'iworks-license-gate' ) );
@@ -847,6 +865,39 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		 */
 		do_action( 'iworks-license-gate/license/renewed', $license );
 		return $license;
+	}
+
+	/**
+	 * Set an absolute expiry date on a license.
+	 *
+	 * Used by the collaborator portal for generated licenses, whose
+	 * validity the collaborator controls (standard: one year).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $license_id License ID.
+	 * @param string $expiry_date Expiry date (Y-m-d H:i:s). Must not be in the past.
+	 * @return true|WP_Error True on success, error for unknown licenses or past dates.
+	 */
+	public function set_expiry_date( int $license_id, string $expiry_date ) {
+		$license = $this->get_license( $license_id );
+		if ( ! $license ) {
+			return new WP_Error( 'iworks-license-gate/unknown-license', __( 'Unknown license key.', 'iworks-license-gate' ) );
+		}
+		$ts = strtotime( $expiry_date );
+		if ( ! $ts || $ts < time() ) {
+			return new WP_Error( 'iworks-license-gate/invalid-expiry', __( 'The expiry date must be in the future.', 'iworks-license-gate' ) );
+		}
+		$this->update_license(
+			$license_id,
+			array(
+				'status'         => 'active',
+				'expiry_date'    => gmdate( 'Y-m-d H:i:s', $ts ),
+				'reminders_sent' => '',
+				'updated_at'     => current_time( 'mysql' ),
+			)
+		);
+		return true;
 	}
 
 	/**
