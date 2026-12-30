@@ -17,5 +17,10 @@
 		<include>
 			<directory suffix=".php">../../includes</directory>
 		</include>
+		<exclude>
+			<!-- Vendored iWorks options framework: library code with its
+			     own upstream, not part of the plugin's own coverage. -->
+			<directory suffix=".php">../../includes/iworks/options</directory>
+		</exclude>
 	</source>
 </phpunit>
