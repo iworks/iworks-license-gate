@@ -13,6 +13,9 @@
  * @package iworks_license_gate
  */
 
+use PHPUnit\Framework\Attributes\TestDox;
+
+#[TestDox( 'Test DB' )]
 class TestDb extends WP_UnitTestCase {
 
 	/**
