@@ -215,6 +215,119 @@ class TestPortalRender extends WP_UnitTestCase {
 	}
 
 	/**
+	 * redirect_restricted_wp_admin(): portal users are redirected out
+	 * of wp-admin — the profile screen maps to the portal profile
+	 * section, any other page to the portal root.
+	 */
+	public function test_redirect_restricted_wp_admin() {
+		$user_id = self::factory()->user->create(
+			array(
+				'user_login' => 'restricted',
+				'user_email' => 'restricted@example.org',
+				'role'       => 'subscriber',
+			)
+		);
+		$user = wp_get_current_user();
+		wp_set_current_user( $user_id );
+		$user = wp_get_current_user();
+		$user->add_role( iworks_iworks_license_gate_accounts::ROLE_CUSTOMER );
+		$captured = '';
+		add_filter(
+			'wp_redirect',
+			function ( $location ) use ( &$captured ) {
+				$captured = $location;
+				throw new Exception( 'redirect' );
+			}
+		);
+		// The profile screen maps to the settings section.
+		$_SERVER['PHP_SELF'] = '/wp-admin/profile.php';
+		try {
+			$this->portal->redirect_restricted_wp_admin();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			// Expected.
+		}
+		$this->assertStringContainsString( 'iwlg-section=settings', $captured );
+		// Any other admin page lands on the portal root.
+		$_SERVER['PHP_SELF'] = '/wp-admin/index.php';
+		try {
+			$this->portal->redirect_restricted_wp_admin();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			// Expected.
+		}
+		$this->assertStringNotContainsString( 'iwlg-section', $captured );
+		// A non-restricted role is left alone.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertNull( $this->portal->redirect_restricted_wp_admin() );
+		// Logged out: nothing happens.
+		wp_set_current_user( 0 );
+		$this->assertNull( $this->portal->redirect_restricted_wp_admin() );
+		remove_all_filters( 'wp_redirect' );
+		$_SERVER['PHP_SELF'] = '/index.php';
+	}
+
+	/**
+	 * admin_notice_missing_page() warns on the dashboard when no
+	 * portal page is configured, and stays quiet when one is.
+	 */
+	public function test_admin_notice_missing_page() {
+		delete_option( 'iworks_lg_portal_page_id' );
+		set_current_screen( 'dashboard' );
+		ob_start();
+		$this->portal->admin_notice_missing_page();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'notice-warning', $html );
+		$this->assertStringContainsString( 'no customer portal page', $html );
+		// A configured portal page silences the notice.
+		update_option( 'iworks_lg_portal_page_id', 999 );
+		ob_start();
+		$this->portal->admin_notice_missing_page();
+		$this->assertSame( '', ob_get_clean() );
+		// Other screens stay quiet.
+		delete_option( 'iworks_lg_portal_page_id' );
+		set_current_screen( 'edit-post' );
+		ob_start();
+		$this->portal->admin_notice_missing_page();
+		$this->assertSame( '', ob_get_clean() );
+		set_current_screen( 'front' );
+		delete_option( 'iworks_lg_portal_page_id' );
+	}
+
+	/**
+	 * With licenses of more than one status the subscriptions section
+	 * shows the status filter nav; the filter narrows the cards.
+	 */
+	public function test_render_section_subscriptions_filter_nav() {
+		$this->log_in();
+		$product_id = ( new iworks_iworks_license_gate_licenses() )->save_product(
+			array(
+				'slug' => 'filternav',
+				'name' => 'Filter Nav Product',
+				'type' => 'plugin',
+			)
+		);
+		$this->make_license( 'FILTERKEYACTIVE01', intval( $product_id ), 'active' );
+		$this->make_license( 'FILTERKEYEXPIRD', intval( $product_id ), 'expired' );
+		// Two statuses: the nav appears with both status links.
+		$html = $this->render( 'render_section_subscriptions' );
+		$this->assertStringContainsString( 'iworks-license-gate-filter', $html );
+		$this->assertStringContainsString( 'iwlg-sub-filter=active', $html );
+		$this->assertStringContainsString( 'iwlg-sub-filter=expired', $html );
+		// Filtering to expired shows the expired card only.
+		$_GET['iwlg-sub-filter'] = 'expired';
+		$html                    = $this->render( 'render_section_subscriptions' );
+		$this->assertStringContainsString( 'FILTERKEYEXPIRD', $html );
+		$this->assertStringNotContainsString( 'FILTERKEYACTIVE01', $html );
+		// An unknown filter falls back to active.
+		$_GET['iwlg-sub-filter'] = 'bogus';
+		$html                    = $this->render( 'render_section_subscriptions' );
+		$this->assertStringContainsString( 'FILTERKEYACTIVE01', $html );
+		$this->assertStringNotContainsString( 'FILTERKEYEXPIRD', $html );
+		$_GET = array();
+	}
+
+	/**
 	 * Orders: pagination slices the rows and marks the active page.
 	 */
 	public function test_render_section_orders_pagination() {

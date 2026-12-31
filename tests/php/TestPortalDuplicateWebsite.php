@@ -140,4 +140,139 @@ class TestPortalDuplicateWebsite extends WP_UnitTestCase {
 		$other = $this->add_website( 'https://example.org/' );
 		$this->assertStringContainsString( 'iwlg-website=added', $other );
 	}
+
+	/**
+	 * Editing a website to the URL of another site of the same user
+	 * is refused with "exists"; the stored URL is unchanged.
+	 */
+	public function test_edit_website_rejects_collision() {
+		$this->add_website( 'https://example.com/' );
+		$this->add_website( 'https://example.org/' );
+		$first_id = $this->get_site_id( 'https://example.com' );
+		$second_id = $this->get_site_id( 'https://example.org' );
+		$this->assertNotSame( 0, $first_id );
+		$this->assertNotSame( 0, $second_id );
+		$result = $this->edit_website( $second_id, 'Second', 'https://example.com/' );
+		$this->assertStringContainsString( 'iwlg-website=exists', $result );
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame(
+			'https://example.org',
+			$wpdb->get_var( $wpdb->prepare( "SELECT site_url FROM {$wpdb->prefix}iworks_license_gate_sites WHERE id = %d", $second_id ) ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		);
+	}
+
+	/**
+	 * Editing with a malformed URL is refused with "invalid".
+	 */
+	public function test_edit_website_rejects_invalid_url() {
+		$this->add_website( 'https://example.com/' );
+		$site_id = $this->get_site_id( 'https://example.com' );
+		$result  = $this->edit_website( $site_id, 'First', 'not a url' );
+		$this->assertStringContainsString( 'iwlg-website=invalid', $result );
+	}
+
+	/**
+	 * A successful edit updates the site row and keeps the activation
+	 * (update API) row in sync with the new URL.
+	 */
+	public function test_edit_website_updates_site_and_activation() {
+		global $wpdb;
+		$this->add_website( 'https://example.com/' );
+		$site_id = $this->get_site_id( 'https://example.com' );
+		// Connect the site to the license of the set-up user: the
+		// connector plus the activation row used by the update API.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$license_id = intval(
+			$wpdb->get_var(
+				$wpdb->prepare( "SELECT id FROM {$wpdb->prefix}iworks_license_gate_licenses WHERE user_id = %d LIMIT 1", get_current_user_id() ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			)
+		);
+		$now = current_time( 'mysql' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert(
+			$wpdb->prefix . 'iworks_license_gate_license_sites',
+			array(
+				'license_id' => $license_id,
+				'site_id'    => $site_id,
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert(
+			$wpdb->prefix . 'iworks_license_gate_activations',
+			array(
+				'license_id' => $license_id,
+				'site_url'   => 'https://example.com',
+				'title'      => 'First',
+				'token'      => 'probe-activation-token',
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		$result = $this->edit_website( $site_id, 'Renamed Site', 'https://example.org/' );
+		$this->assertStringNotContainsString( 'iwlg-website=', $result );
+		$s_table = $wpdb->prefix . 'iworks_license_gate_sites';
+		$a_table = $wpdb->prefix . 'iworks_license_gate_activations';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$s_table} WHERE id = %d", $site_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$this->assertSame( 'https://example.org', $row['site_url'] );
+		$this->assertSame( 'Renamed Site', $row['title'] );
+		// The activation row follows the new URL.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame(
+			'1',
+			(string) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$a_table} WHERE site_url = %s", 'https://example.org' ) ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame(
+			'0',
+			(string) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$a_table} WHERE site_url = %s", 'https://example.com' ) ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		);
+	}
+
+	/**
+	 * POST the edit_website action and return the redirect target.
+	 *
+	 * @param int    $site_id Site id.
+	 * @param string $title   New title.
+	 * @param string $url     New URL.
+	 * @return string
+	 */
+	private function edit_website( int $site_id, string $title, string $url ): string {
+		$_POST['iworks_license_gate_action'] = 'edit_website';
+		$_POST['iwlg_section']               = 'websites';
+		$_POST['site_id']                    = (string) $site_id;
+		$_POST['site_title']                 = $title;
+		$_POST['site_url']                   = $url;
+		$_POST['_wpnonce']                   = wp_create_nonce( 'iworks-license-gate-portal' );
+		try {
+			$this->portal->handle_actions();
+		} catch ( Exception $e ) {
+			// Expected: the redirect was intercepted.
+		}
+		return (string) $this->redirect;
+	}
+
+	/**
+	 * Find a site row id by URL for the current user.
+	 *
+	 * @param string $url Site URL (normalized, no trailing slash).
+	 * @return int
+	 */
+	private function get_site_id( string $url ): int {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return intval(
+			$wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM {$wpdb->prefix}iworks_license_gate_sites WHERE user_id = %d AND site_url = %s", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					get_current_user_id(),
+					$url
+				)
+			)
+		);
+	}
 }

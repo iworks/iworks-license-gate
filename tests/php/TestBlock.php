@@ -184,4 +184,32 @@ class TestBlock extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		$this->assertSame( '', $this->render_for( $post_id ) );
 	}
+
+	/**
+	 * register_block() registers the block from block.json with the
+	 * render callback and the editor script.
+	 */
+	public function test_register_block() {
+		if ( ! function_exists( 'register_block_type_from_metadata' ) ) {
+			$this->markTestSkipped( 'register_block_type_from_metadata() is not available' );
+		}
+		// Another test (or the plugin bootstrap) may have registered
+		// the block already: unregister for a clean registration run.
+		$registry = WP_Block_Type_Registry::get_instance();
+		if ( $registry->is_registered( iworks_iworks_license_gate_block::BLOCK_NAME ) ) {
+			$registry->unregister( iworks_iworks_license_gate_block::BLOCK_NAME );
+		}
+		$this->block->register_block();
+		$this->assertTrue( $registry->is_registered( iworks_iworks_license_gate_block::BLOCK_NAME ) );		$block_type = $registry->get_registered( iworks_iworks_license_gate_block::BLOCK_NAME );
+		$this->assertSame( 'render', $block_type->render_callback[1] );
+		$this->assertInstanceOf( iworks_iworks_license_gate_block::class, $block_type->render_callback[0] );
+		// The editor script is registered with the block dependencies.
+		$scripts = wp_scripts();
+		$this->assertArrayHasKey( 'iworks-license-gate-block-plugin', $scripts->registered );
+		$this->assertContains( 'wp-block-editor', $scripts->registered['iworks-license-gate-block-plugin']->deps );
+		// The version carries the script file mtime.
+		$this->assertNotEmpty( $scripts->registered['iworks-license-gate-block-plugin']->ver );
+		$registry->unregister( iworks_iworks_license_gate_block::BLOCK_NAME );
+		wp_deregister_script( 'iworks-license-gate-block-plugin' );
+	}
 }
