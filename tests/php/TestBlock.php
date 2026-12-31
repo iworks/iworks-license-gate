@@ -166,6 +166,19 @@ class TestBlock extends WP_UnitTestCase {
 		}
 		file_put_contents( $type_dir . '/block-paid-free.2.0.0.zip', 'zip' );
 		update_option( 'iworks_lg_storage_path', $storage );
+		// Saving the product flushes the package availability cache:
+		// the earlier "no package" negative result must not stick.
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$licenses->save_product(
+			array(
+				'id'      => $id,
+				'slug'    => 'block-paid-free',
+				'name'    => 'Block Product',
+				'type'    => 'plugin',
+				'post_id' => $post_id,
+				'has_free' => true,
+			)
+		);
 		$on = $this->render_for( $post_id );
 		$this->assertStringContainsString( 'Download the free version', $on );
 		$this->assertStringContainsString( 'update=block-paid-free', $on );

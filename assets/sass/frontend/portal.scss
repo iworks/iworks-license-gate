@@ -715,7 +715,8 @@
 			}
 		}
 
-		// Confirmation modal (wp.template) for destructive actions.
+		// Confirmation modal (wp.template) for destructive actions —
+		// same card look as the native dialogs above.
 		.iwlg-confirm-wrap {
 			position: fixed;
 			inset: 0;
@@ -729,20 +730,25 @@
 		.iwlg-confirm-overlay {
 			position: absolute;
 			inset: 0;
-			background: rgb(0 0 0 / 40%);
+			background: rgba(0, 0, 0, 0.4);
 		}
 
 		.iwlg-confirm {
 			position: relative;
-			max-width: 22rem;
-			padding: 1.5rem;
-			background: #fff;
-			border-radius: 8px;
-			box-shadow: 0 10px 40px rgb(0 0 0 / 25%);
+			max-width: 24rem;
+			width: calc(100% - 2rem);
+			padding: 20px;
+			background: var(--wp--preset--color--base, #fff);
+			border: 1px solid var(--wp--preset--color--base, #fff);
+			border-radius: 10px;
+			box-shadow: var(
+				--wp--preset--shadow--soft,
+				0 2px 8px rgba(0, 0, 0, 0.08)
+			);
+			box-sizing: border-box;
 
 			h3 {
-				margin: 0 0 0.5rem;
-				font-size: 1.1rem;
+				margin: 0 0 1rem;
 			}
 
 			p {
@@ -753,22 +759,72 @@
 			.iwlg-confirm-message {
 				white-space: pre-line;
 			}
+
+			// Second question paragraph sits right under the first.
+			.iwlg-confirm-message2 {
+				margin-top: -0.75rem;
+			}
+
+			// Detail lines (license key, email): smaller and muted,
+			// below the question text.
+			.iwlg-confirm-details {
+				display: block;
+				margin: 0 0 1.25rem;
+
+				.iwlg-confirm-detail {
+					display: block;
+				}
+
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				color: var(--wp--preset--color--contrast, #000000bf);
+				overflow-wrap: anywhere;
+			}
+
+			// Site delete: URL prominent, name smaller + muted below.
+			.iwlg-confirm-extra {
+				display: flex;
+				flex-direction: column;
+				gap: 0.15rem;
+				margin-top: 0.5rem;
+
+				.iwlg-confirm-url {
+					font-weight: 600;
+					overflow-wrap: anywhere;
+				}
+
+				.iwlg-confirm-site {
+					font-size: var(--wp--preset--font-size--small, 0.875rem);
+					color: var(--wp--preset--color--contrast, #000000bf);
+					overflow-wrap: anywhere;
+				}
+			}
 		}
 
 		.iwlg-confirm-buttons {
 			display: flex;
-			justify-content: flex-end;
-			gap: 0.5rem;
+			justify-content: space-between;
+			margin-top: 1.25rem;
 
 			button {
-				padding: 0.4rem 1rem;
+				margin: 0;
+				padding: 0.45rem 1rem;
 				border-radius: 5px;
 				border: 1px solid var(--wp--preset--color--accent-6, #0a0a0a33);
 				background: none;
 				cursor: pointer;
 			}
 
+			.iwlg-confirm-cancel {
+				min-width: 8rem;
+
+				&:hover {
+					background: #f0f0f1;
+				}
+			}
+
+			// Destructive action: red, on purpose.
 			.iwlg-confirm-ok {
+				min-width: 8rem;
 				color: #fff;
 				background: #b32d2e;
 				border-color: #b32d2e;
@@ -776,10 +832,6 @@
 				&:hover {
 					background: #8a2424;
 				}
-			}
-
-			.iwlg-confirm-cancel:hover {
-				background: #f0f0f1;
 			}
 		}
 
@@ -1047,6 +1099,28 @@
 
 			form {
 				margin: 0;
+			}
+
+			// Downloads table: the download link as the portal's
+			// compact bordered pill (same shape as the section-header
+			// buttons).
+			.iworks-license-gate-download-button {
+				display: inline-block;
+				padding: 0.3rem 0.9rem;
+				border: 1px solid currentColor;
+				border-radius: var(--scm-button-border-radius, 10px);
+				background: transparent;
+				color: inherit;
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				font-weight: 500;
+				text-decoration: none;
+				white-space: nowrap;
+				cursor: pointer;
+
+				&:hover {
+					background: rgba(0, 0, 0, 0.05);
+					text-decoration: none;
+				}
 			}
 
 			.iworks-license-gate-site-deactivate {

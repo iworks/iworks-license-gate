@@ -1391,6 +1391,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			$wpdb->update( $wpdb->iworks_license_gate_products, $data, array( 'id' => $id ) );
 			delete_transient( 'iwlg_changelog_html_' . $id );
 			$this->delete_latest_version_cache( $id );
+			$this->delete_package_availability_cache( $id );
 			return $id;
 		}
 		/**
@@ -1678,19 +1679,64 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 * @return bool
 	 */
 	public function has_free_package( array $product ): bool {
-		$free = $this->get_free_version( $product );
-		if ( ! $free || empty( $free['version'] ) ) {
+		return $this->is_package_available( $product, 'free' );
+	}
+
+	/**
+	 * Whether the package file for a product flavor exists and is
+	 * readable.
+	 *
+	 * The result is cached per product and flavor (transient, one
+	 * hour) and flushed whenever the product or one of its versions
+	 * is saved or deleted — the portal download lists use it to hide
+	 * rows whose package is not actually on disk.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array  $product Product row.
+	 * @param string $flavor  Package flavor: 'paid' or 'free'.
+	 * @return bool
+	 */
+	public function is_package_available( array $product, string $flavor = 'paid' ): bool {
+		$product_id = intval( $product['id'] ?? 0 );
+		if ( $product_id <= 0 || ! in_array( $flavor, self::FLAVORS, true ) ) {
 			return false;
 		}
-		$check            = $product;
-		$check['flavor']  = 'free';
-		$check['type']    = (string) ( $product['type'] ?? 'plugin' );
-		$check['version'] = (string) $free['version'];
-		$path             = $this->get_product_file_path( $check );
-		if ( is_wp_error( $path ) ) {
-			return false;
+		$key    = 'iwlg_pkg_avail_' . $product_id . '_' . $flavor;
+		$cached = get_transient( $key );
+		if ( false !== $cached && is_numeric( $cached ) ) {
+			return (bool) intval( $cached );
 		}
-		return is_file( $path ) && is_readable( $path );
+		$check           = $product;
+		$check['flavor'] = $flavor;
+		$check['type']   = (string) ( $product['type'] ?? 'plugin' );
+		if ( 'free' === $flavor ) {
+			$free = $this->get_free_version( $product );
+			if ( ! $free || empty( $free['version'] ) ) {
+				set_transient( $key, 0, HOUR_IN_SECONDS );
+				return false;
+			}
+			$check['version'] = (string) $free['version'];
+		} else {
+			$check['version'] = (string) ( $product['version'] ?? '' );
+		}
+		$path      = $this->get_product_file_path( $check );
+		$available = ! is_wp_error( $path ) && is_file( $path ) && is_readable( $path );
+		set_transient( $key, $available ? 1 : 0, HOUR_IN_SECONDS );
+		return $available;
+	}
+
+	/**
+	 * Flush the per-product package availability cache (both flavors).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $product_id Product ID.
+	 * @return void
+	 */
+	private function delete_package_availability_cache( int $product_id ): void {
+		delete_transient( 'iwlg_pkg_avail_' . $product_id . '_paid' );
+		delete_transient( 'iwlg_pkg_avail_' . $product_id . '_free' );
 	}
 
 	/**
@@ -1929,6 +1975,8 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	 */
 	public function delete_product( int $id ): bool {
 		global $wpdb;
+		$this->delete_latest_version_cache( $id );
+		$this->delete_package_availability_cache( $id );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->delete( $wpdb->iworks_license_gate_product_versions, array( 'product_id' => $id ), array( '%d' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -2057,6 +2105,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			return new WP_Error( 'iworks-license-gate/duplicate-version', __( 'This version already exists for this product.', 'iworks-license-gate' ) );
 		}
 		$this->delete_latest_version_cache( $product_id );
+		$this->delete_package_availability_cache( $product_id );
 		/**
 		 * Formats follow $data (all strings here; publish_date is a
 		 * nullable DATE column).

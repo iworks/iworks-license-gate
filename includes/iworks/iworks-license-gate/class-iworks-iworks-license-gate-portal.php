@@ -1569,25 +1569,56 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		}
 		$product_id = absint( wp_unslash( $_GET['iwlg-download'] ) );
 		$nonce      = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
-		if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-download-' . $product_id ) ) {
-			return;
-		}
-		$licenses = $this->get_licenses();
+		$licenses   = $this->get_licenses();
 		if ( ! $licenses ) {
 			return;
 		}
-		$owned = false;
-		foreach ( $this->get_my_licenses() as $license ) {
-			if ( intval( $license['product_id'] ) === $product_id && 'active' === $license['status'] ) {
-				$owned = true;
-				break;
+		/**
+		 * Collaborators can download every product, paid or free
+		 * flavor, via their 5-character collaborator ID and a nonce
+		 * bound to it.
+		 */
+		$collaborator = '';
+		if ( isset( $_GET['k'] ) && $this->is_collaborator() ) {
+			$collaborator = sanitize_text_field( wp_unslash( $_GET['k'] ) );
+			$expected     = iworks_iworks_license_gate_accounts::get_collaborator_id( get_current_user_id() );
+			if ( '' === $expected || '' === $collaborator || ! hash_equals( $expected, $collaborator ) ) {
+				wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
+			}
+			if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-download-' . $product_id . '-' . $collaborator ) ) {
+				return;
+			}
+		} else {
+			if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-download-' . $product_id ) ) {
+				return;
+			}
+			$owned = false;
+			foreach ( $this->get_my_licenses() as $license ) {
+				if ( intval( $license['product_id'] ) === $product_id && 'active' === $license['status'] ) {
+					$owned = true;
+					break;
+				}
+			}
+			if ( ! $owned ) {
+				wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
 			}
 		}
-		if ( ! $owned ) {
-			wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
-		}
 		$product = $licenses->get_product( $product_id );
-		$path    = ( $product && ! is_wp_error( $product ) ) ? $licenses->get_product_file_path( $product ) : '';
+		if ( $product && ! is_wp_error( $product ) && '' !== $collaborator ) {
+			$flavor = isset( $_GET['f'] ) ? sanitize_key( wp_unslash( $_GET['f'] ) ) : 'paid';
+			if ( ! in_array( $flavor, iworks_iworks_license_gate_licenses::FLAVORS, true ) ) {
+				wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
+			}
+			if ( 'free' === $flavor ) {
+				$free = $licenses->get_free_version( $product );
+				if ( ! $free ) {
+					wp_die( esc_html__( 'The package file is not available. Please contact support.', 'iworks-license-gate' ), '', array( 'response' => 404 ) );
+				}
+				$product['version'] = $free['version'];
+			}
+			$product['flavor'] = $flavor;
+		}
+		$path = ( $product && ! is_wp_error( $product ) ) ? $licenses->get_product_file_path( $product ) : '';
 		if ( is_wp_error( $path ) ) {
 			$path = '';
 		}
@@ -1978,6 +2009,9 @@ If this was not you, you can safely ignore this message. No changes were made to
 			<div class="iwlg-confirm" role="alertdialog" aria-modal="true" aria-labelledby="iwlg-confirm-title">
 				<h3 id="iwlg-confirm-title">{{ data.title }}</h3>
 				<p class="iwlg-confirm-message">{{ data.message }}</p>
+				<# if (data.message2) { #>
+				<p class="iwlg-confirm-message iwlg-confirm-message2">{{ data.message2 }}</p>
+				<# } #>
 				<div class="iwlg-confirm-buttons">
 					<button type="button" class="iwlg-confirm-cancel">{{ data.cancel }}</button>
 					<button type="button" class="iwlg-confirm-ok">{{ data.ok }}</button>
@@ -2281,32 +2315,101 @@ If this was not you, you can safely ignore this message. No changes were made to
 	document.querySelectorAll('#iwlg-portal form button[data-confirm]').forEach(function(button) {
 		button.addEventListener('click', function(event) {
 			event.preventDefault();
+			var confirm2 = button.dataset.confirm2 || '';
 			if (typeof wp === 'undefined' || !wp.template) {
-				if (window.confirm(button.dataset.confirm)) {
+				var fallback = button.dataset.confirm;
+				if (confirm2) {
+					fallback += '\n' + confirm2;
+				}
+				if (window.confirm(fallback)) {
 					button.form.submit();
 				}
 				return;
 			}
 			var modal = document.createElement('div');
 			modal.className = 'iwlg-confirm-wrap';
+			/**
+			 * Detail lines are collected for the window.confirm fallback
+			 * message; the template modal renders them as smaller DOM
+			 * lines below the question (textContent, never HTML).
+			 */
 			var details = [];
 			if (button.dataset.key) {
 				details.push('<?php echo esc_js( __( 'License:', 'iworks-license-gate' ) ); ?> ' + button.dataset.key);
 			}
+			/**
+			 * Website delete passes data-url: the URL becomes the main
+			 * detail and the name the smaller line below it.
+			 */
+			var hasSiteUrl = false;
+			if ('dataset' in button) {
+				if ('url' in button.dataset) {
+					if (0 < String(button.dataset.url).length) {
+						hasSiteUrl = true;
+					}
+				}
+			}
 			if (button.dataset.site) {
-				details.push('<?php echo esc_js( __( 'Website:', 'iworks-license-gate' ) ); ?> ' + button.dataset.site);
+				if (!hasSiteUrl) {
+					details.push('<?php echo esc_js( __( 'Website:', 'iworks-license-gate' ) ); ?> ' + button.dataset.site);
+				}
 			}
 			if (button.dataset.email) {
 				details.push('<?php echo esc_js( __( 'Email:', 'iworks-license-gate' ) ); ?> ' + button.dataset.email);
 			}
 			modal.innerHTML = wp.template('iwlg-confirm')({
 				title: button.dataset.title || '',
-				message: button.dataset.confirm + (details.length ? '\n' + details.join('\n') : ''),
+				message: button.dataset.confirm,
+				message2: confirm2,
 				cancel: button.dataset.cancel || 'Cancel',
 				ok: button.dataset.ok || 'OK'
 			});
-			document.body.appendChild(modal);
-			var close = function() { modal.remove(); };
+			// Append inside the portal account container (not the body):
+			// the confirm styles are scoped there.
+			var mount = document.querySelector('#iwlg-portal .iworks-license-gate-account') || document.querySelector('#iwlg-portal') || document.body;
+			mount.appendChild(modal);
+			var close = function() {
+				modal.remove();
+				document.removeEventListener('keydown', onKey);
+				button.focus();
+			};
+			// The safe action gets focus first: Enter must not delete.
+			modal.querySelector('.iwlg-confirm-cancel').focus();
+			var messageEl = modal.querySelector('.iwlg-confirm-message');
+			/**
+			 * Details go into their own block appended after the
+			 * question paragraphs, so both sentences stay together.
+			 */
+			var detailsEl = document.createElement('div');
+			detailsEl.className = 'iwlg-confirm-details';
+			var addDetail = function(text) {
+				var line = document.createElement('span');
+				line.className = 'iwlg-confirm-detail';
+				line.textContent = text;
+				detailsEl.appendChild(line);
+			};
+			if (hasSiteUrl) {
+				var extra = document.createElement('div');
+				extra.className = 'iwlg-confirm-extra';
+				var url = document.createElement('span');
+				url.className = 'iwlg-confirm-url';
+				url.textContent = button.dataset.url;
+				extra.appendChild(url);
+				if (button.dataset.site) {
+					var name = document.createElement('span');
+					name.className = 'iwlg-confirm-site';
+					name.textContent = button.dataset.site;
+					extra.appendChild(name);
+				}
+				messageEl.appendChild(extra);
+			} else {
+				for (var d = 0; d < details.length; d++) {
+					addDetail(details[d]);
+				}
+			}
+			// Insert the details block after the last question paragraph.
+			var lastMessage = modal.querySelectorAll('.iwlg-confirm-message');
+			lastMessage[lastMessage.length - 1].after(detailsEl);
 			modal.querySelector('.iwlg-confirm-cancel').addEventListener('click', close);
 			modal.querySelector('.iwlg-confirm-overlay').addEventListener('click', close);
 			modal.querySelector('.iwlg-confirm-ok').addEventListener('click', function() {
@@ -2316,7 +2419,25 @@ If this was not you, you can safely ignore this message. No changes were made to
 			document.addEventListener('keydown', function onKey(e) {
 				if ('Escape' === e.key) {
 					close();
-					document.removeEventListener('keydown', onKey);
+					return;
+				}
+				if ('Tab' !== e.key) {
+					return;
+				}
+				// Keep focus inside the modal.
+				var focusable = modal.querySelectorAll('button');
+				var first = focusable[0];
+				var last = focusable[focusable.length - 1];
+				if (e.shiftKey) {
+					if (document.activeElement === first) {
+						e.preventDefault();
+						last.focus();
+					}
+					return;
+				}
+				if (document.activeElement === last) {
+					e.preventDefault();
+					first.focus();
 				}
 			});
 		});
@@ -3271,7 +3392,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 							<input type="hidden" name="iworks_license_gate_action" value="delete_license" />
 							<input type="hidden" name="license_id" value="<?php echo esc_attr( $license['id'] ); ?>" />
 							<input type="hidden" name="iwlg_section" value="<?php echo esc_attr( $section ); ?>" />
-							<button type="submit" class="iworks-license-gate-icon" data-title="<?php esc_attr_e( 'Delete license', 'iworks-license-gate' ); ?>" data-confirm="<?php esc_attr_e( 'Delete this license permanently? The connected website will be disconnected.', 'iworks-license-gate' ); ?>" data-key="<?php echo esc_attr( $license['license_key'] ); ?>" data-site="<?php echo esc_attr( ! empty( $items ) ? ( ! empty( $items[0]['title'] ) ? $items[0]['title'] : $items[0]['url'] ) : '' ); ?>" data-email="<?php echo esc_attr( (string) ( $license['owner_email'] ?? '' ) ); ?>" data-cancel="<?php esc_attr_e( 'Cancel', 'iworks-license-gate' ); ?>" data-ok="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>" aria-label="<?php esc_attr_e( 'Delete license', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>">
+							<button type="submit" class="iworks-license-gate-icon" data-title="<?php esc_attr_e( 'Delete license', 'iworks-license-gate' ); ?>" data-confirm="<?php esc_attr_e( 'Delete this license permanently?', 'iworks-license-gate' ); ?>" data-confirm2="<?php esc_attr_e( 'The connected website will be disconnected.', 'iworks-license-gate' ); ?>" data-key="<?php echo esc_attr( $license['license_key'] ); ?>" data-site="<?php echo esc_attr( ! empty( $items ) ? ( ! empty( $items[0]['title'] ) ? $items[0]['title'] : $items[0]['url'] ) : '' ); ?>" data-email="<?php echo esc_attr( (string) ( $license['owner_email'] ?? '' ) ); ?>" data-cancel="<?php esc_attr_e( 'Cancel', 'iworks-license-gate' ); ?>" data-ok="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>" aria-label="<?php esc_attr_e( 'Delete license', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>">
 								<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2.5 4.5h11M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5M4 4.5l.8 9a1.5 1.5 0 0 0 1.5 1.4h3.4a1.5 1.5 0 0 0 1.5-1.4l.8-9M6.7 7.5v4.5M9.3 7.5v4.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
 							</button>
 						</form>
@@ -3464,7 +3585,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 									<input type="hidden" name="iworks_license_gate_action" value="delete_site" />
 									<input type="hidden" name="site_id" value="<?php echo esc_attr( $site['id'] ); ?>" />
 									<input type="hidden" name="iwlg_section" value="websites" />
-									<button type="submit" class="iworks-license-gate-icon" data-title="<?php esc_attr_e( 'Delete website', 'iworks-license-gate' ); ?>" data-confirm="<?php esc_attr_e( 'Delete this website permanently?', 'iworks-license-gate' ); ?>" data-cancel="<?php esc_attr_e( 'Cancel', 'iworks-license-gate' ); ?>" data-ok="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>" data-site="<?php echo esc_attr( '' !== (string) $site['title'] ? $site['title'] : $site['site_url'] ); ?>" aria-label="<?php esc_attr_e( 'Delete website', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>">
+									<button type="submit" class="iworks-license-gate-icon" data-title="<?php esc_attr_e( 'Delete website', 'iworks-license-gate' ); ?>" data-confirm="<?php esc_attr_e( 'Delete this website permanently?', 'iworks-license-gate' ); ?>" data-cancel="<?php esc_attr_e( 'Cancel', 'iworks-license-gate' ); ?>" data-ok="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>" data-site="<?php echo esc_attr( '' !== (string) $site['title'] ? $site['title'] : $site['site_url'] ); ?>" data-url="<?php echo esc_attr( (string) $site['site_url'] ); ?>" aria-label="<?php esc_attr_e( 'Delete website', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Delete', 'iworks-license-gate' ); ?>">
 										<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2.5 4.5h11M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5M4 4.5l.8 9a1.5 1.5 0 0 0 1.5 1.4h3.4a1.5 1.5 0 0 0 1.5-1.4l.8-9M6.7 7.5v4.5M9.3 7.5v4.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
 									</button>
 								</form>
@@ -3531,12 +3652,68 @@ If this was not you, you can safely ignore this message. No changes were made to
 		if ( ! $licenses ) {
 			return '';
 		}
+		$collaborator = '';
+		if ( $this->is_collaborator() ) {
+			$collaborator = iworks_iworks_license_gate_accounts::get_collaborator_id( get_current_user_id() );
+		}
 		$products = array();
-		foreach ( $this->get_licenses_with_products() as $license ) {
-			if ( 'active' !== $license['status'] || empty( $license['product'] ) ) {
-				continue;
+		if ( '' !== $collaborator ) {
+			/**
+			 * Collaborators: every product, in both flavors, with the
+			 * download link bound to the collaborator ID + a nonce.
+			 */
+			foreach ( $licenses->get_products() as $product ) {
+				/**
+				 * The products table row carries no version of record:
+				 * the current version is the newest published row in
+				 * the versions table (same as get_product()).
+				 */
+				$version = (string) ( $product['version'] ?? '' );
+				if ( '' === $version ) {
+					$version = $licenses->get_current_product_version( intval( $product['id'] ) );
+				}
+				/**
+				 * Only list packages that are actually on disk; the
+				 * availability result is cached per product + flavor
+				 * and flushed on product/version changes. The paid and
+				 * free rows are gated independently.
+				 */
+				$check            = $product;
+				$check['version'] = $version;
+				if ( $licenses->is_package_available( $check, 'paid' ) ) {
+					$products[] = array(
+						'product' => $product,
+						'flavor'  => 'paid',
+						'version' => $version,
+					);
+				}
+				if ( ! $licenses->is_package_available( $product, 'free' ) ) {
+					continue;
+				}
+				$free = $licenses->get_free_version( $product );
+				if ( $free ) {
+					$products[] = array(
+						'product' => $product,
+						'flavor'  => 'free',
+						'version' => (string) $free['version'],
+					);
+				}
 			}
-			$products[ intval( $license['product']['id'] ) ] = $license['product'];
+		} else {
+			foreach ( $this->get_licenses_with_products() as $license ) {
+				if ( 'active' !== $license['status'] || empty( $license['product'] ) ) {
+					continue;
+				}
+				// Hide products whose package is not on disk.
+				if ( ! $licenses->is_package_available( $license['product'], 'paid' ) ) {
+					continue;
+				}
+				$products[] = array(
+					'product' => $license['product'],
+					'flavor'  => 'paid',
+					'version' => (string) ( $license['product']['version'] ?? '' ),
+				);
+			}
 		}
 		ob_start();
 		?>
@@ -3545,7 +3722,11 @@ If this was not you, you can safely ignore this message. No changes were made to
 		if ( empty( $products ) ) {
 			printf(
 				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
-				esc_html__( 'No downloads available. Purchase a license first.', 'iworks-license-gate' )
+				esc_html(
+					'' !== $collaborator
+						? __( 'No downloads are available yet. Please contact support.', 'iworks-license-gate' )
+						: __( 'No downloads available. Purchase a license first.', 'iworks-license-gate' )
+				)
 			);
 			return (string) ob_get_clean();
 		}
@@ -3556,17 +3737,40 @@ If this was not you, you can safely ignore this message. No changes were made to
 					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Type', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Version', 'iworks-license-gate' ); ?></th>
+					<?php if ( '' !== $collaborator ) : ?>
+						<th><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th>
+					<?php endif; ?>
 					<th></th>
 				</tr>
 			</thead>
 			<tbody>
-				<?php foreach ( $products as $product ) : ?>
+				<?php foreach ( $products as $row ) : ?>
+					<?php
+					$product = $row['product'];
+					$id      = intval( $product['id'] );
+					if ( '' !== $collaborator ) {
+						$url = add_query_arg(
+							array(
+								'iwlg-download' => $id,
+								'k'             => $collaborator,
+								'f'             => $row['flavor'],
+							),
+							$this->get_portal_permalink()
+						);
+						$url = wp_nonce_url( $url, 'iworks-license-gate-download-' . $id . '-' . $collaborator );
+					} else {
+						$url = wp_nonce_url( add_query_arg( 'iwlg-download', $id, $this->get_portal_permalink() ), 'iworks-license-gate-download-' . $id );
+					}
+					?>
 					<tr>
 						<td><?php echo esc_html( $product['name'] ); ?></td>
 						<td><?php echo esc_html( $product['type'] ); ?></td>
-						<td><?php echo esc_html( $product['version'] ); ?></td>
+						<td><?php echo esc_html( '' !== $row['version'] ? $row['version'] : '—' ); ?></td>
+						<?php if ( '' !== $collaborator ) : ?>
+							<td><?php echo esc_html( 'free' === $row['flavor'] ? _x( 'Free', 'package flavor', 'iworks-license-gate' ) : _x( 'Paid', 'package flavor', 'iworks-license-gate' ) ); ?></td>
+						<?php endif; ?>
 						<td>
-							<a class="iworks-license-gate-button" href="<?php echo esc_url( wp_nonce_url( add_query_arg( 'iwlg-download', intval( $product['id'] ), $this->get_portal_permalink() ), 'iworks-license-gate-download-' . intval( $product['id'] ) ) ); ?>">
+							<a class="iworks-license-gate-button iworks-license-gate-download-button" href="<?php echo esc_url( $url ); ?>">
 								<?php esc_html_e( 'Download', 'iworks-license-gate' ); ?>
 							</a>
 						</td>

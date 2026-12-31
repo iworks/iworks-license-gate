@@ -291,6 +291,66 @@ class TestPortalUnits extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Collaborator downloads: a valid collaborator ID + bound nonce
+	 * reaches the package path check (404 without a file), a wrong
+	 * collaborator ID dies 403, and an invalid flavor dies 403.
+	 */
+	public function test_handle_download_collaborator_access() {
+		$this->log_in();
+		wp_get_current_user()->add_role( iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR );
+		iworks_iworks_license_gate_accounts::assign_role( $this->user_id, iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR );
+		$collaborator = iworks_iworks_license_gate_accounts::get_collaborator_id( $this->user_id );
+		$this->capture_redirects();
+		remove_all_filters( 'wp_die_ajax_handler' );
+		add_filter(
+			'wp_die_handler',
+			function () {
+				return function () {
+					throw new Exception( 'iwlg-test-die' );
+				};
+			}
+		);
+		$product_id = $this->create_product_with_license( 'pcolldl' );
+		$base       = array( 'iwlg-download' => (string) $product_id, 'k' => $collaborator );
+		// Wrong collaborator ID (even with a valid nonce): 403.
+		$wrong            = $base;
+		$wrong['k']       = 'XXXXX';
+		$wrong['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-download-' . $product_id . '-XXXXX' );
+		$_GET             = $wrong;
+		try {
+			$this->call( 'handle_download' );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( 'iwlg-test-die', $e->getMessage() );
+		}
+		// Right ID, invalid nonce: silent return.
+		$_GET              = $base;
+		$_GET['_wpnonce']  = 'bogus-nonce';
+		$this->call( 'handle_download' );
+		// Right ID + nonce, invalid flavor: 403.
+		$_GET             = $base;
+		$_GET['f']        = '../../etc';
+		$_GET['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-download-' . $product_id . '-' . $collaborator );
+		try {
+			$this->call( 'handle_download' );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( 'iwlg-test-die', $e->getMessage() );
+		}
+		// Right ID + nonce, paid flavor, no package file: 404 (past
+		// every access check).
+		unset( $_GET['f'] );
+		try {
+			$this->call( 'handle_download' );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( 'iwlg-test-die', $e->getMessage() );
+		}
+		$_GET = array();
+		$this->cleanup_product( 'pcolldl' );
+	}
+
+	/**
 	 * stream_package() dies with a 404 JSON error when the package is
 	 * missing and fires the before-serve hook before streaming.
 	 */

@@ -620,4 +620,47 @@ class TestCollaborator extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'set_license_expiry', $html );
 		$licenses->delete_product( $product_id );
 	}
+
+	/**
+	 * The Downloads section for a collaborator lists every product in
+	 * both flavors, with download links carrying the collaborator ID
+	 * and a nonce bound to it — no licenses needed.
+	 */
+	public function test_portal_downloads_section_lists_all_products() {
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = intval( $licenses->save_product( array( 'slug' => 'collabdl', 'name' => 'Collab DL', 'type' => 'plugin', 'version' => '2.0.0' ) ) );
+		// The package file must exist on disk for the row to render.
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '2.0.0',
+				'status'     => 'published',
+			)
+		);
+		$storage  = get_temp_dir() . 'iwlg-collab-dl-storage';
+		$type_dir = $storage . '/plugin/collabdl/paid';
+		if ( ! is_dir( $type_dir ) ) {
+			mkdir( $type_dir, 0755, true );
+		}
+		file_put_contents( $type_dir . '/collabdl.2.0.0.zip', 'zip' );
+		update_option( 'iworks_lg_storage_path', $storage );
+		$user_id    = $this->make_user( 'subscriber' );
+		iworks_iworks_license_gate_accounts::assign_role( $user_id, iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR );
+		wp_set_current_user( $user_id );
+		$collaborator_id = iworks_iworks_license_gate_accounts::get_collaborator_id( $user_id );
+		$html            = (string) $this->portal_private( 'render_section_downloads' );
+		$this->assertStringContainsString( 'Collab DL', $html );
+		$this->assertStringContainsString( 'iwlg-download=' . $product_id, $html );
+		$this->assertStringContainsString( 'k=' . $collaborator_id, $html );
+		$this->assertStringContainsString( 'f=paid', $html );
+		$this->assertStringContainsString( '_wpnonce', $html );
+		// A subscriber sees no downloads (no licenses).
+		$other_id = $this->make_user( 'subscriber' );
+		wp_set_current_user( $other_id );
+		$html = (string) $this->portal_private( 'render_section_downloads' );
+		$this->assertStringNotContainsString( 'Collab DL', $html );
+		$this->assertStringContainsString( 'iworks-license-gate-empty', $html );
+		delete_option( 'iworks_lg_storage_path' );
+		$licenses->delete_product( $product_id );
+	}
 }

@@ -500,10 +500,40 @@ class TestPortalRender extends WP_UnitTestCase {
 			)
 		);
 		$this->make_license( 'DLKEY00000000001', $product_id );
+		// The package file must exist on disk for the row to render.
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '1.2.3',
+				'status'     => 'published',
+			)
+		);
+		$storage  = get_temp_dir() . 'iwlg-portal-dl-storage';
+		$type_dir = $storage . '/plugin/dltest/paid';
+		if ( ! is_dir( $type_dir ) ) {
+			mkdir( $type_dir, 0755, true );
+		}
+		file_put_contents( $type_dir . '/dltest.1.2.3.zip', 'zip' );
+		update_option( 'iworks_lg_storage_path', $storage );
 		$html = $this->render( 'render_section_downloads' );
 		$this->assertStringContainsString( 'DL Product', $html );
 		$this->assertStringContainsString( 'iwlg-download=' . $product_id, $html );
 		$this->assertStringContainsString( '_wpnonce', $html );
+		// Without a package file on disk the row is hidden; saving the
+		// product flushes the cached positive result.
+		unlink( $type_dir . '/dltest.1.2.3.zip' );
+		( new iworks_iworks_license_gate_licenses() )->save_product(
+			array(
+				'id'   => $product_id,
+				'slug' => 'dltest',
+				'name' => 'DL Product',
+				'type' => 'plugin',
+			)
+		);
+		$html = $this->render( 'render_section_downloads' );
+		$this->assertStringNotContainsString( 'DL Product', $html );
+		delete_option( 'iworks_lg_storage_path' );
 	}
 
 	/**

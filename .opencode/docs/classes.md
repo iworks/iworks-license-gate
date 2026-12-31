@@ -580,10 +580,21 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
         the `unverified` status and re-checked on the daily cron
         (`recheck_unverified_sites()`, now over the `sites` table, syncing the
         activations rows too); fully unresolvable hosts are rejected by
-        `wp_http_validate_url()` with an inline error), **Downloads** (active
-        licenses only; protected ZIP stream via nonce'd
-        `?iwlg-download=<product_id>&_wpnonce=…`, `Content-Type: application/zip`,
-        `get_product_file_path()`), **Orders** and **Payments** (derived from
+        `wp_http_validate_url()` with an inline error), **Downloads** (customers:
+        active licenses only; collaborators: **all products in both flavors**
+        (`paid` + `free` via `get_free_version()`), no license needed; protected
+        ZIP stream via nonce'd `?iwlg-download=<product_id>&_wpnonce=…` — for
+        collaborators additionally `&k=<collaborator_id>&f=<flavor>` with the
+        nonce action bound to the collaborator ID
+        (`iworks-license-gate-download-<id>-<k>`, `hash_equals()` check),
+        `Content-Type: application/zip`, `get_product_file_path()`). Rows are
+        listed only when the package file actually exists on disk —
+        `is_package_available()` on the licenses service (paid and free flavors
+        gated independently; paid version = newest published `product_versions`
+        row), cached per product + flavor as a one-hour transient
+        (`iwlg_pkg_avail_<id>_<flavor>`, values 0/1) and flushed by
+        `save_product()`, `save_product_version()`, `delete_product_version()`
+        and `delete_product()`. **Orders** and **Payments** (derived from
         license rows: `payment_reference` / `subscription_id`), **Billing Data**
         (address book CRUD in user meta `_iw_license_gate_billing`, edit via
         `?iwlg-billing-edit=<id>`; **VAT / Tax ID is the first field** and is
