@@ -144,4 +144,118 @@ class TestDb extends WP_UnitTestCase {
 		}
 		$this->assertSame( iworks_iworks_license_gate_db::DB_VERSION, intval( get_option( 'iworks_lg_db_version' ) ) );
 	}
+
+	/**
+	 * The version 4 migration moves active activations into the sites
+	 * table plus the license↔site connector, resolving the owner user
+	 * from the license email when the license has no user_id.
+	 */
+	public function test_migration_4_migrates_activations_to_sites() {
+		global $wpdb;
+		$db = new iworks_iworks_license_gate_db();
+		$db->db_install();
+		$now = current_time( 'mysql' );
+		// Unique identifiers: the test database persists between runs,
+		// so factory users and sites from earlier runs must not collide.
+		$suffix   = uniqid();
+		$email    = "migr4-{$suffix}@example.org";
+		$site_url = "https://migr4-{$suffix}.example.org";
+		$token    = "tok-migr4-{$suffix}";
+		$token2   = "tok-migr4-orphan-{$suffix}";
+		$key1     = "UNIT-MIG4-{$suffix}-1";
+		$key2     = "UNIT-MIG4-{$suffix}-2";
+		// A license with no user_id but a known owner email.
+		$user_id = self::factory()->user->create( array( 'user_email' => $email ) );
+		$wpdb->insert(
+			$wpdb->iworks_license_gate_licenses,
+			array(
+				'license_key' => $key1,
+				'user_id'     => 0,
+				'owner_email' => $email,
+				'product_id'  => 1,
+				'status'      => 'active',
+				'created_at'  => $now,
+				'updated_at'  => $now,
+			)
+		);
+		$license_id = intval( $wpdb->insert_id );
+		$wpdb->insert(
+			$wpdb->iworks_license_gate_activations,
+			array(
+				'license_id' => $license_id,
+				'title'      => 'Migration Site',
+				'site_url'   => $site_url,
+				'token'      => $token,
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		// A second activation belonging to a license nobody owns: no
+		// user resolution, user_id stays 0.
+		$wpdb->insert(
+			$wpdb->iworks_license_gate_licenses,
+			array(
+				'license_key' => $key2,
+				'user_id'     => 0,
+				'owner_email' => 'migr4-orphan-' . uniqid() . '@example.org',
+				'product_id'  => 1,
+				'status'      => 'active',
+				'created_at'  => $now,
+				'updated_at'  => $now,
+			)
+		);
+		$orphan_license_id = intval( $wpdb->insert_id );
+		$wpdb->insert(
+			$wpdb->iworks_license_gate_activations,
+			array(
+				'license_id' => $orphan_license_id,
+				'title'      => 'Orphan Site',
+				'site_url'   => 'https://migr4-orphan-' . uniqid() . '.example.org',
+				'token'      => $token2,
+				'status'     => 'active',
+				'created_at' => $now,
+				'updated_at' => $now,
+			)
+		);
+		// Replay from version 3.
+		update_option( 'iworks_lg_db_version', 3 );
+		$db->db_install();
+		$this->assertSame( iworks_iworks_license_gate_db::DB_VERSION, intval( get_option( 'iworks_lg_db_version' ) ) );
+		// Sites exist, one per activation; the owner user is resolved.
+		$sites    = $wpdb->prefix . 'iworks_license_gate_sites';
+		$conn     = $wpdb->prefix . 'iworks_license_gate_license_sites';
+		$own_site = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$sites} WHERE site_url = %s", $site_url ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertIsArray( $own_site );
+		$this->assertSame( $user_id, intval( $own_site['user_id'] ) );
+		$this->assertSame( $token, $own_site['token'] );
+		$orphan_site = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$sites} WHERE token = %s", $token2 ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertIsArray( $orphan_site );
+		$this->assertSame( 0, intval( $orphan_site['user_id'] ) );
+		// Connectors link each site to its license (1:1).
+		$this->assertSame(
+			$license_id,
+			intval( $wpdb->get_var( $wpdb->prepare( "SELECT license_id FROM {$conn} WHERE site_id = %d", $own_site['id'] ) ) ) // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+		$this->assertSame(
+			$orphan_license_id,
+			intval( $wpdb->get_var( $wpdb->prepare( "SELECT license_id FROM {$conn} WHERE site_id = %d", $orphan_site['id'] ) ) ) // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+		// Clean up: the test database persists between runs.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( $conn, array( 'license_id' => $license_id ), array( '%d' ) );
+		$wpdb->delete( $conn, array( 'license_id' => $orphan_license_id ), array( '%d' ) );
+		$wpdb->delete( $sites, array( 'id' => $own_site['id'] ), array( '%d' ) );
+		$wpdb->delete( $sites, array( 'id' => $orphan_site['id'] ), array( '%d' ) );
+		$wpdb->delete( $wpdb->iworks_license_gate_licenses, array( 'license_key' => $key1 ), array( '%s' ) );
+		$wpdb->delete( $wpdb->iworks_license_gate_licenses, array( 'license_key' => $key2 ), array( '%s' ) );
+		$wpdb->delete( $wpdb->iworks_license_gate_activations, array( 'license_id' => $license_id ), array( '%d' ) );
+		$wpdb->delete( $wpdb->iworks_license_gate_activations, array( 'license_id' => $orphan_license_id ), array( '%d' ) );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery
+		// The dbDelta() DDL above already committed the fixture data
+		// (implicit COMMIT in MySQL), so the framework teardown rollback
+		// cannot undo the inserts — commit the deletes too, or the
+		// rollback resurrects the rows.
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
 }

@@ -15,6 +15,13 @@ class TestBaseClass extends WP_UnitTestCase {
 	private $exposed;
 
 	/**
+	 * Entries recorded by the fake SimpleLogger().
+	 *
+	 * @var array
+	 */
+	public static array $logger_entries = array();
+
+	/**
 	 * Build an anonymous subclass exposing the protected API.
 	 *
 	 * @return void
@@ -289,5 +296,58 @@ class TestBaseClass extends WP_UnitTestCase {
 		$this->exposed->logger( 'test message', array( 'x' => 1 ) );
 		$this->exposed->logger( 'test message', array(), 'debug' );
 		$this->addToAssertionCount( 1 );
+	}
+
+	/**
+	 * simple_history_logger_helper() forwards to SimpleLogger with the
+	 * mapped level and enriches the context with the logged-in user.
+	 */
+	public function test_logger_with_simple_history() {
+		if ( ! function_exists( 'SimpleLogger' ) ) {
+			eval(
+				'class TestBaseClassLoggerRecorder {
+					public array $entries = array();
+					public function __call( string $level, array $args ) {
+						TestBaseClass::$logger_entries[] = array( $level, $args[0] ?? null, $args[1] ?? array() );
+						return null;
+					}
+				}
+				function SimpleLogger() {
+					return new TestBaseClassLoggerRecorder();
+				}'
+			);
+		}
+		// Anonymous and logged out: plain context.
+		wp_set_current_user( 0 );
+		$this->exposed->logger( 'notice msg', array( 'x' => 1 ) );
+		$this->exposed->logger( 'debug msg', array(), 'debug' );
+		$this->exposed->logger( 'warning msg', array(), 'warning' );
+		$this->exposed->logger( 'unknown msg', array(), 'custom-level' );
+		$this->assertCount( 4, TestBaseClass::$logger_entries );
+		$this->assertSame( 'notice', TestBaseClass::$logger_entries[0][0] );
+		$this->assertSame( 'debug', TestBaseClass::$logger_entries[1][0] );
+		$this->assertSame( 'warning', TestBaseClass::$logger_entries[2][0] );
+		// An unknown level falls back to notice.
+		$this->assertSame( 'notice', TestBaseClass::$logger_entries[3][0] );
+		$this->assertSame( array( 'x' => 1 ), TestBaseClass::$logger_entries[0][2] );
+		// Logged in: user data is merged into the context.
+		$user_id = self::factory()->user->create(
+			array(
+				'user_login'   => 'loggeruser',
+				'display_name' => 'Logger User',
+				'user_email'   => 'loggeruser@example.org',
+			)
+		);
+		wp_set_current_user( $user_id );
+		$this->exposed->logger( 'user msg', array( 'x' => 2 ) );
+		$context = TestBaseClass::$logger_entries[4][2];
+		$this->assertSame( 'Logger User', $context['username'] );
+		$this->assertSame( $user_id, $context['_user_id'] );
+		$this->assertSame( 'loggeruser', $context['_user_login'] );
+		$this->assertSame( 'loggeruser@example.org', $context['_user_email'] );
+		// Existing keys win over the user data.
+		$this->assertSame( 2, $context['x'] );
+		TestBaseClass::$logger_entries = array();
+		wp_set_current_user( 0 );
 	}
 }

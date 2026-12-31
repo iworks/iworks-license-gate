@@ -179,6 +179,230 @@ class TestPortalUnits extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The portal login: a failed attempt increments the rate counter,
+	 * ten failures lock the login ("busy"), a successful sign-in
+	 * redirects cleanly and clears the counter.
+	 */
+	public function test_login_flow_and_rate_limit() {
+		$this->capture_redirects();
+		$user_id = self::factory()->user->create(
+			array(
+				'user_login' => 'loginflow',
+				'user_pass'  => 'RightPass123!',
+				'user_email' => 'loginflow@example.org',
+			)
+		);
+		// Not logged in, no POST: the handler returns silently.
+		$this->call( 'handle_login' );
+		$this->assertSame( '', $this->redirect );
+		// A wrong password: redirect with iwlg-login=failed.
+		$this->assertSame(
+			'failed',
+			$this->attempt_login( 'loginflow', 'WrongPass!' )
+		);
+		// Ten failures lock the login: the next attempt is "busy".
+		for ( $i = 0; $i < 9; $i++ ) {
+			$this->attempt_login( 'loginflow', 'WrongPass!' );
+		}
+		$this->assertSame( 'busy', $this->attempt_login( 'loginflow', 'RightPass123!' ) );
+		// Clear the lock (login_reset) and sign in for real: the
+		// redirect has no message and the failure counter is gone.
+		$this->call( 'login_reset', 'loginflow' );
+		wp_set_current_user( 0 );
+		$this->assertSame( '', $this->attempt_login( 'loginflow', 'RightPass123!' ) );
+		$this->assertTrue( $this->call( 'login_allowed', 'loginflow' ) );
+		// The counter is gone: a new failure starts from scratch.
+		wp_set_current_user( 0 );
+		$this->assertSame( 'failed', $this->attempt_login( 'loginflow', 'WrongPass!' ) );
+		$this->attempt_login( 'loginflow', 'RightPass123!' );
+	}
+
+	/**
+	 * POST the login form and return the login message from the
+	 * redirect ("", "failed" or "busy").
+	 *
+	 * @param string $login    User login.
+	 * @param string $password Password.
+	 * @return string
+	 */
+	private function attempt_login( string $login, string $password ): string {
+		$this->redirect = '';
+		$_POST          = array(
+			'iwlg_login_nonce' => wp_create_nonce( 'iworks-license-gate-login' ),
+			'log'              => $login,
+			'pwd'              => $password,
+		);
+		try {
+			$this->call( 'handle_login' );
+		} catch ( Exception $e ) {
+			// Redirect captured by the wp_redirect filter.
+		}
+		parse_str( (string) parse_url( $this->redirect, PHP_URL_QUERY ), $query );
+		$_POST = array();
+		return (string) ( $query['iwlg-login'] ?? '' );
+	}
+
+	/**
+	 * The portal download: a valid nonce without ownership dies 403,
+	 * an owned product without a package dies 404; a bad or missing
+	 * nonce returns silently.
+	 */
+	public function test_handle_download_access_checks() {
+		$this->log_in();
+		$this->capture_redirects();
+		remove_all_filters( 'wp_die_ajax_handler' );
+		add_filter(
+			'wp_die_handler',
+			function () {
+				return function () {
+					throw new Exception( 'iwlg-test-die' );
+				};
+			}
+		);
+		$product_id = $this->create_product_with_license( 'pdownld' );
+		// Missing parameter and missing nonce: silent return.
+		$_GET = array();
+		$this->call( 'handle_download' );
+		$_GET = array( 'iwlg-download' => (string) $product_id );
+		$this->call( 'handle_download' );
+		// Invalid nonce: silent return.
+		$_GET['_wpnonce'] = 'bogus-nonce';
+		$this->call( 'handle_download' );
+		// Valid nonce, product not owned by this user: 403.
+		$_GET['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-download-' . ( $product_id + 1 ) );
+		$_GET['iwlg-download'] = (string) ( $product_id + 1 );
+		try {
+			$this->call( 'handle_download' );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( 'iwlg-test-die', $e->getMessage() );
+		}
+		// Valid nonce and owned product, but no package file: 404.
+		$_GET['_wpnonce']      = wp_create_nonce( 'iworks-license-gate-download-' . $product_id );
+		$_GET['iwlg-download'] = (string) $product_id;
+		try {
+			$this->call( 'handle_download' );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( 'iwlg-test-die', $e->getMessage() );
+		}
+		$_GET = array();
+		$this->cleanup_product( 'pdownld' );
+	}
+
+	/**
+	 * stream_package() dies with a 404 JSON error when the package is
+	 * missing and fires the before-serve hook before streaming.
+	 */
+	public function test_stream_package() {
+		$this->capture_ajax();
+		$product_id = $this->create_product_with_license( 'pstream' );
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product    = $licenses->get_product( $product_id );
+		$license    = array( 'license_key' => 'UNIT-STREAM-000001', 'product_id' => $product_id );
+		// Missing package: 404 JSON.
+		ob_start();
+		try {
+			$licenses->stream_package( $license, $product );
+			$this->fail( 'Expected 404' );
+		} catch ( Exception $e ) {
+			$this->assertSame( 'ajax-die', $e->getMessage() );
+		}
+		$this->assertStringContainsString( 'No package available', (string) ob_get_clean() );
+		// Existing package: the before-serve hook fires with the license
+		// and product (the hook stops the stream before the headers).
+		$storage = get_temp_dir() . 'iwlg-stream-storage';
+		wp_mkdir_p( $storage . '/plugin/pstream/paid' );
+		file_put_contents( $storage . '/plugin/pstream/paid/pstream.1.0.0.zip', 'PK-zip-bytes' );
+		update_option( 'iworks_lg_storage_path', $storage );
+		$reached = array();
+		add_action(
+			'iworks-license-gate/update/before_serve_package',
+			static function ( $hook_license, $hook_product ) use ( &$reached ) {
+				$reached = array( $hook_license['license_key'], $hook_product['slug'] );
+				throw new Exception( 'stream-stopped' );
+			},
+			10,
+			2
+		);
+		try {
+			ob_start();
+			$licenses->stream_package( $license, $product );
+			$this->fail( 'Expected stream stop' );
+		} catch ( Exception $e ) {
+			ob_end_clean();
+			$this->assertSame( 'stream-stopped', $e->getMessage() );
+		}
+		$this->assertSame( array( 'UNIT-STREAM-000001', 'pstream' ), $reached );
+		remove_all_actions( 'iworks-license-gate/update/before_serve_package' );
+		delete_option( 'iworks_lg_storage_path' );
+		$this->cleanup_product( 'pstream' );
+	}
+
+	/**
+	 * Delete a fixture product and its license rows — the test
+	 * database persists between runs, so nothing may be left behind.
+	 *
+	 * @param string $slug Product slug.
+	 * @return void
+	 */
+	private function cleanup_product( string $slug ): void {
+		global $wpdb;
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$product  = $licenses->get_product_by_slug( $slug );
+		if ( is_array( $product ) ) {
+			$licenses->delete_product( intval( $product['id'] ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete(
+			$wpdb->iworks_license_gate_licenses,
+			array( 'license_key' => 'UNIT-' . strtoupper( $slug ) . '-00001' ),
+			array( '%s' )
+		);
+	}
+
+	/**
+	 * Create a product and an active license for the portal user.
+	 *
+	 * @param string $slug Product slug.
+	 * @return int Product ID.
+	 */
+	private function create_product_with_license( string $slug ): int {
+		global $wpdb;
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = intval(
+			$licenses->save_product(
+				array(
+					'slug' => $slug,
+					'name' => 'Portal Stream Product',
+					'type' => 'plugin',
+				)
+			)
+		);
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '1.0.0',
+				'status'     => 'published',
+			)
+		);
+		$now = current_time( 'mysql' );
+		$wpdb->insert(
+			$wpdb->prefix . 'iworks_license_gate_licenses',
+			array(
+				'license_key' => 'UNIT-' . strtoupper( $slug ) . '-00001',
+				'user_id'     => get_current_user_id(),
+				'owner_email' => 'portal-units@example.org',
+				'product_id'  => $product_id,
+				'status'      => 'active',
+				'created_at'  => $now,
+				'updated_at'  => $now,
+			)
+		);
+		return $product_id;
+	}
+
+	/**
 	 * Login lockout option keys on sanitized login + IP.
 	 */
 	public function test_login_option_key() {
