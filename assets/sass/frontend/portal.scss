@@ -322,13 +322,52 @@
 
 	.iworks-license-gate-license {
 		margin-bottom: 2em;
-		padding: 1em;
+		padding: 1em 1.25em;
 		background: #fff;
 		border: 1px solid #dcdcde;
 		border-radius: 4px;
 
 		h3 {
 			margin-top: 0;
+		}
+
+		// Head: product info on the left, action icons on the right.
+		.iworks-license-gate-license-head {
+			display: flex;
+			align-items: flex-start;
+			justify-content: space-between;
+			gap: 1rem;
+
+			.iworks-license-gate-license-info {
+				min-width: 0;
+
+				h3 {
+					margin-bottom: 0.35rem;
+				}
+			}
+
+			.iworks-license-gate-license-actions {
+				display: flex;
+				flex: 0 0 auto;
+				gap: 0.4rem;
+			}
+		}
+
+		// Meta line: key + status + expiry, wrapping.
+		.iworks-license-gate-license-meta {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.5rem;
+			margin: 0;
+			font-size: var(--wp--preset--font-size--small, 0.875rem);
+			color: var(--wp--preset--color--contrast, #000000bf);
+
+			.iworks-license-gate-key {
+				code {
+					font-size: inherit;
+				}
+			}
 		}
 
 		.iworks-license-gate-status {
@@ -341,6 +380,10 @@
 				background: #e7f7e7;
 			}
 
+			&.iworks-license-gate-status-waiting {
+				background: #fdf6e3;
+			}
+
 			&.iworks-license-gate-status-expired,
 			&.iworks-license-gate-status-revoked {
 				background: #fbeaea;
@@ -350,6 +393,12 @@
 		.iworks-license-gate-sites {
 			width: 100%;
 			margin: 1em 0;
+		}
+
+		.iworks-license-gate-no-sites {
+			margin: 1em 0;
+			font-size: var(--wp--preset--font-size--small, 0.875rem);
+			color: var(--wp--preset--color--contrast, #000000bf);
 		}
 
 		.iworks-license-gate-resend {
@@ -477,18 +526,20 @@
 			cursor: pointer;
 		}
 
-		// Websites section header: title left, add button right.
-		.iworks-license-gate-websites-header {
+		// Section header: title left, primary section action right.
+		.iworks-license-gate-section-header {
 			display: flex;
+			flex-wrap: wrap;
 			align-items: center;
 			justify-content: space-between;
 			gap: 1rem;
+			margin-bottom: 1.25rem;
 
 			h2 {
 				margin: 0;
 			}
 
-			.iwlg-add-website {
+			.iworks-license-gate-button {
 				padding: 0.45rem 1.1rem;
 				border: 1px solid currentColor;
 				border-radius: var(--scm-button-border-radius, 10px);
@@ -500,6 +551,33 @@
 
 				&:hover {
 					background: rgba(0, 0, 0, 0.05);
+					text-decoration: none;
+				}
+			}
+
+			// Billing toggle: the details element is the button; the
+			// form opens full-width below the header row.
+			details.iworks-license-gate-button {
+				display: block;
+				padding: 0;
+				border: 0;
+
+				&[open] {
+					flex-basis: 100%;
+				}
+
+				summary.iworks-license-gate-button {
+					padding: 0.45rem 1.1rem;
+					border: 1px solid currentColor;
+					border-radius: var(--scm-button-border-radius, 10px);
+					background: transparent;
+					font-weight: 500;
+				}
+
+				.iworks-license-gate-form {
+					flex-basis: 100%;
+					width: 100%;
+					margin-top: 1rem;
 				}
 			}
 		}
@@ -554,7 +632,8 @@
 		}
 
 		// Destructive action (delete) uses an alert color.
-		.iworks-license-gate-site-delete button.iworks-license-gate-icon {
+		.iworks-license-gate-site-delete button.iworks-license-gate-icon,
+		.iworks-license-gate-delete-license button.iworks-license-gate-icon {
 			color: #b32d2e;
 			border-color: #b32d2e;
 
@@ -669,6 +748,10 @@
 			p {
 				margin: 0 0 1.25rem;
 				overflow-wrap: anywhere;
+			}
+
+			.iwlg-confirm-message {
+				white-space: pre-line;
 			}
 		}
 
@@ -809,14 +892,38 @@
 			color: var(--wp--preset--color--vivid-red, #b32d2e);
 		}
 
-		// Profile email (read-only info).
+		// Profile email (read-only info) with the gravatar in a
+		// 96px column.
 		.iworks-license-gate-profile-email {
 			display: grid;
-			gap: 0.25rem;
+			grid-template-columns: 96px 1fr;
+			gap: 1rem;
+			align-items: center;
 			margin: 0 0 1.25rem;
 			padding: 0.85rem 1rem;
 			background: var(--wp--preset--color--accent-6, #f6f7f7);
 			border-radius: 5px;
+
+			.iworks-license-gate-profile-avatar {
+				display: block;
+				width: 96px;
+				height: 96px;
+				overflow: hidden;
+				border-radius: 5px;
+				line-height: 0;
+
+				img {
+					width: 96px;
+					height: 96px;
+					border-radius: 5px;
+				}
+			}
+
+			.iworks-license-gate-profile-details {
+				display: grid;
+				gap: 0.25rem;
+				min-width: 0;
+			}
 
 			.iworks-license-gate-profile-email-label {
 				font-size: var(--wp--preset--font-size--small, 0.875rem);
@@ -831,6 +938,37 @@
 			.iworks-license-gate-profile-email-note {
 				font-size: var(--wp--preset--font-size--small, 0.875rem);
 				color: var(--wp--preset--color--contrast, #000000bf);
+			}
+		}
+
+		// Collaborator account: lighter, distinct — dashed border
+		// echoing the account menu instead of the filled gray.
+		.iworks-license-gate-profile-collaborator {
+			display: grid;
+			gap: 0.25rem;
+			margin: 0 0 1.25rem;
+			padding: 0.75rem 1rem;
+			background: transparent;
+			border: 1px dashed var(--wp--preset--color--contrast, #00000059);
+			border-radius: 5px;
+
+			.iworks-license-gate-profile-email-label {
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				font-weight: 600;
+				color: var(--wp--preset--color--contrast, #000000bf);
+			}
+
+			.iworks-license-gate-profile-email-value {
+				font-weight: 400;
+
+				code {
+					font-weight: 600;
+				}
+			}
+
+			.iworks-license-gate-profile-email-note {
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				color: var(--wp--preset--color--contrast, #000000a3);
 			}
 		}
 
@@ -964,7 +1102,8 @@
 				background: #e7f7e7;
 			}
 
-			&.iworks-license-gate-status-unverified {
+			&.iworks-license-gate-status-unverified,
+			&.iworks-license-gate-status-waiting {
 				background: #fff8e5;
 			}
 

@@ -211,6 +211,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			'payment_reference' => '',
 			'origin'            => 'purchase',
 			'key_suffix'        => '',
+			'status'            => 'active',
 		);
 		$args     = wp_parse_args( $args, $defaults );
 
@@ -227,7 +228,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		}
 		$license = array(
 			'license_key'       => $this->generate_key( (string) $args['key_suffix'] ),
-			'status'            => 'active',
+			'status'            => in_array( $args['status'], array( 'active', 'waiting' ), true ) ? $args['status'] : 'active',
 			'product_id'        => intval( $args['product_id'] ),
 			'user_id'           => intval( $args['user_id'] ),
 			'owner_email'       => sanitize_email( $args['owner_email'] ),

@@ -203,6 +203,7 @@ class TestCollaborator extends WP_UnitTestCase {
 		$_POST = array(
 			'iworks_license_gate_action' => 'generate_license',
 			'product_id'                 => $product_id,
+			'site_url'                   => 'https://example.org/generated-site/',
 			'iwlg_section'               => 'subscriptions',
 			'_wpnonce'                   => wp_create_nonce( 'iworks-license-gate-portal' ),
 		);
@@ -225,6 +226,231 @@ class TestCollaborator extends WP_UnitTestCase {
 		$this->assertStringEndsWith( '-' . iworks_iworks_license_gate_accounts::get_collaborator_id( $user_id ), $license['license_key'] );
 		$expected = gmdate( 'Y-m-d', strtotime( current_time( 'mysql' ) . ' +365 days' ) );
 		$this->assertStringStartsWith( $expected, $license['expiry_date'] );
+		// The license is bound to the website from the form.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$site_url = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT s.site_url FROM {$wpdb->iworks_license_gate_sites} s INNER JOIN {$wpdb->iworks_license_gate_license_sites} c ON c.site_id = s.id WHERE c.license_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				$license['id']
+			)
+		);
+		$this->assertSame( 'https://example.org/generated-site', $site_url );
+		$licenses->delete_product( $product_id );
+	}
+
+	/**
+	 * A generated license can not exist without a website: an empty
+	 * or invalid address redirects with the site_invalid flag and
+	 * creates no license.
+	 */
+	public function test_portal_generate_license_requires_site() {
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = intval( $licenses->save_product( array( 'slug' => 'collabreq', 'name' => 'Collab Req', 'type' => 'plugin' ) ) );
+		$user_id    = $this->make_user( 'subscriber' );
+		iworks_iworks_license_gate_accounts::assign_role( $user_id, iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR );
+		wp_set_current_user( $user_id );
+		$this->capture_redirects();
+		global $wpdb;
+		// An invalid site address is rejected.
+		$_POST = array(
+			'iworks_license_gate_action' => 'generate_license',
+			'product_id'                 => $product_id,
+			'site_url'                   => 'not-a-url',
+			'iwlg_section'               => 'licenses',
+			'_wpnonce'                   => wp_create_nonce( 'iworks-license-gate-portal' ),
+		);
+		$_REQUEST = $_POST;
+		try {
+			$this->portal_private( 'action_generate_license' );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertSame( self::REDIRECT_EXCEPTION, $e->getMessage() );
+		}
+		$this->assertStringContainsString( 'iwlg-sub=site_invalid', $this->redirect );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 0, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_licenses} WHERE user_id = %d", $user_id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 0, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_sites} WHERE user_id = %d", $user_id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// Without a site the license is created in the waiting state.
+		$_POST = array(
+			'iworks_license_gate_action' => 'generate_license',
+			'product_id'                 => $product_id,
+			'site_url'                   => '',
+			'iwlg_section'               => 'licenses',
+			'_wpnonce'                   => wp_create_nonce( 'iworks-license-gate-portal' ),
+		);
+		$_REQUEST = $_POST;
+		try {
+			$this->portal_private( 'action_generate_license' );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertSame( self::REDIRECT_EXCEPTION, $e->getMessage() );
+		}
+		$this->assertStringContainsString( 'iwlg-sub=generated', $this->redirect );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 1, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_licenses} WHERE user_id = %d AND status = 'waiting'", $user_id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 0, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_sites} WHERE user_id = %d", $user_id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$licenses->delete_product( $product_id );
+	}
+
+	/**
+	 * Connecting a website to a waiting license activates the license
+	 * (valid, reachable host) and stores the connector row.
+	 */
+	public function test_portal_connect_site_activates_waiting_license() {
+		global $wpdb;
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = intval( $licenses->save_product( array( 'slug' => 'collabconn', 'name' => 'Collab Conn', 'type' => 'plugin' ) ) );
+		$user_id    = $this->make_user( 'subscriber' );
+		iworks_iworks_license_gate_accounts::assign_role( $user_id, iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR );
+		wp_set_current_user( $user_id );
+		$license_id = intval( $licenses->create_license(
+			array(
+				'product_id'  => $product_id,
+				'user_id'     => $user_id,
+				'owner_email' => 'conn@example.org',
+				'origin'      => 'collaborator',
+				'status'      => 'waiting',
+			)
+		)['id'] );
+		$this->capture_redirects();
+		$_POST = array(
+			'iworks_license_gate_action' => 'connect_license_site',
+			'license_id'                 => $license_id,
+			'site_url'                   => 'https://example.org/',
+			'iwlg_section'               => 'licenses',
+			'_wpnonce'                   => wp_create_nonce( 'iworks-license-gate-portal' ),
+		);
+		$_REQUEST = $_POST;
+		try {
+			$this->portal_private( 'action_connect_license_site' );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertSame( self::REDIRECT_EXCEPTION, $e->getMessage() );
+		}
+		$this->assertStringContainsString( 'iwlg-sub=website_connected', $this->redirect );
+		// The license is now active and connected to the site.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 1, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_licenses} WHERE id = %d AND status = 'active'", $license_id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 1, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_license_sites} WHERE license_id = %d", $license_id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// A second connect is rejected: a website can be added once.
+		$this->capture_redirects();
+		$_POST = array(
+			'iworks_license_gate_action' => 'connect_license_site',
+			'license_id'                 => $license_id,
+			'site_url'                   => 'https://example.org/other',
+			'iwlg_section'               => 'licenses',
+			'_wpnonce'                   => wp_create_nonce( 'iworks-license-gate-portal' ),
+		);
+		$_REQUEST = $_POST;
+		try {
+			$this->portal_private( 'action_connect_license_site' );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertSame( self::REDIRECT_EXCEPTION, $e->getMessage() );
+		}
+		$this->assertStringContainsString( 'iwlg-sub=already_connected', $this->redirect );
+		// The original connection is unchanged.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 1, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_license_sites} WHERE license_id = %d", $license_id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$licenses->delete_product( $product_id );
+	}
+
+	/**
+	 * The delete action removes only the collaborator's own generated
+	 * license, with its connector rows and activations; purchased
+	 * licenses can not be deleted this way.
+	 */
+	public function test_portal_delete_generated_license() {
+		global $wpdb;
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = intval( $licenses->save_product( array( 'slug' => 'collabdel', 'name' => 'Collab Del', 'type' => 'plugin' ) ) );
+		$user_id    = $this->make_user( 'subscriber' );
+		iworks_iworks_license_gate_accounts::assign_role( $user_id, iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR );
+		wp_set_current_user( $user_id );
+		$this->capture_redirects();
+		$nonce = wp_create_nonce( 'iworks-license-gate-portal' );
+		// A purchased license of the same user.
+		$purchased = $licenses->create_license(
+			array(
+				'product_id'  => $product_id,
+				'user_id'     => $user_id,
+				'owner_email' => 'x@example.org',
+				'key_suffix'  => '',
+			)
+		);
+		// A generated license with a connected site.
+		$generated = $licenses->create_license(
+			array(
+				'product_id'  => $product_id,
+				'user_id'     => $user_id,
+				'owner_email' => 'x@example.org',
+				'origin'      => 'collaborator',
+				'key_suffix'  => iworks_iworks_license_gate_accounts::get_collaborator_id( $user_id ),
+			)
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert(
+			$wpdb->iworks_license_gate_sites,
+			array(
+				'site_url'   => 'https://example.org/delete-me/',
+				'title'      => 'Delete Me',
+				'user_id'    => $user_id,
+				'token'      => 'tok',
+				'status'     => 'active',
+				'created_at' => current_time( 'mysql' ),
+				'updated_at' => current_time( 'mysql' ),
+			)
+		);
+		$site_id = intval( $wpdb->insert_id );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert(
+			$wpdb->iworks_license_gate_license_sites,
+			array(
+				'license_id' => $generated['id'],
+				'site_id'    => $site_id,
+				'created_at' => current_time( 'mysql' ),
+			)
+		);
+		// Refuse to delete the purchased one.
+		$_POST = array(
+			'iworks_license_gate_action' => 'delete_license',
+			'license_id'                 => $purchased['id'],
+			'iwlg_section'               => 'licenses',
+			'_wpnonce'                   => $nonce,
+		);
+		$_REQUEST = $_POST;
+		try {
+			$this->portal_private( 'action_delete_license' );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertSame( self::REDIRECT_EXCEPTION, $e->getMessage() );
+		}
+		$this->assertStringContainsString( 'iwlg-sub=error', $this->redirect );
+		// Delete the generated one: license, connector row gone; the
+		// site row stays in the user's list.
+		$_POST = array(
+			'iworks_license_gate_action' => 'delete_license',
+			'license_id'                 => $generated['id'],
+			'iwlg_section'               => 'licenses',
+			'_wpnonce'                   => $nonce,
+		);
+		$_REQUEST = $_POST;
+		try {
+			$this->portal_private( 'action_delete_license' );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertSame( self::REDIRECT_EXCEPTION, $e->getMessage() );
+		}
+		$this->assertStringContainsString( 'iwlg-sub=license_deleted', $this->redirect );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertNull( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->iworks_license_gate_licenses} WHERE id = %d", $generated['id'] ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 0, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_license_sites} WHERE license_id = %d", $generated['id'] ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 1, intval( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->iworks_license_gate_sites} WHERE id = %d", $site_id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$licenses->delete_product( $product_id );
 	}
 
@@ -373,8 +599,16 @@ class TestCollaborator extends WP_UnitTestCase {
 			)
 		);
 		$html = $this->portal_private( 'render_section_subscriptions' );
-		$this->assertStringContainsString( 'iworks-license-gate-generate', $html );
+		// Subscriptions lists purchased licenses only; generated
+		// licenses (and generation) live in the Licenses section.
+		$this->assertStringNotContainsString( 'generate_license', $html );
+		$this->assertStringNotContainsString( 'Collab Render', $html );
+		$this->assertStringContainsString( 'You have no subscriptions yet.', $html );
+		// The Licenses section shows the generated license and the
+		// generate dialog.
+		$html = $this->portal_private( 'render_section_licenses' );
 		$this->assertStringContainsString( 'generate_license', $html );
+		$this->assertStringContainsString( 'iwlg-generate-license-dialog', $html );
 		$this->assertStringContainsString( 'set_license_expiry', $html );
 		$this->assertStringContainsString( 'type="date"', $html );
 		// A plain customer sees neither form.

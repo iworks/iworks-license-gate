@@ -551,67 +551,82 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
       `?iwlg-section=` slug (`SECTIONS` const): **Licenses** (collaborators
       only, prepended to the menu and the default section for them: the free
       licenses they generated, `origin='collaborator'` filtered from
-      `get_licenses_with_products()`, with the product picker + generate form
-      and per-license expiry controls; non-collaborators are redirected to
-      the Subscriptions renderer), **Subscriptions** (default for everyone
-      else; all
-      licenses of the current user matched by `user_id` **or** `owner_email` —
-      the email is the join key, so licenses created before the account existed
-      or anonymized by the privacy eraser are still visible — with key, status,
-      expiry and activations), **Websites** (all sites of the user from the
-      `sites` table + "Add website" form: URL only — the title is fetched from
-      the remote page `<title>` via `fetch_site()`; availability is checked
-      with `wp_safe_remote_get()`, an unreachable-but-valid host is added with
-      the `unverified` status and re-checked on the daily cron
-      (`recheck_unverified_sites()`, now over the `sites` table, syncing the
-      activations rows too); fully unresolvable hosts are rejected by
-      `wp_http_validate_url()` with an inline error), **Downloads** (active
-      licenses only; protected ZIP stream via nonce'd
-      `?iwlg-download=<product_id>&_wpnonce=…`, `Content-Type: application/zip`,
-      `get_product_file_path()`), **Orders** and **Payments** (derived from
-      license rows: `payment_reference` / `subscription_id`), **Billing Data**
-      (address book CRUD in user meta `_iw_license_gate_billing`, edit via
-      `?iwlg-billing-edit=<id>`; **VAT / Tax ID is the first field** and is
-      checksum-validated as a Polish NIP when the site locale is `pl_PL`
-      (`invalid-nip` notice). On pl_PL sites a **"Fetch Data"** button next
-      to the VAT field calls the `iwlg_fetch_vat` AJAX endpoint
-      (nonce-checked, logged-in only), which validates the NIP checksum and
-      queries the **MF VAT white list** (`wykazpodatnikowvat.mf.gov.pl`,
-      moved from the retired `wl-api.mf.gov.pl` on 2026-10-15; NIP is the only
-      user-controlled URL part); the response fills/overwrites name, street,
-      postal code and city in the form (inline JS, loading + error states)., **Settings** (profile data via
-      `wp_update_user()`; the **email address is read-only** — licenses match by
-      `owner_email`, so it must not change; "Change password" links to
-      `wp-admin/profile.php#password`). Per-section status notices via
-      `?iwlg-website=…`, `?iwlg-billing=…`, `?iwlg-settings=…`. All POST actions
-      (`deactivate_site`, `resend_key`, `add_website`, `save_billing`,
-      `delete_billing`, `save_settings`, `generate_license`,
-      `set_license_expiry`) verify
-      `wp_verify_nonce( 'iworks-license-gate-portal' )` and ownership checks
-      (same user_id-or-email rule). Action forms carry a hidden
-      `iwlg_section` field so `redirect_to_section()` returns the user to
-      the section the form was submitted from (e.g. after generating a
-      license from the Licenses section). "Log out" link at the bottom of every
-      section; legacy `/my-licenses/` 301-redirects to the portal's
-      subscriptions section. The portal fills the page container (100% width;
-      menu collapses to horizontal tabs under 600px). **Sites are standalone
-      entities**: a user can add any number of websites (stored in the
-      `sites` table, DB v4); the site is connected to the first active
-      subscription without a site via the `license_sites` connector table —
-      with no free subscription it is stored **unconnected** (product "—",
-      no Deactivate button). Re-adding revives and re-checks the site.
-      Deactivating removes the connector row and deactivates the matching
-      `activations` row (the site stays in the list). Each site can be
-      **edited** in the Websites section (`edit_website` action): name and
-      address; changing the address re-validates, re-checks the site and
-      syncs the matching activations row (URL re-fetched from the page
-      title unless a custom name was typed). The portal hides internal
-      data (`Added` timestamps are admin/stats only). Site URLs in both
-      tables link out in a new tab (`target="_blank" rel="noopener"`).
-      The `title` column
-      stores the website name, fetched automatically from the remote page's
-      `<title>` (via `fetch_site()`, shared with the availability check),
-      shown in the Websites and Subscriptions tables.
+      `get_licenses_with_products()`; header row (`h2` + "+ Generate
+      license" button) opening the generate `<dialog>` — product
+      required, website **optional** (no site → the license is created
+      in the `waiting` status); with a site it is upserted via the
+      shared `upsert_user_site()` helper (extracted from
+      `action_add_website()`) and connected in `license_sites`
+      (previous connection replaced); per-license expiry
+      controls; delete via the `delete_license` action (collaborator-origin
+        - owned only; removes connector rows + activations + the license
+          row, the site row stays) with a JS confirm dialog (listing the
+          license key, connected site and owner email); **waiting
+          licenses** get a globe icon opening the `connect_license_site`
+          dialog — a reachable site activates the license, an
+          unreachable one is connected + flagged (`website_unverified`
+          notice) until re-checked; non-collaborators
+          are redirected to the Subscriptions renderer), **Subscriptions**
+          (default for everyone else; header `h2`, lists only — generation
+          lives in the Licenses section; all
+
+        licenses of the current user matched by `user_id` **or** `owner_email` —
+        the email is the join key, so licenses created before the account existed
+        or anonymized by the privacy eraser are still visible — with key, status,
+        expiry and activations), **Websites** (all sites of the user from the
+        `sites` table + "Add website" form: URL only — the title is fetched from
+        the remote page `<title>` via `fetch_site()`; availability is checked
+        with `wp_safe_remote_get()`, an unreachable-but-valid host is added with
+        the `unverified` status and re-checked on the daily cron
+        (`recheck_unverified_sites()`, now over the `sites` table, syncing the
+        activations rows too); fully unresolvable hosts are rejected by
+        `wp_http_validate_url()` with an inline error), **Downloads** (active
+        licenses only; protected ZIP stream via nonce'd
+        `?iwlg-download=<product_id>&_wpnonce=…`, `Content-Type: application/zip`,
+        `get_product_file_path()`), **Orders** and **Payments** (derived from
+        license rows: `payment_reference` / `subscription_id`), **Billing Data**
+        (address book CRUD in user meta `_iw_license_gate_billing`, edit via
+        `?iwlg-billing-edit=<id>`; **VAT / Tax ID is the first field** and is
+        checksum-validated as a Polish NIP when the site locale is `pl_PL`
+        (`invalid-nip` notice). On pl_PL sites a **"Fetch Data"** button next
+        to the VAT field calls the `iwlg_fetch_vat` AJAX endpoint
+        (nonce-checked, logged-in only), which validates the NIP checksum and
+        queries the **MF VAT white list** (`wykazpodatnikowvat.mf.gov.pl`,
+        moved from the retired `wl-api.mf.gov.pl` on 2026-10-15; NIP is the only
+        user-controlled URL part); the response fills/overwrites name, street,
+        postal code and city in the form (inline JS, loading + error states)., **Settings** (profile data via
+        `wp_update_user()`; the **email address is read-only** — licenses match by
+        `owner_email`, so it must not change; "Change password" links to
+        `wp-admin/profile.php#password`). Per-section status notices via
+        `?iwlg-website=…`, `?iwlg-billing=…`, `?iwlg-settings=…`. All POST actions
+        (`deactivate_site`, `resend_key`, `add_website`, `save_billing`,
+        `delete_billing`, `save_settings`, `generate_license`,
+        `delete_license`, `connect_license_site`, `set_license_expiry`) verify
+        `wp_verify_nonce( 'iworks-license-gate-portal' )` and ownership checks
+        (same user_id-or-email rule). Action forms carry a hidden
+        `iwlg_section` field so `redirect_to_section()` returns the user to
+        the section the form was submitted from (e.g. after generating a
+        license from the Licenses section). "Log out" link at the bottom of every
+        section; legacy `/my-licenses/` 301-redirects to the portal's
+        subscriptions section. The portal fills the page container (100% width;
+        menu collapses to horizontal tabs under 600px). **Sites are standalone
+        entities**: a user can add any number of websites (stored in the
+        `sites` table, DB v4); the site is connected to the first active
+        subscription without a site via the `license_sites` connector table —
+        with no free subscription it is stored **unconnected** (product "—",
+        no Deactivate button). Re-adding revives and re-checks the site.
+        Deactivating removes the connector row and deactivates the matching
+        `activations` row (the site stays in the list). Each site can be
+        **edited** in the Websites section (`edit_website` action): name and
+        address; changing the address re-validates, re-checks the site and
+        syncs the matching activations row (URL re-fetched from the page
+        title unless a custom name was typed). The portal hides internal
+        data (`Added` timestamps are admin/stats only). Site URLs in both
+        tables link out in a new tab (`target="_blank" rel="noopener"`).
+        The `title` column
+        stores the website name, fetched automatically from the remote page's
+        `<title>` (via `fetch_site()`, shared with the availability check),
+        shown in the Websites and Subscriptions tables.
 - Styles: `assets/sass/frontend/portal.scss`. Portal buttons use the
   canonical block markup — primary submits wrapped in
   `<div class="wp-block-button">`, secondary actions (Deactivate, Resend

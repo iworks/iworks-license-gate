@@ -662,7 +662,7 @@ class TestPortalRender extends WP_UnitTestCase {
 		$items = $this->call_menu_items();
 		$this->assertCount( 8, $items );
 		$this->assertSame( 'licenses', array_key_first( $items ) );
-		$this->assertSame( 'Licenses', $items['licenses']['label'] );
+		$this->assertSame( 'Generated licenses', $items['licenses']['label'] );
 		$this->assertStringContainsString( 'iwlg-section=licenses', $items['licenses']['url'] );
 		// With a product available, the generate form renders.
 		( new iworks_iworks_license_gate_licenses() )->save_product(
@@ -672,9 +672,11 @@ class TestPortalRender extends WP_UnitTestCase {
 				'type' => 'plugin',
 			)
 		);
-		// The section dispatch renders the collaborator view.
+		// The section dispatch renders the collaborator view: header
+		// row with the generate button and the dialog.
 		$html = $this->render( 'render_section', 'licenses' );
-		$this->assertStringContainsString( 'iworks-license-gate-generate', $html );
+		$this->assertStringContainsString( 'iworks-license-gate-section-header', $html );
+		$this->assertStringContainsString( 'iwlg-generate-license', $html );
 		$this->assertStringContainsString( 'You have not generated any licenses yet.', $html );
 		wp_set_current_user( 0 );
 	}
