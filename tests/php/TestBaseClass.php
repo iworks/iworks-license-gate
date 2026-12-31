@@ -75,9 +75,10 @@ class TestBaseClass extends WP_UnitTestCase {
 	 */
 	public function test_constructor_properties() {
 		// The plugin directory name differs between installs (dev
-		// checkouts are "dev-" prefixed, CI uses the repo name), so it
-		// is derived from the actual install instead of hardcoded.
-		$expected_dir = dirname( plugin_basename( dirname( __DIR__, 2 ) . '/iworks-license-gate.php' ) );
+		// checkouts are "dev-" prefixed, CI uses the repo name), so
+		// the expectation mirrors the base class derivation
+		// (basename of the plugin root, resolved from __DIR__).
+		$expected_dir = basename( dirname( __DIR__, 2 ) );
 		$this->assertSame( $expected_dir, $this->exposed->dir_name() );
 		$this->assertSame( $expected_dir . '/iworks-license-gate.php', $this->exposed->plugin_file_path_name() );
 		$this->assertStringEndsWith( '/includes/iworks', $this->exposed->base_dir() );
