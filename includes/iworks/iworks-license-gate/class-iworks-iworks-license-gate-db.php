@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 24;
+	const DB_VERSION = 25;
 
 	/**
 	 * Array of database table names without prefix.
@@ -849,6 +849,24 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			if ( empty( $exists ) ) {
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN origin varchar(20) NOT NULL DEFAULT 'purchase'" );
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 25: optional free-flavor product display name — shown
+		 * on portal download rows for free packages (e.g. "Omnibus"
+		 * instead of "Omnibus Pro").
+		 */
+		$version_to_update = 25;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'products' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$exists = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'name_free' )
+			);
+			if ( empty( $exists ) ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN name_free varchar(190) NOT NULL DEFAULT ''" );
 			}
 			update_option( $this->_db_version, $version_to_update );
 		}

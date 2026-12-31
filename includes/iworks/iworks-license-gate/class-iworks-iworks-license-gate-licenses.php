@@ -1351,6 +1351,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$data          = array(
 			'slug'              => $slug,
 			'name'              => sanitize_text_field( $args['name'] ?? $slug ),
+			'name_free'         => sanitize_text_field( (string) ( $args['name_free'] ?? '' ) ),
 			'type'              => $type,
 			'flavor'            => $flavor,
 			'has_free'          => $has_free,
@@ -1404,7 +1405,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$inserted = $wpdb->insert(
 			$wpdb->iworks_license_gate_products,
 			$data,
-			array( '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s' )
+			array( '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to save the product.', 'iworks-license-gate' ) );

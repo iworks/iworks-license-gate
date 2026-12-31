@@ -537,6 +537,62 @@ class TestPortalRender extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Downloads: the product name opens the all-versions dialog
+	 * listing every published version whose package file exists;
+	 * drafts and missing files are not listed.
+	 */
+	public function test_render_section_downloads_versions_dialog() {
+		$this->log_in();
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = $licenses->save_product(
+			array(
+				'slug' => 'dlver',
+				'name' => 'DL Versions',
+				'type' => 'plugin',
+			)
+		);
+		$this->make_license( 'DLVERKEY00000001', $product_id );
+		foreach ( array( '1.2.3', '1.0.0', '2.0.0', '1.1.0' ) as $version ) {
+			$licenses->save_product_version(
+				array(
+					'product_id' => $product_id,
+					'version'    => $version,
+					'status'     => 'published',
+				)
+			);
+		}
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '9.9.9',
+				'status'     => 'draft',
+			)
+		);
+		$storage = get_temp_dir() . 'iwlg-portal-dl-storage';
+		$type_dir = $storage . '/plugin/dlver/paid';
+		if ( ! is_dir( $type_dir ) ) {
+			mkdir( $type_dir, 0755, true );
+		}
+		update_option( 'iworks_lg_storage_path', $storage );
+		file_put_contents( $type_dir . '/dlver.1.2.3.zip', 'zip' );
+		file_put_contents( $type_dir . '/dlver.1.0.0.zip', 'zip' );
+		// 1.1.0 is published but has no file; 2.0.0 gets one below.
+		file_put_contents( $type_dir . '/dlver.2.0.0.zip', 'zip' );
+		$html = $this->render( 'render_section_downloads' );
+		// The name cell opens the dialog.
+		$this->assertStringContainsString( 'class="iwlg-versions" data-product="' . $product_id . '"', $html );
+		$this->assertStringContainsString( 'iwlg-versions-dialog', $html );
+		// Published versions with a file on disk are listed.
+		$this->assertStringContainsString( 'v=1.2.3', $html );
+		$this->assertStringContainsString( 'v=1.0.0', $html );
+		$this->assertStringContainsString( 'v=2.0.0', $html );
+		// Published without a file, and drafts, are not.
+		$this->assertStringNotContainsString( 'v=1.1.0', $html );
+		$this->assertStringNotContainsString( 'v=9.9.9', $html );
+		delete_option( 'iworks_lg_storage_path' );
+	}
+
+	/**
 	 * Payments: references are shown, dash for missing ones.
 	 */
 	public function test_render_section_payments() {

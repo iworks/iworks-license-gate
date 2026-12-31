@@ -1205,6 +1205,13 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<td><input type="text" name="name" id="iwp-name" value="<?php echo esc_attr( $product['name'] ?? '' ); ?>" class="regular-text" required /></td>
 					</tr>
 					<tr>
+						<th><label for="iwp-name-free"><?php esc_html_e( 'Free flavor name', 'iworks-license-gate' ); ?></label></th>
+						<td>
+							<input type="text" name="name_free" id="iwp-name-free" value="<?php echo esc_attr( (string) ( $product['name_free'] ?? '' ) ); ?>" class="regular-text" />
+							<p class="description"><?php esc_html_e( 'Shown on portal download rows for the free package; e.g. "Omnibus" when the product name is "Omnibus Pro". Leave empty to use the name.', 'iworks-license-gate' ); ?></p>
+						</td>
+					</tr>
+					<tr>
 						<th><label for="iwp-slug"><?php esc_html_e( 'Slug', 'iworks-license-gate' ); ?></label></th>
 						<td>
 							<?php $existing_slug = (string) ( $product['slug'] ?? '' ); ?>
@@ -1816,6 +1823,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			array(
 				'id'                => isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0,
 				'name'              => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+				'name_free'         => isset( $_POST['name_free'] ) ? sanitize_text_field( wp_unslash( $_POST['name_free'] ) ) : '',
 				'slug'              => isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '',
 				'type'              => isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'plugin',
 				'flavor'            => isset( $_POST['flavor'] ) ? sanitize_key( wp_unslash( $_POST['flavor'] ) ) : 'paid',

@@ -227,6 +227,11 @@ Key facts:
   error stands. The public `/plugin` and `/version` endpoints answer
   `has_free`, and the client skips the site-mismatch suppression when it
   is set.
+- `name_free` display name (products table, db version 25) — optional,
+  editable on the product form ("Free flavor name"); shown on portal
+  download rows for **free-flavor** rows and free packages (e.g. "Omnibus"
+  when the product name is "Omnibus Pro"). Empty → the product name is
+  used.
 - Package-discovered fields (products table, db version 20):
   `description`, `author`, `requires` (WP), `requires_php`.
   `discover_package_data()` parses the standard plugin headers from the
@@ -594,7 +599,13 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
         row), cached per product + flavor as a one-hour transient
         (`iwlg_pkg_avail_<id>_<flavor>`, values 0/1) and flushed by
         `save_product()`, `save_product_version()`, `delete_product_version()`
-        and `delete_product()`. **Orders** and **Payments** (derived from
+        and `delete_product()`). The product name opens the **all-versions
+        dialog** (`iwlg-versions-dialog`, one per product): every published
+        version row lists a Download link per flavor whose package file is on
+        disk (direct `is_file()` check, no cache); the links carry
+        `&v=<version>` and the download handler validates `v` against the
+        published version rows of that product before serving.
+        **Orders** and **Payments** (derived from
         license rows: `payment_reference` / `subscription_id`), **Billing Data**
         (address book CRUD in user meta `_iw_license_gate_billing`, edit via
         `?iwlg-billing-edit=<id>`; **VAT / Tax ID is the first field** and is

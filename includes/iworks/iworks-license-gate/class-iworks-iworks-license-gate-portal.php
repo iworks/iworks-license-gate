@@ -1604,19 +1604,45 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			}
 		}
 		$product = $licenses->get_product( $product_id );
-		if ( $product && ! is_wp_error( $product ) && '' !== $collaborator ) {
-			$flavor = isset( $_GET['f'] ) ? sanitize_key( wp_unslash( $_GET['f'] ) ) : 'paid';
-			if ( ! in_array( $flavor, iworks_iworks_license_gate_licenses::FLAVORS, true ) ) {
-				wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
-			}
-			if ( 'free' === $flavor ) {
-				$free = $licenses->get_free_version( $product );
-				if ( ! $free ) {
+		if ( $product && ! is_wp_error( $product ) ) {
+			/**
+			 * A specific version may be requested (all-versions
+			 * dialog): it must be a published version row of this
+			 * product, and the package file check below still applies.
+			 */
+			$requested = '';
+			if ( isset( $_GET['v'] ) ) {
+				$requested = sanitize_text_field( wp_unslash( $_GET['v'] ) );
+				$valid     = false;
+				if ( preg_match( '/^[A-Za-z0-9._-]+$/', $requested ) ) {
+					foreach ( $licenses->get_product_versions( $product_id ) as $version_row ) {
+						if ( 'published' === $version_row['status'] && $version_row['version'] === $requested ) {
+							$valid = true;
+							break;
+						}
+					}
+				}
+				if ( ! $valid ) {
 					wp_die( esc_html__( 'The package file is not available. Please contact support.', 'iworks-license-gate' ), '', array( 'response' => 404 ) );
 				}
-				$product['version'] = $free['version'];
 			}
-			$product['flavor'] = $flavor;
+			if ( '' !== $collaborator ) {
+				$flavor = isset( $_GET['f'] ) ? sanitize_key( wp_unslash( $_GET['f'] ) ) : 'paid';
+				if ( ! in_array( $flavor, iworks_iworks_license_gate_licenses::FLAVORS, true ) ) {
+					wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
+				}
+				if ( 'free' === $flavor && '' === $requested ) {
+					$free = $licenses->get_free_version( $product );
+					if ( ! $free ) {
+						wp_die( esc_html__( 'The package file is not available. Please contact support.', 'iworks-license-gate' ), '', array( 'response' => 404 ) );
+					}
+					$requested = (string) $free['version'];
+				}
+				$product['flavor'] = $flavor;
+			}
+			if ( '' !== $requested ) {
+				$product['version'] = $requested;
+			}
 		}
 		$path = ( $product && ! is_wp_error( $product ) ) ? $licenses->get_product_file_path( $product ) : '';
 		if ( is_wp_error( $path ) ) {
@@ -2373,6 +2399,36 @@ If this was not you, you can safely ignore this message. No changes were made to
 				document.removeEventListener('keydown', onKey);
 				button.focus();
 			};
+			/**
+			 * Esc closes and restores focus; Tab is trapped between
+			 * the modal buttons. Declared as a variable (not an
+			 * inline named function) so close() can remove it.
+			 */
+			var onKey = function(e) {
+				if ('Escape' === e.key) {
+					close();
+					return;
+				}
+				if ('Tab' !== e.key) {
+					return;
+				}
+				// Keep focus inside the modal.
+				var focusable = modal.querySelectorAll('button');
+				var first = focusable[0];
+				var last = focusable[focusable.length - 1];
+				if (e.shiftKey) {
+					if (document.activeElement === first) {
+						e.preventDefault();
+						last.focus();
+					}
+					return;
+				}
+				if (document.activeElement === last) {
+					e.preventDefault();
+					first.focus();
+				}
+			};
+			document.addEventListener('keydown', onKey);
 			// The safe action gets focus first: Enter must not delete.
 			modal.querySelector('.iwlg-confirm-cancel').focus();
 			var messageEl = modal.querySelector('.iwlg-confirm-message');
@@ -2382,6 +2438,8 @@ If this was not you, you can safely ignore this message. No changes were made to
 			 */
 			var detailsEl = document.createElement('div');
 			detailsEl.className = 'iwlg-confirm-details';
+			detailsEl.id = 'iwlg-confirm-details';
+			modal.querySelector('[role=alertdialog]').setAttribute('aria-describedby', 'iwlg-confirm-details');
 			var addDetail = function(text) {
 				var line = document.createElement('span');
 				line.className = 'iwlg-confirm-detail';
@@ -2415,30 +2473,6 @@ If this was not you, you can safely ignore this message. No changes were made to
 			modal.querySelector('.iwlg-confirm-ok').addEventListener('click', function() {
 				close();
 				button.form.submit();
-			});
-			document.addEventListener('keydown', function onKey(e) {
-				if ('Escape' === e.key) {
-					close();
-					return;
-				}
-				if ('Tab' !== e.key) {
-					return;
-				}
-				// Keep focus inside the modal.
-				var focusable = modal.querySelectorAll('button');
-				var first = focusable[0];
-				var last = focusable[focusable.length - 1];
-				if (e.shiftKey) {
-					if (document.activeElement === first) {
-						e.preventDefault();
-						last.focus();
-					}
-					return;
-				}
-				if (document.activeElement === last) {
-					e.preventDefault();
-					first.focus();
-				}
 			});
 		});
 	});
@@ -2693,6 +2727,34 @@ If this was not you, you can safely ignore this message. No changes were made to
 			});
 		});
 	}
+	/**
+	 * All-versions dialogs: one per product, opened by the product
+	 * name in the downloads table.
+	 */
+	document.querySelectorAll('#iwlg-portal .iwlg-versions-dialog').forEach(function(dialog) {
+		dialogSetup(dialog);
+		var pid = dialog.dataset.product;
+		document.querySelectorAll('#iwlg-portal .iwlg-versions[data-product="' + pid + '"]').forEach(function(button) {
+			button.addEventListener('click', function() {
+				/**
+				 * Only the flavor of the clicked row: rows of the other
+				 * flavor are hidden, and the Package column becomes
+				 * redundant so it is hidden too.
+				 */
+				var flavor = button.dataset.flavor || '';
+				dialog.classList.toggle('iwlg-single-flavor', flavor !== '');
+				dialog.querySelectorAll('tbody tr').forEach(function(tr) {
+					tr.hidden = false;
+					if (flavor !== '') {
+						if (tr.dataset.flavor !== flavor) {
+							tr.hidden = true;
+						}
+					}
+				});
+				dialog.showModal();
+			});
+		});
+	});
 })();
 </script>
 		<?php
@@ -3409,7 +3471,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 							<th><?php esc_html_e( 'Site', 'iworks-license-gate' ); ?></th>
 							<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
 							<th><?php esc_html_e( 'Last check', 'iworks-license-gate' ); ?></th>
-							<th></th>
+							<th><span class="iwlg-sr-only"><?php esc_html_e( 'Actions', 'iworks-license-gate' ); ?></span></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -3564,7 +3626,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 					<th><?php esc_html_e( 'Website', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
 					<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
-					<th></th>
+					<th><span class="iwlg-sr-only"><?php esc_html_e( 'Actions', 'iworks-license-gate' ); ?></span></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -3590,7 +3652,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 									</button>
 								</form>
 							<?php endif; ?>
-							<button type="button" class="iworks-license-gate-icon iworks-license-gate-button iwlg-edit-website" role="button" aria-label="<?php esc_attr_e( 'Edit website', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Edit', 'iworks-license-gate' ); ?>" data-site="<?php echo esc_attr( '' !== (string) $site['title'] ? $site['title'] : $site['site_url'] ); ?>" data-title="<?php echo esc_attr( (string) $site['title'] ); ?>" data-url="<?php echo esc_attr( (string) $site['site_url'] ); ?>" data-site-id="<?php echo esc_attr( $site['id'] ); ?>">
+							<button type="button" class="iworks-license-gate-icon iworks-license-gate-button iwlg-edit-website" aria-label="<?php esc_attr_e( 'Edit website', 'iworks-license-gate' ); ?>" title="<?php esc_attr_e( 'Edit', 'iworks-license-gate' ); ?>" data-site="<?php echo esc_attr( '' !== (string) $site['title'] ? $site['title'] : $site['site_url'] ); ?>" data-title="<?php echo esc_attr( (string) $site['title'] ); ?>" data-url="<?php echo esc_attr( (string) $site['site_url'] ); ?>" data-site-id="<?php echo esc_attr( $site['id'] ); ?>">
 									<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M11.3 2.2a1.5 1.5 0 0 1 2.1 2.1L5.6 12.1l-3 .9.9-3 7.8-7.8ZM9.9 3.6l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
 							</button>
 						</td>
@@ -3740,7 +3802,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 					<?php if ( '' !== $collaborator ) : ?>
 						<th><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th>
 					<?php endif; ?>
-					<th></th>
+					<th><span class="iwlg-sr-only"><?php esc_html_e( 'Actions', 'iworks-license-gate' ); ?></span></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -3763,7 +3825,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 					}
 					?>
 					<tr>
-						<td><?php echo esc_html( $product['name'] ); ?></td>
+						<td><button type="button" class="iwlg-versions" data-product="<?php echo esc_attr( $id ); ?>" data-flavor="<?php echo esc_attr( $row['flavor'] ); ?>"><?php echo esc_html( 'free' === $row['flavor'] && '' !== (string) ( $product['name_free'] ?? '' ) ? (string) $product['name_free'] : (string) $product['name'] ); ?></button></td>
 						<td><?php echo esc_html( $product['type'] ); ?></td>
 						<td><?php echo esc_html( '' !== $row['version'] ? $row['version'] : '—' ); ?></td>
 						<?php if ( '' !== $collaborator ) : ?>
@@ -3778,6 +3840,89 @@ If this was not you, you can safely ignore this message. No changes were made to
 				<?php endforeach; ?>
 			</tbody>
 		</table>
+		<?php
+		/**
+		 * One "all versions" dialog per product: the name cell opens
+		 * it. Each published version lists a download link for every
+		 * flavor whose package file is actually on disk.
+		 */
+		$dialog_products = array();
+		foreach ( $products as $row ) {
+			$pid = intval( $row['product']['id'] );
+			if ( ! isset( $dialog_products[ $pid ] ) ) {
+				$dialog_products[ $pid ] = $row['product'];
+			}
+		}
+		$flavors = '' !== $collaborator ? iworks_iworks_license_gate_licenses::FLAVORS : array( 'paid' );
+		foreach ( $dialog_products as $pid => $product ) :
+			$rows = array();
+			foreach ( $licenses->get_product_versions( $pid ) as $version_row ) {
+				if ( 'published' !== $version_row['status'] ) {
+					continue;
+				}
+				foreach ( $flavors as $flavor ) {
+					$check            = $product;
+					$check['flavor']  = $flavor;
+					$check['version'] = (string) $version_row['version'];
+					$path             = $licenses->get_product_file_path( $check );
+					if ( is_wp_error( $path ) || ! is_file( $path ) || ! is_readable( $path ) ) {
+						continue;
+					}
+					$rows[] = array(
+						'version' => (string) $version_row['version'],
+						'date'    => (string) ( $version_row['publish_date'] ?? '' ),
+						'flavor'  => $flavor,
+					);
+				}
+			}
+			if ( empty( $rows ) ) {
+				continue;
+			}
+			?>
+			<dialog class="iworks-license-gate-dialog iwlg-versions-dialog" data-product="<?php echo esc_attr( $pid ); ?>">
+				<h3><?php echo esc_html( (string) $product['name'] ); ?></h3>
+				<p><?php esc_html_e( 'All published versions with a package available.', 'iworks-license-gate' ); ?></p>
+				<table class="iwlg-versions-table">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Version', 'iworks-license-gate' ); ?></th>
+							<th><?php esc_html_e( 'Published', 'iworks-license-gate' ); ?></th>
+							<th class="iwlg-versions-flavor"><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th>
+							<th><span class="iwlg-sr-only"><?php esc_html_e( 'Download', 'iworks-license-gate' ); ?></span></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $rows as $row ) : ?>
+							<?php
+							$url = add_query_arg(
+								array(
+									'iwlg-download' => $pid,
+									'f'             => $row['flavor'],
+									'v'             => $row['version'],
+								),
+								$this->get_portal_permalink()
+							);
+							if ( '' !== $collaborator ) {
+								$url = add_query_arg( 'k', $collaborator, $url );
+								$url = wp_nonce_url( $url, 'iworks-license-gate-download-' . $pid . '-' . $collaborator );
+							} else {
+								$url = wp_nonce_url( $url, 'iworks-license-gate-download-' . $pid );
+							}
+							?>
+							<tr data-flavor="<?php echo esc_attr( $row['flavor'] ); ?>">
+								<td><?php echo esc_html( $row['version'] ); ?></td>
+								<td><?php echo esc_html( '' !== $row['date'] ? $row['date'] : '—' ); ?></td>
+								<td class="iwlg-versions-flavor"><?php echo esc_html( 'free' === $row['flavor'] ? _x( 'Free', 'package flavor', 'iworks-license-gate' ) : _x( 'Paid', 'package flavor', 'iworks-license-gate' ) ); ?></td>
+								<td><a class="iworks-license-gate-button iworks-license-gate-download-button" href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'Download', 'iworks-license-gate' ); ?></a></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<div class="iworks-license-gate-dialog-buttons">
+					<button type="button" class="iwlg-dialog-cancel iwlg-dialog-primary"><?php esc_html_e( 'Close', 'iworks-license-gate' ); ?></button>
+				</div>
+			</dialog>
+		<?php endforeach; ?>
 		<?php
 		return (string) ob_get_clean();
 	}

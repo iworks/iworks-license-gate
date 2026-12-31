@@ -96,8 +96,9 @@
 						var(--wp--preset--color--contrast, #000000bf) 85%,
 						transparent
 					);
-					outline: 1px dotted currentColor;
-					outline-offset: -4px;
+					outline: 2px solid
+						var(--wp--preset--color--accent-1, #3355ff);
+					outline-offset: 2px;
 				}
 			}
 		}
@@ -155,6 +156,38 @@
 		border-left: 4px solid #dc3232;
 	}
 
+	// Visually hidden, still announced (sr-only).
+	.iwlg-sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	// Visible keyboard focus everywhere in the portal; the specific
+	// component rules above/below only refine it.
+	:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+		outline: 2px solid var(--wp--preset--color--accent-1, #3355ff);
+		outline-offset: 2px;
+	}
+
+	// Respect reduced-motion preferences: kill transitions and the
+	// busy-spinner animation.
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+			scroll-behavior: auto !important;
+		}
+	}
+
 	.iworks-license-gate-dialog {
 		border: 1px solid var(--wp--preset--color--base, #fff);
 		border-radius: 10px;
@@ -185,6 +218,102 @@
 
 			button {
 				margin: 0;
+				padding: 0.45rem 1.25rem;
+				border-radius: var(--scm-button-border-radius, 10px);
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				cursor: pointer;
+			}
+		}
+	}
+
+	// The all-versions dialog: rendered next to the downloads table
+	// (not inside it), so it lives at the account level. When only one
+	// flavor is shown, the Package column is redundant and hidden.
+	.iwlg-versions-dialog {
+		min-width: min(30rem, calc(100vw - 3rem));
+
+		// Download links get a quiet outlined pill here — the accent
+		// (primary) look belongs to the dialog's Close button, not to
+		// the per-row download.
+		.iworks-license-gate-download-button {
+			display: inline-block;
+			padding: 0.35rem 1.1rem;
+			border: 1px solid
+				color-mix(
+					in srgb,
+					var(--wp--preset--color--accent-6, #a7aaad) 60%,
+					transparent
+				);
+			border-radius: var(--scm-button-border-radius, 10px);
+			background: transparent;
+			color: inherit;
+			font-size: var(--wp--preset--font-size--small, 0.875rem);
+			font-weight: 500;
+			text-decoration: none;
+			white-space: nowrap;
+			cursor: pointer;
+
+			&:hover {
+				text-decoration: none;
+				border-color: var(--wp--preset--color--accent-1, #3355ff);
+				color: var(--wp--preset--color--accent-1, #3355ff);
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--wp--preset--color--accent-1, #3355ff);
+				outline-offset: 2px;
+			}
+		}
+
+		// Close is the primary action and sits on the right.
+		.iworks-license-gate-dialog-buttons .iwlg-dialog-primary {
+			margin-inline-start: auto;
+			border: none;
+			background: var(--wp--preset--color--accent-1, #3355ff);
+			color: #fff;
+			font-weight: 600;
+			cursor: pointer;
+
+			&:hover {
+				opacity: 0.85;
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--wp--preset--color--accent-1, #3355ff);
+				outline-offset: 2px;
+			}
+		}
+
+		&.iwlg-single-flavor .iwlg-versions-flavor {
+			display: none;
+		}
+
+		.iwlg-versions-table {
+			width: 100%;
+			border-collapse: collapse;
+			font-size: var(--wp--preset--font-size--small, 0.875rem);
+
+			th,
+			td {
+				padding: 0.4rem 0.5rem;
+				text-align: start;
+				border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+			}
+
+			th {
+				font-weight: 700;
+			}
+
+			tbody tr:nth-child(odd) td {
+				background: color-mix(
+					in srgb,
+					var(--wp--preset--color--accent-6, #a7aaad) 8%,
+					transparent
+				);
+			}
+
+			tr:last-child td {
+				border-bottom: none;
 			}
 		}
 	}
@@ -484,7 +613,8 @@
 				}
 
 				&:focus-visible {
-					outline: 1px dotted currentColor;
+					outline: 2px solid
+						var(--wp--preset--color--accent-1, #3355ff);
 					outline-offset: -2px;
 				}
 
@@ -1097,6 +1227,15 @@
 				font-weight: 700;
 			}
 
+			// Zebra striping: odd rows get a subtle tint.
+			tbody tr:nth-child(odd) td {
+				background: color-mix(
+					in srgb,
+					var(--wp--preset--color--accent-6, #a7aaad) 8%,
+					transparent
+				);
+			}
+
 			form {
 				margin: 0;
 			}
@@ -1105,7 +1244,9 @@
 			// compact bordered pill (same shape as the section-header
 			// buttons).
 			.iworks-license-gate-download-button {
-				display: inline-block;
+				display: block;
+				width: fit-content;
+				margin-inline-start: auto;
 				padding: 0.3rem 0.9rem;
 				border: 1px solid currentColor;
 				border-radius: var(--scm-button-border-radius, 10px);
@@ -1120,6 +1261,29 @@
 				&:hover {
 					background: rgba(0, 0, 0, 0.05);
 					text-decoration: none;
+				}
+			}
+
+			// Product name opens the all-versions dialog: styled as a
+			// quiet link so the table stays readable.
+			.iwlg-versions {
+				padding: 0;
+				border: none;
+				background: none;
+				color: inherit;
+				font: inherit;
+				text-align: start;
+				cursor: pointer;
+
+				&:hover {
+					text-decoration: underline;
+					color: var(--wp--preset--color--accent-1, #3355ff);
+				}
+
+				&:focus-visible {
+					outline: 2px solid
+						var(--wp--preset--color--accent-1, #3355ff);
+					outline-offset: 2px;
 				}
 			}
 
