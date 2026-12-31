@@ -43,6 +43,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * @var string[]
 	 */
 	const SECTIONS = array(
+		'licenses',
 		'subscriptions',
 		'websites',
 		'downloads',
@@ -1706,9 +1707,16 @@ If this was not you, you can safely ignore this message. No changes were made to
 			echo $this->render_busy_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal method, fully escaped.
 			return (string) ob_get_clean();
 		}
-		$section = isset( $_GET['iwlg-section'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-section'] ) ) : 'subscriptions'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$section = isset( $_GET['iwlg-section'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-section'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $section ) {
+			/**
+			 * Collaborators land on their generated licenses; everyone
+			 * else on the subscriptions overview.
+			 */
+			$section = $this->is_collaborator() ? 'licenses' : 'subscriptions';
+		}
 		if ( ! in_array( $section, self::SECTIONS, true ) ) {
-			$section = 'subscriptions';
+			$section = $this->is_collaborator() ? 'licenses' : 'subscriptions';
 		}
 		echo '<div class="iworks-license-gate-account">';
 		echo '<div class="iworks-license-gate-account-side">';
@@ -2341,35 +2349,45 @@ If this was not you, you can safely ignore this message. No changes were made to
 				)
 			);
 		};
-		$items = array(
-			'subscriptions' => array(
-				'label' => __( 'Subscriptions', 'iworks-license-gate' ),
-				'icon'  => $icon( '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.5-2.5 1.8-2.5.8-2.5 1.8 1 1.7 2.5 1.7 2.5-.7 2.5-1.7"/>' ),
-			),
-			'websites'      => array(
-				'label' => __( 'Websites', 'iworks-license-gate' ),
-				'icon'  => $icon( '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>' ),
-			),
-			'downloads'     => array(
-				'label' => __( 'Downloads', 'iworks-license-gate' ),
-				'icon'  => $icon( '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/>' ),
-			),
-			'orders'        => array(
-				'label' => __( 'Orders', 'iworks-license-gate' ),
-				'icon'  => $icon( '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>' ),
-			),
-			'billing'       => array(
-				'label' => __( 'Billing Data', 'iworks-license-gate' ),
-				'icon'  => $icon( '<path d="M4 10l8-6 8 6v9a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z"/>' ),
-			),
-			'settings'      => array(
-				'label' => __( 'Profile', 'iworks-license-gate' ),
-				'icon'  => $icon( '<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1m0-12.8l-2.1 2.1M7.7 16.3l-2.1 2.1"/>' ),
-			),
-			'payments'      => array(
-				'label' => __( 'Payments', 'iworks-license-gate' ),
-				'icon'  => $icon( '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>' ),
-			),
+		$items = array();
+		/**
+		 * Collaborators get a "Licenses" section first: the licenses
+		 * they generated, one page instead of a needle in the
+		 * subscriptions haystack.
+		 */
+		if ( $this->is_collaborator() ) {
+			$items['licenses'] = array(
+				'label' => __( 'Licenses', 'iworks-license-gate' ),
+				'icon'  => $icon( '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M4 12h16M8 8V6a2 2 0 012-2h4a2 2 0 012 2v2"/>' ),
+			);
+		}
+		$items['subscriptions'] = array(
+			'label' => __( 'Subscriptions', 'iworks-license-gate' ),
+			'icon'  => $icon( '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1 1-1.7 2.5-1.7s2.5.7 2.5 1.7-1 1.5-2.5 1.8-2.5.8-2.5 1.8 1 1.7 2.5 1.7 2.5-.7 2.5-1.7"/>' ),
+		);
+		$items['websites']      = array(
+			'label' => __( 'Websites', 'iworks-license-gate' ),
+			'icon'  => $icon( '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>' ),
+		);
+		$items['downloads']     = array(
+			'label' => __( 'Downloads', 'iworks-license-gate' ),
+			'icon'  => $icon( '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/>' ),
+		);
+		$items['orders']        = array(
+			'label' => __( 'Orders', 'iworks-license-gate' ),
+			'icon'  => $icon( '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>' ),
+		);
+		$items['billing']       = array(
+			'label' => __( 'Billing Data', 'iworks-license-gate' ),
+			'icon'  => $icon( '<path d="M4 10l8-6 8 6v9a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z"/>' ),
+		);
+		$items['settings']      = array(
+			'label' => __( 'Profile', 'iworks-license-gate' ),
+			'icon'  => $icon( '<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1m0-12.8l-2.1 2.1M7.7 16.3l-2.1 2.1"/>' ),
+		);
+		$items['payments']      = array(
+			'label' => __( 'Payments', 'iworks-license-gate' ),
+			'icon'  => $icon( '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>' ),
 		);
 		foreach ( $items as $slug => $item ) {
 			$items[ $slug ]['url'] = add_query_arg( 'iwlg-section', $slug, $base );
@@ -2603,6 +2621,9 @@ If this was not you, you can safely ignore this message. No changes were made to
 			);
 		}
 		switch ( $section ) {
+			case 'licenses':
+				echo $this->render_section_licenses(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
+				break;
 			case 'websites':
 				echo $this->render_section_websites(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- internal, escaped.
 				break;
@@ -2646,6 +2667,85 @@ If this was not you, you can safely ignore this message. No changes were made to
 			$rows[]             = $license;
 		}
 		return $rows;
+	}
+
+	/**
+	 * Licenses section (collaborators only): the free licenses the
+	 * collaborator generated, with the generate form and expiry
+	 * controls on one page.
+	 *
+	 * @since 1.0.0
+	 * @return string
+	 */
+	private function render_section_licenses(): string {
+		if ( ! $this->is_collaborator() ) {
+			return $this->render_section_subscriptions();
+		}
+		$licenses = $this->get_licenses();
+		if ( ! $licenses ) {
+			return '';
+		}
+		ob_start();
+		/**
+		 * Status notes for the collaborator actions (generate license,
+		 * change generated-license expiry).
+		 */
+		$sub_status = isset( $_GET['iwlg-sub'] ) ? sanitize_key( wp_unslash( $_GET['iwlg-sub'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$sub_notes  = array(
+			'generated'      => array( 'iworks-license-gate-notice', __( 'New license generated.', 'iworks-license-gate' ) ),
+			'expiry'         => array( 'iworks-license-gate-notice', __( 'License expiry date changed.', 'iworks-license-gate' ) ),
+			'expiry_invalid' => array( 'iworks-license-gate-error', __( 'Please enter a valid future expiry date.', 'iworks-license-gate' ) ),
+			'error'          => array( 'iworks-license-gate-error', __( 'Something went wrong. Please try again.', 'iworks-license-gate' ) ),
+		);
+		if ( $sub_status && isset( $sub_notes[ $sub_status ] ) ) {
+			printf(
+				'<p class="%1$s">%2$s</p>',
+				esc_attr( $sub_notes[ $sub_status ][0] ),
+				esc_html( $sub_notes[ $sub_status ][1] )
+			);
+		}
+		/**
+		 * Generate a new free license for any product; the key ends
+		 * with the collaborator's static ID.
+		 */
+		$products = $licenses->get_products();
+		if ( ! empty( $products ) ) {
+			?>
+			<form method="post" class="iworks-license-gate-generate">
+				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
+				<input type="hidden" name="iworks_license_gate_action" value="generate_license" />
+				<input type="hidden" name="iwlg_section" value="licenses" />
+				<label class="screen-reader-text" for="iwlg-generate-product"><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></label>
+				<select name="product_id" id="iwlg-generate-product">
+					<?php foreach ( $products as $product ) : ?>
+						<option value="<?php echo esc_attr( $product['id'] ); ?>"><?php echo esc_html( sprintf( '%s (%s)', $product['name'], $product['slug'] ) ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Generate license', 'iworks-license-gate' ); ?></button></div>
+			</form>
+			<?php
+		}
+		$generated = array_values(
+			array_filter(
+				$this->get_licenses_with_products(),
+				static function ( $license ) {
+					return 'collaborator' === ( $license['origin'] ?? '' );
+				}
+			)
+		);
+		if ( empty( $generated ) ) {
+			printf(
+				'<div class="iworks-license-gate-empty"><p>%s</p></div>',
+				esc_html__( 'You have not generated any licenses yet.', 'iworks-license-gate' )
+			);
+			return (string) ob_get_clean();
+		}
+		global $wpdb;
+		$c_table = $licenses->get_db()->get_table( 'license_sites' );
+		foreach ( $generated as $license ) {
+			$this->render_license( $licenses, $license, $c_table, 'licenses' );
+		}
+		return (string) ob_get_clean();
 	}
 
 	/**
@@ -2765,9 +2865,10 @@ If this was not you, you can safely ignore this message. No changes were made to
 	 * @param iworks_iworks_license_gate_licenses $licenses Licenses service.
 	 * @param array                               $license  License row (+ product).
 	 * @param string                              $c_table  License-site connector table name.
+	 * @param string                              $section  Portal section slug.
 	 * @return void
 	 */
-	private function render_license( iworks_iworks_license_gate_licenses $licenses, array $license, string $c_table ) {
+	private function render_license( iworks_iworks_license_gate_licenses $licenses, array $license, string $c_table, string $section = 'subscriptions' ) {
 		global $wpdb;
 		$product = $license['product'];
 		$items   = (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -2818,7 +2919,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 											<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
 											<input type="hidden" name="iworks_license_gate_action" value="deactivate_site" />
 											<input type="hidden" name="site_id" value="<?php echo esc_attr( $item['id'] ); ?>" />
-											<input type="hidden" name="iwlg_section" value="subscriptions" />
+											<input type="hidden" name="iwlg_section" value="<?php echo esc_attr( $section ); ?>" />
 											<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Deactivate', 'iworks-license-gate' ); ?></button></div>
 										</form>
 									<?php endif; ?>
@@ -2832,6 +2933,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 				<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
 				<input type="hidden" name="iworks_license_gate_action" value="resend_key" />
 				<input type="hidden" name="license_id" value="<?php echo esc_attr( $license['id'] ); ?>" />
+				<input type="hidden" name="iwlg_section" value="<?php echo esc_attr( $section ); ?>" />
 				<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Resend key by email', 'iworks-license-gate' ); ?></button></div>
 			</form>
 			<?php if ( 'collaborator' === ( $license['origin'] ?? '' ) ) : ?>
@@ -2839,7 +2941,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 					<?php wp_nonce_field( 'iworks-license-gate-portal' ); ?>
 					<input type="hidden" name="iworks_license_gate_action" value="set_license_expiry" />
 					<input type="hidden" name="license_id" value="<?php echo esc_attr( $license['id'] ); ?>" />
-					<input type="hidden" name="iwlg_section" value="subscriptions" />
+					<input type="hidden" name="iwlg_section" value="<?php echo esc_attr( $section ); ?>" />
 					<label for="iwlg-expiry-<?php echo esc_attr( $license['id'] ); ?>"><?php esc_html_e( 'Valid until', 'iworks-license-gate' ); ?></label>
 					<input type="date" name="expiry_date" id="iwlg-expiry-<?php echo esc_attr( $license['id'] ); ?>" value="<?php echo esc_attr( substr( (string) ( $license['expiry_date'] ?? '' ), 0, 10 ) ); ?>" required />
 					<div class="wp-block-button is-style-outline is-style-outline--2"><button type="submit" class="wp-block-button__link wp-element-button"><?php esc_html_e( 'Change expiry date', 'iworks-license-gate' ); ?></button></div>

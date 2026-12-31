@@ -639,6 +639,86 @@ class TestPortalRender extends WP_UnitTestCase {
 			$this->assertStringContainsString( 'iwlg-section=' . $slug, $items[ $slug ]['url'] );
 			$this->assertStringContainsString( '<svg', $items[ $slug ]['icon'] );
 		}
+		// Non-collaborators have no licenses entry at all.
+		$this->assertArrayNotHasKey( 'licenses', $items );
+		// Subscriptions come first.
+		$this->assertSame( 'subscriptions', array_key_first( $items ) );
+	}
+
+	/**
+	 * Collaborators get a "Licenses" menu item first; regular users
+	 * land on subscriptions by default, collaborators on licenses.
+	 */
+	public function test_collaborator_menu_and_default_section() {
+		$user_id = self::factory()->user->create(
+			array(
+				'user_email' => 'collab-render@example.org',
+				'user_login' => 'collabrender',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $user_id );
+		wp_get_current_user()->add_role( iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR );
+		$items = $this->call_menu_items();
+		$this->assertCount( 8, $items );
+		$this->assertSame( 'licenses', array_key_first( $items ) );
+		$this->assertSame( 'Licenses', $items['licenses']['label'] );
+		$this->assertStringContainsString( 'iwlg-section=licenses', $items['licenses']['url'] );
+		// With a product available, the generate form renders.
+		( new iworks_iworks_license_gate_licenses() )->save_product(
+			array(
+				'slug' => 'collab-menu-prod',
+				'name' => 'Collab Menu Product',
+				'type' => 'plugin',
+			)
+		);
+		// The section dispatch renders the collaborator view.
+		$html = $this->render( 'render_section', 'licenses' );
+		$this->assertStringContainsString( 'iworks-license-gate-generate', $html );
+		$this->assertStringContainsString( 'You have not generated any licenses yet.', $html );
+		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * The licenses section lists only collaborator-generated licenses
+	 * (origin 'collaborator'), newest first; purchased licenses of the
+	 * same user do not leak in.
+	 */
+	public function test_render_section_licenses_lists_generated_only() {
+		$user_id = self::factory()->user->create(
+			array(
+				'user_email' => 'collab-render2@example.org',
+				'user_login' => 'collabrender2',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $user_id );
+		wp_get_current_user()->add_role( iworks_iworks_license_gate_accounts::ROLE_COLLABORATOR );
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$pid      = $licenses->save_product(
+			array(
+				'slug' => 'collab-prod',
+				'name' => 'Collab Product',
+				'type' => 'plugin',
+			)
+		);
+		$generated = $licenses->create_license(
+			array(
+				'product_id'  => $pid,
+				'user_id'     => $user_id,
+				'owner_email' => 'collab-render2@example.org',
+				'origin'      => 'collaborator',
+				'key_suffix'  => 'ABCDE',
+			)
+		);
+		// A purchased license for the same user: must not appear.
+		$this->make_license( 'PORTAL-PURCH-1', $pid );
+		$html = $this->render( 'render_section_licenses' );
+		$this->assertStringContainsString( 'Collab Product', $html );
+		$this->assertStringContainsString( 'ABCDE', $generated['license_key'] );
+		$this->assertStringContainsString( $generated['license_key'], $html );
+		$this->assertStringNotContainsString( 'PORTAL-PURCH-1', $html );
+		wp_set_current_user( 0 );
 	}
 
 	/**

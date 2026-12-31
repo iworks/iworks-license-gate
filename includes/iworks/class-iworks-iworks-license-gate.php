@@ -56,6 +56,7 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 			'class-iworks-iworks-license-gate-update-server.php',
 			'integrations/class-iworks-iworks-license-gate-integrations-simpay.php',
 			'integrations/class-iworks-iworks-license-gate-integrations-debug-bar.php',
+			'class-iworks-iworks-license-gate-rich-data.php',
 			'class-iworks-iworks-license-gate-accounts.php',
 			'class-iworks-iworks-license-gate-portal.php',
 			'class-iworks-iworks-license-gate-cron.php',

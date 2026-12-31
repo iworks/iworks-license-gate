@@ -548,7 +548,13 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
 - Logged in → **My Account area**: left dashed-border menu card
   (`.iworks-license-gate-account-menu`, inline SVG icons, `is-active` state)
     - content panel (`.iworks-license-gate-account-content`); sections via
-      `?iwlg-section=` slug (`SECTIONS` const): **Subscriptions** (default; all
+      `?iwlg-section=` slug (`SECTIONS` const): **Licenses** (collaborators
+      only, prepended to the menu and the default section for them: the free
+      licenses they generated, `origin='collaborator'` filtered from
+      `get_licenses_with_products()`, with the product picker + generate form
+      and per-license expiry controls; non-collaborators are redirected to
+      the Subscriptions renderer), **Subscriptions** (default for everyone
+      else; all
       licenses of the current user matched by `user_id` **or** `owner_email` —
       the email is the join key, so licenses created before the account existed
       or anonymized by the privacy eraser are still visible — with key, status,
@@ -582,7 +588,10 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
       `delete_billing`, `save_settings`, `generate_license`,
       `set_license_expiry`) verify
       `wp_verify_nonce( 'iworks-license-gate-portal' )` and ownership checks
-      (same user_id-or-email rule). "Log out" link at the bottom of every
+      (same user_id-or-email rule). Action forms carry a hidden
+      `iwlg_section` field so `redirect_to_section()` returns the user to
+      the section the form was submitted from (e.g. after generating a
+      license from the Licenses section). "Log out" link at the bottom of every
       section; legacy `/my-licenses/` 301-redirects to the portal's
       subscriptions section. The portal fills the page container (100% width;
       menu collapses to horizontal tabs under 600px). **Sites are standalone
