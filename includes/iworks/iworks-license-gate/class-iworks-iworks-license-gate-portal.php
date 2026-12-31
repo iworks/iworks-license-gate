@@ -433,7 +433,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 		$table = $licenses->get_db()->get_table( 'licenses' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		return (array) $wpdb->get_results(
-			$wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d OR owner_email = %s ORDER BY created_at DESC", $user->ID, $user->user_email ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d OR owner_email = %s ORDER BY created_at DESC, id DESC", $user->ID, $user->user_email ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
 	}
@@ -3312,7 +3312,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 		global $wpdb;
 		$product = $license['product'];
 		$items   = (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare( "SELECT s.* FROM {$c_table} c INNER JOIN {$licenses->get_db()->get_table( 'sites' )} s ON s.id = c.site_id WHERE c.license_id = %d ORDER BY c.created_at DESC", intval( $license['id'] ) ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( "SELECT s.* FROM {$c_table} c INNER JOIN {$licenses->get_db()->get_table( 'sites' )} s ON s.id = c.site_id WHERE c.license_id = %d ORDER BY c.created_at DESC, c.id DESC", intval( $license['id'] ) ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
 		?>
@@ -3498,7 +3498,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$sites       = (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT s.*, c.license_id, l.license_key, l.product_id FROM {$s_table} s LEFT JOIN {$c_table} c ON c.site_id = s.id LEFT JOIN {$l_table} l ON l.id = c.license_id WHERE s.user_id = %d ORDER BY s.created_at DESC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT s.*, c.license_id, l.license_key, l.product_id FROM {$s_table} s LEFT JOIN {$c_table} c ON c.site_id = s.id LEFT JOIN {$l_table} l ON l.id = c.license_id WHERE s.user_id = %d ORDER BY s.created_at DESC, s.id DESC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$user->ID
 			),
 			ARRAY_A

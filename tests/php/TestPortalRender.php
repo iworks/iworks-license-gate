@@ -100,7 +100,7 @@ class TestPortalRender extends WP_UnitTestCase {
 			$wpdb->prefix . 'iworks_license_gate_licenses',
 			array(
 				'license_key' => $key,
-				'user_id'     => $this->user_id,
+				'user_id'     => get_current_user_id(),
 				'owner_email' => 'render@example.org',
 				'product_id'  => $product_id,
 				'status'      => $status,
@@ -457,10 +457,10 @@ class TestPortalRender extends WP_UnitTestCase {
 		}
 		$_GET['iwlg-orders-page'] = '2';
 		$html                     = $this->render( 'render_section_orders' );
-		// Page 2 holds licenses 11-12 only.
-		$this->assertStringContainsString( 'ORDERKEY00000011', $html );
-		$this->assertStringContainsString( 'ORDERKEY00000012', $html );
-		$this->assertStringNotContainsString( 'ORDERKEY00000001', $html );
+		// Newest first: page 2 holds the two oldest licenses (1-2).
+		$this->assertStringContainsString( 'ORDERKEY00000001', $html );
+		$this->assertStringContainsString( 'ORDERKEY00000002', $html );
+		$this->assertStringNotContainsString( 'ORDERKEY00000012', $html );
 		$this->assertStringContainsString( 'iworks-license-gate-pagination', $html );
 	}
 
