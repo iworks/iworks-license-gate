@@ -638,16 +638,16 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		<div id="dashboard-widgets-wrap">
 			<div id="dashboard-widgets" class="metabox-holder">
 				<div id="postbox-container-1" class="postbox-container">
-					<?php do_meta_boxes( $screen_id, 'normal', null ); ?>
+					<?php do_meta_boxes( $screen_id, 'normal', '' ); ?>
 				</div>
 				<div id="postbox-container-2" class="postbox-container">
-					<?php do_meta_boxes( $screen_id, 'side', null ); ?>
+					<?php do_meta_boxes( $screen_id, 'side', '' ); ?>
 				</div>
 				<div id="postbox-container-3" class="postbox-container">
-					<?php do_meta_boxes( $screen_id, 'column3', null ); ?>
+					<?php do_meta_boxes( $screen_id, 'column3', '' ); ?>
 				</div>
 				<div id="postbox-container-4" class="postbox-container">
-					<?php do_meta_boxes( $screen_id, 'column4', null ); ?>
+					<?php do_meta_boxes( $screen_id, 'column4', '' ); ?>
 				</div>
 			</div>
 			<?php
