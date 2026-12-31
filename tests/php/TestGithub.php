@@ -246,6 +246,12 @@ class TestGithub extends WP_UnitTestCase {
 	 * for the active locale.
 	 */
 	public function test_load_plugin_textdomain() {
+		// Building the MO file needs msgfmt (gettext); CI runners may
+		// not have it installed, so skip instead of failing there.
+		exec( 'msgfmt --version 2>/dev/null', $version_out, $version_code );
+		if ( 0 !== $version_code ) {
+			$this->markTestSkipped( 'msgfmt is not available' );
+		}
 		$locale = 'pl_PL';
 		add_filter(
 			'pre_determine_locale',
