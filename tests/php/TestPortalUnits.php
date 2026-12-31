@@ -750,6 +750,12 @@ class TestPortalUnits extends WP_UnitTestCase {
 		$redirect = $this->post_action( 'delete_site', array( 'site_id' => (string) $free_id ) );
 		$this->assertStringContainsString( 'iwlg-msg=site_deleted', $redirect );
 		$this->assertSame( '0', (string) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$sites} WHERE id = %d", $free_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Unknown site: plain redirect without a message.
+		$redirect = $this->post_action( 'delete_site', array( 'site_id' => '999999' ) );
+		$this->assertStringNotContainsString( 'iwlg-msg', $redirect );
+		// Missing site_id: same plain redirect.
+		$redirect = $this->post_action( 'delete_site' );
+		$this->assertStringNotContainsString( 'iwlg-msg', $redirect );
 	}
 
 	/**
