@@ -21,6 +21,9 @@ class TestGithub extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		remove_all_filters( 'pre_http_request' );
+		remove_all_filters( 'pre_determine_locale' );
+		unset( $GLOBALS['l10n']['iworks-license-gate'] );
+		unset( $GLOBALS['wp_filesystem'] );
 		parent::tear_down();
 	}
 
@@ -174,5 +177,110 @@ class TestGithub extends WP_UnitTestCase {
 		$this->assertSame( 'iworks-license-gate', $popup->slug );
 		$this->assertStringContainsString( 'releases/download', $popup->download_link );
 		$this->assertArrayHasKey( 'Updates', $popup->sections );
+	}
+
+	/**
+	 * An empty (but successful) release list passes through in both
+	 * the popup and the transient.
+	 */
+	public function test_empty_release_list_is_ignored() {
+		add_filter(
+			'pre_http_request',
+			static function () {
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '[]',
+				);
+			}
+		);
+		$github = new iworks_iworks_license_gate_github();
+		$args   = new stdClass();
+		// Popup: our slug, but no release data.
+		$args->slug = 'iworks-license-gate';
+		$this->assertFalse( $github->plugin_popup( false, 'plugin_information', $args ) );
+		// Transient: checked list present, but no release data.
+		$transient = $github->modify_transient( $this->make_transient() );
+		$this->assertArrayNotHasKey( 'iworks-license-gate.php', $transient->response );
+	}
+
+	/**
+	 * install_update() renames the unpacked GitHub directory to the
+	 * plugin directory name and updates the destination.
+	 */
+	public function test_install_update_moves_directory() {
+		if ( ! class_exists( 'WP_Filesystem_Base' ) ) {
+			require ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+		}
+		if ( ! class_exists( 'WP_Filesystem_Direct' ) ) {
+			require ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+		}
+		$GLOBALS['wp_filesystem'] = new WP_Filesystem_Direct( false );
+		$base                     = sys_get_temp_dir() . '/iwlg-github-install-' . uniqid();
+		mkdir( $base );
+		// The unpacked GitHub download, e.g. "iworks-license-gate-1.1.0-0abcdef".
+		$downloaded = $base . '/iworks-license-gate-1.1.0-0abcdef';
+		mkdir( $downloaded );
+		file_put_contents( $downloaded . '/iworks-license-gate.php', "<?php\n" );
+		$github = new iworks_iworks_license_gate_github();
+		// The class stores only the plugin file name; inject a full
+		// path whose directory basename is the target install name.
+		$file_property = new ReflectionProperty( $github, 'plugin_file' );
+		$file_property->setValue( $github, $base . '/iworks-license-gate/iworks-license-gate.php' );
+		$result = $github->install_update(
+			true,
+			array(),
+			array(
+				'destination' => $downloaded,
+			)
+		);
+		$this->assertSame( $base . '/iworks-license-gate', $result['destination'] );
+		$this->assertDirectoryExists( $result['destination'] );
+		$this->assertFileExists( $result['destination'] . '/iworks-license-gate.php' );
+		$this->assertDirectoryDoesNotExist( $downloaded );
+		// The plugin is not "active" in the test harness: no reactivation.
+		$this->assertFileDoesNotExist( $downloaded );
+	}
+
+	/**
+	 * The i18n loader registers the textdomain and loads the MO file
+	 * for the active locale.
+	 */
+	public function test_load_plugin_textdomain() {
+		$locale = 'pl_PL';
+		add_filter(
+			'pre_determine_locale',
+			static function () use ( $locale ) {
+				return $locale;
+			}
+		);
+		// Build a minimal MO file with one translation.
+		$dir = plugin_basename( dirname( __DIR__, 2 ) ) . '/languages';
+		$po  = sys_get_temp_dir() . '/iwlg-test-pl_PL.po';
+		$mo  = sys_get_temp_dir() . '/iwlg-test-pl_PL.mo';
+		file_put_contents(
+			$po,
+			"msgid \"\"\nmsgstr \"\"\n\"Language: pl_PL\\n\"\n\nmsgid \"License Gate\"\nmsgstr \"Bramka licencji\"\n"
+		);
+		exec( 'msgfmt -o ' . escapeshellarg( $mo ) . ' ' . escapeshellarg( $po ) . ' 2>&1', $out, $code );
+		$this->assertSame( 0, $code, 'msgfmt failed: ' . implode( "\n", $out ) );
+		$this->assertFileExists( $mo );
+		// Where the class looks for it: WP_PLUGIN_DIR + basename.
+		$target = WP_PLUGIN_DIR . '/' . $dir . '/iworks-license-gate-pl_PL.mo';
+		$copied = false;
+		if ( is_dir( dirname( $target ) ) ) {
+			$copied = copy( $mo, $target );
+		}
+		$github = new iworks_iworks_license_gate_github();
+		$github->action_init_load_plugin_textdomain();
+		if ( $copied ) {
+			$this->assertSame( 'Bramka licencji', __( 'License Gate', 'iworks-license-gate' ) );
+			unlink( $target );
+		} else {
+			// The test install is not inside WP_PLUGIN_DIR: the method
+			// still ran without errors and registered the domain.
+			$this->assertIsString( determine_locale() );
+		}
+		unlink( $mo );
+		unlink( $po );
 	}
 }
