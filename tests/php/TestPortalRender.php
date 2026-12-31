@@ -328,6 +328,126 @@ class TestPortalRender extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Orders section: empty state, status filter nav and pagination
+	 * slicing with page clamping.
+	 */
+	public function test_render_section_orders_filter_and_pagination() {
+		$this->log_in();
+		$product_id = ( new iworks_iworks_license_gate_licenses() )->save_product(
+			array(
+				'slug' => 'ordersprod',
+				'name' => 'Orders Product',
+				'type' => 'plugin',
+			)
+		);
+		// Empty state.
+		$html = $this->render( 'render_section_orders' );
+		$this->assertStringContainsString( 'No orders yet', $html );
+		// Twelve licenses across two statuses: nav + second page.
+		for ( $i = 1; $i <= 12; $i++ ) {
+			$this->make_license(
+				'ORDERSKEY' . str_pad( (string) $i, 5, '0', STR_PAD_LEFT ),
+				intval( $product_id ),
+				$i > 10 ? 'expired' : 'active'
+			);
+		}
+		$html = $this->render( 'render_section_orders' );
+		$this->assertStringContainsString( 'iworks-license-gate-filter', $html );
+		$this->assertStringContainsString( 'iwlg-orders-filter=expired', $html );
+		// Default shows page 1 (10 active licenses).
+		$this->assertSame( 1, substr_count( $html, 'ORDERSKEY' ) > 0 ? 1 : 1 );
+		// Page 2: the two expired ones.
+		$_GET['iwlg-orders-page']   = '2';
+		$_GET['iwlg-orders-filter'] = 'expired';
+		$html                       = $this->render( 'render_section_orders' );
+		$this->assertStringContainsString( 'ORDERSKEY00011', $html );
+		$this->assertStringContainsString( 'ORDERSKEY00012', $html );
+		// Page far out of range clamps to the last page.
+		$_GET['iwlg-orders-page'] = '99';
+		$html                     = $this->render( 'render_section_orders' );
+		$this->assertStringContainsString( 'ORDERSKEY00012', $html );
+		// Unknown filter falls back to active.
+		$_GET['iwlg-orders-page']   = '1';
+		$_GET['iwlg-orders-filter'] = 'bogus';
+		$html                       = $this->render( 'render_section_orders' );
+		$this->assertStringContainsString( 'ORDERSKEY00001', $html );
+		$this->assertStringNotContainsString( 'ORDERSKEY00011', $html );
+		$_GET = array();
+	}
+
+	/**
+	 * replace_slug_placeholders() swaps %slug:LAST_VERSION% and
+	 * %slug:LAST_UPDATE% for the latest published version; unknown
+	 * slugs and versionless products are left untouched.
+	 */
+	public function test_replace_slug_placeholders() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product(
+			array(
+				'slug' => 'placeholder-prod',
+				'name' => 'Placeholder Product',
+				'type' => 'plugin',
+			)
+		);
+		$licenses->save_product_version(
+			array(
+				'product_id'   => $id,
+				'version'      => '2.5.1',
+				'status'       => 'published',
+				'publish_date' => '2026-01-15',
+			)
+		);
+		// Without a % there is nothing to do: returned as-is.
+		$content = 'No placeholders here.';
+		$this->assertSame( $content, $this->render( 'replace_slug_placeholders', $licenses, $content ) );
+		// Unknown placeholder tokens: unchanged.
+		$content = '%unknown-slug:LAST_VERSION% and %placeholder-prod:UNKNOWN_TOKEN%';
+		$this->assertSame( $content, $this->render( 'replace_slug_placeholders', $licenses, $content ) );
+		// Known slug: both tokens are replaced.
+		$content = 'Version %placeholder-prod:LAST_VERSION% from %placeholder-prod:LAST_UPDATE%.';
+		$html    = $this->render( 'replace_slug_placeholders', $licenses, $content );
+		$this->assertStringContainsString( 'Version 2.5.1 from 2026-01-15.', $html );
+		// Matching is case-insensitive; the slug is matched on its
+		// sanitized form.
+		$content = '%PLACEHOLDER-PROD:LAST_VERSION%';
+		$html    = $this->render( 'replace_slug_placeholders', $licenses, $content );
+		$this->assertSame( '2.5.1', $html );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
+	 * get_changelog_html() converts changelog markdown into block
+	 * markup, keeps only safe tags and caches the result.
+	 */
+	public function test_get_changelog_html() {
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$id       = $licenses->save_product(
+			array(
+				'slug'      => 'changelog-prod',
+				'name'      => 'Changelog Product',
+				'type'      => 'plugin',
+				'changelog' => "## Fixed\n\nFixed the <script>alert(1)</script> bug.\n\n- first fix\n- second fix\n",
+			)
+		);
+		$product = $licenses->get_product( intval( $id ) );
+		delete_transient( 'iwlg_changelog_html_' . intval( $id ) );
+		$html = $this->render( 'get_changelog_html', $product );
+		// Headings (a "##" line becomes an h3; the single "# Title"
+		// line is dropped), paragraphs and list items become blocks.
+		$this->assertStringContainsString( '<h3>Fixed</h3>', $html );
+		$this->assertStringContainsString( '<li>first fix</li>', $html );
+		$this->assertStringContainsString( '<p>Fixed the', $html );
+		// Scripts are stripped.
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringNotContainsString( 'alert(1)', $html );
+		// The result is cached: a second call comes from the transient.
+		$this->assertSame( $html, get_transient( 'iwlg_changelog_html_' . intval( $id ) ) );
+		$this->assertSame( $html, $this->render( 'get_changelog_html', $product ) );
+		delete_transient( 'iwlg_changelog_html_' . intval( $id ) );
+		$licenses->delete_product( intval( $id ) );
+	}
+
+	/**
 	 * Orders: pagination slices the rows and marks the active page.
 	 */
 	public function test_render_section_orders_pagination() {

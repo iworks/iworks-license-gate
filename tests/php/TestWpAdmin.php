@@ -207,6 +207,100 @@ class TestWpAdmin extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The product form renders the fields, storage hints and the
+	 * description select; draft descriptions are marked.
+	 */
+	public function test_render_product_form() {
+		$this->log_in_admin();
+		$product_id = $this->make_product( 'formprod' );
+		// A draft and a published description post.
+		$draft_id = self::factory()->post->create( array( 'post_type' => 'iworks_lg_product', 'post_status' => 'draft', 'post_title' => 'Draft Desc' ) );
+		$pub_id   = self::factory()->post->create( array( 'post_type' => 'iworks_lg_product', 'post_status' => 'publish', 'post_title' => 'Published Desc' ) );
+		// Storage configured: the package path hints render.
+		$storage = get_temp_dir() . 'iwlg-admin-storage';
+		wp_mkdir_p( $storage );
+		update_option( 'iworks_lg_storage_path', $storage );
+		$html = $this->render( function () use ( $product_id ) {
+			$this->private_method( 'render_product_form', $this->licenses, $product_id );
+		} );
+		$this->assertStringContainsString( 'formprod', $html );
+		$this->assertStringContainsString( 'Free Package', $html );
+		$this->assertStringContainsString( 'Description', $html );
+		// The published description is selectable, the draft is listed
+		// with its status.
+		$this->assertStringContainsString( 'Published Desc', $html );
+		$this->assertStringContainsString( 'Draft Desc (draft)', $html );
+		delete_option( 'iworks_lg_storage_path' );
+	}
+
+	/**
+	 * The versions table renders rows with status/price labels, and
+	 * the feedback notices for every message kind.
+	 */
+	public function test_render_product_versions() {
+		$this->log_in_admin();
+		$product_id = $this->make_product( 'versprod' );
+		// Empty state.
+		$html = $this->render( function () use ( $product_id ) {
+			$this->private_method( 'render_product_versions', $this->licenses, $product_id );
+		} );
+		$this->assertStringContainsString( 'No versions added yet', $html );
+		// Two versions: draft free and published paid.
+		$this->licenses->save_product_version(
+			array(
+				'product_id'   => $product_id,
+				'version'      => '1.0.0',
+				'status'       => 'draft',
+				'price_type'   => 'free',
+				'publish_date' => '2026-02-01',
+			)
+		);
+		$this->licenses->save_product_version(
+			array(
+				'product_id'   => $product_id,
+				'version'      => '1.1.0',
+				'status'       => 'published',
+				'price_type'   => 'paid',
+				'publish_date' => '2026-03-01',
+			)
+		);
+		$html = $this->render( function () use ( $product_id ) {
+			$this->private_method( 'render_product_versions', $this->licenses, $product_id );
+		} );
+		$this->assertStringContainsString( '<code>1.0.0</code>', $html );
+		$this->assertStringContainsString( '2026-02-01', $html );
+		$this->assertStringContainsString( 'Draft', $html );
+		$this->assertStringContainsString( 'Free', $html );
+		$this->assertStringContainsString( 'Published', $html );
+		$this->assertStringContainsString( 'Paid', $html );
+		$this->assertStringContainsString( 'iwlg-version-edit', $html );
+		$this->assertStringContainsString( 'iwlg-version-delete', $html );
+		// Success message.
+		$_GET['ver-msg'] = 'added';
+		$html            = $this->render( function () use ( $product_id ) {
+			$this->private_method( 'render_product_versions', $this->licenses, $product_id );
+		} );
+		$this->assertStringContainsString( 'notice-success', $html );
+		$this->assertStringContainsString( 'Version was added', $html );
+		// Error message.
+		$_GET['ver-msg']   = '';
+		$_GET['ver-error'] = 'Something <b>bad</b> happened';
+		$html              = $this->render( function () use ( $product_id ) {
+			$this->private_method( 'render_product_versions', $this->licenses, $product_id );
+		} );
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringContainsString( 'Something bad happened', $html );
+		// Import summary message (plural).
+		$_GET['ver-msg']   = 'imported_3_1';
+		$_GET['ver-error'] = '';
+		$html              = $this->render( function () use ( $product_id ) {
+			$this->private_method( 'render_product_versions', $this->licenses, $product_id );
+		} );
+		$this->assertStringContainsString( 'Imported 3 versions from the changelog (1 updated)', $html );
+		$_GET = array();
+	}
+
+	/**
 	 * The stats meta boxes render count cards and per-product tables;
 	 * with no data the tables show the empty note.
 	 */

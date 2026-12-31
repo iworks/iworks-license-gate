@@ -258,4 +258,41 @@ class TestSimpayPayments extends WP_UnitTestCase {
 		$this->assertIsArray( $license );
 		$this->assertSame( $this->product_id, intval( $license['product_id'] ) );
 	}
+
+	/**
+	 * A subscription creation issues a license with the subscription
+	 * id as reference; a subscription event without an email is
+	 * ignored.
+	 */
+	public function test_subscription_created_creates_license() {
+		$sub = (object) array(
+			'id'             => 'sub_123',
+			'latest_invoice' => 'in_456',
+			'metadata'       => $this->metadata(
+				array(
+					'simpay_form_id' => '77',
+					'email'          => 'subscriber@example.com',
+				)
+			),
+		);
+		$this->simpay->handle_subscription_created(
+			(object) array( 'type' => 'customer.subscription.created' ),
+			$sub
+		);
+		$found = $this->licenses->find_license_by_subscription_id( 'sub_123' );
+		$this->assertIsArray( $found );
+		$this->assertSame( $this->product_id, intval( $found['product_id'] ) );
+		$this->assertSame( 'subscriber@example.com', $found['owner_email'] );
+		$this->assertSame( 'in_456', (string) $found['payment_reference'] );
+		// No email: nothing is created.
+		$no_email = (object) array(
+			'id'       => 'sub_789',
+			'metadata' => $this->metadata( array( 'simpay_form_id' => '77' ) ),
+		);
+		$this->simpay->handle_subscription_created(
+			(object) array( 'type' => 'customer.subscription.created' ),
+			$no_email
+		);
+		$this->assertNull( $this->licenses->find_license_by_subscription_id( 'sub_789' ) );
+	}
 }

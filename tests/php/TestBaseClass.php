@@ -74,6 +74,9 @@ class TestBaseClass extends WP_UnitTestCase {
 			public function logger( $message, $data, $level = 'notice' ): void {
 				$this->simple_history_logger_helper( $message, $data, $level );
 			}
+			public function media_html( $post_id ): string {
+				return $this->get_media_html( $post_id );
+			}
 		};
 	}
 
@@ -349,5 +352,36 @@ class TestBaseClass extends WP_UnitTestCase {
 		$this->assertSame( 2, $context['x'] );
 		TestBaseClass::$logger_entries = array();
 		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * get_media_html() renders attachment links (caption or URL) from
+	 * the media meta; a post without media renders nothing.
+	 */
+	public function test_get_media_html() {
+		// No media meta: empty output.
+		$post_id = self::factory()->post->create();
+		$this->assertSame( '', $this->exposed->media_html( $post_id ) );
+		// An attachment: the link points at the file and shows the
+		// caption when one exists.
+		$attachment_id = self::factory()->attachment->create_object(
+			'wpunit-test.pdf',
+			$post_id,
+			array(
+				'post_mime_type' => 'application/pdf',
+				'post_title'     => 'Test PDF',
+				'post_content'   => '',
+				'post_excerpt'   => 'Test PDF caption',
+			)
+		);
+		update_post_meta( $post_id, '_iworks_license_gate_media', $attachment_id );
+		$html = $this->exposed->media_html( $post_id );
+		$this->assertStringContainsString( 'iworks-license-gate-media-url-application-pdf', $html );
+		$this->assertStringContainsString( 'Test PDF caption', $html );
+		// Duplicated attachment ids are rendered once.
+		add_post_meta( $post_id, '_iworks_license_gate_media', $attachment_id );
+		$html = $this->exposed->media_html( $post_id );
+		$this->assertSame( 1, substr_count( $html, '<a href' ) );
+		delete_post_meta( $post_id, '_iworks_license_gate_media' );
 	}
 }
