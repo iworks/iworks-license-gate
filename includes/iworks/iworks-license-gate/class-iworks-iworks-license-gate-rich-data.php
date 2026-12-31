@@ -114,10 +114,10 @@ class iworks_iworks_license_gate_rich_data extends iworks_iworks_license_gate_ba
 		$title = get_the_title( $post_id );
 		$image = get_the_post_thumbnail_url( $post_id, 'large' );
 		$og    = array(
-			'og:type'            => 'product',
-			'og:title'           => $title,
-			'og:url'             => $url,
-			'og:description'     => $this->get_description( $post_id ),
+			'og:type'                  => 'product',
+			'og:title'                 => $title,
+			'og:url'                   => $url,
+			'og:description'           => $this->get_description( $post_id ),
 			'product:retailer_item_id' => $product['slug'] ?? '',
 		);
 		if ( ! empty( $image ) ) {
@@ -193,9 +193,9 @@ class iworks_iworks_license_gate_rich_data extends iworks_iworks_license_gate_ba
 	 */
 	private function get_offer( string $url, array $product ): array {
 		$offer = array(
-			'@type'        => 'Offer',
-			'url'          => $url,
-			'availability' => 'https://schema.org/InStock',
+			'@type'         => 'Offer',
+			'url'           => $url,
+			'availability'  => 'https://schema.org/InStock',
 			'itemCondition' => 'https://schema.org/NewCondition',
 		);
 		$price = $this->get_price( intval( $product['simpay_form_id'] ?? 0 ) );
@@ -219,9 +219,6 @@ class iworks_iworks_license_gate_rich_data extends iworks_iworks_license_gate_ba
 	 * @return array|null The "amount" and "currency" strings or null.
 	 */
 	private function get_price( int $form_id ): ?array {
-		if ( 0 >= $form_id ) {
-			return null;
-		}
 		$amount   = null;
 		$currency = null;
 		if ( 0 < $form_id ) {

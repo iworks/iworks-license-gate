@@ -27,6 +27,10 @@ class TestRichData extends WP_UnitTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
+		// a site mu-plugin reads SERVER_NAME during go_to().
+		if ( ! isset( $_SERVER['SERVER_NAME'] ) ) {
+			$_SERVER['SERVER_NAME'] = 'example.org';
+		}
 		$post_id = self::factory()->post->create(
 			array(
 				'post_type'   => 'iworks_lg_product',
@@ -94,15 +98,17 @@ class TestRichData extends WP_UnitTestCase {
 		update_post_meta( $form_id, '_amount', '199.00' );
 		update_post_meta( $form_id, '_currency', 'pln' );
 		$licenses = new iworks_iworks_license_gate_licenses();
-		$licenses->save_product(
+		$result   = $licenses->save_product(
 			array(
 				'id'             => $this->product_id,
 				'name'           => 'Omnibus Pro',
 				'slug'           => 'omnibus-pro',
 				'type'           => 'plugin',
+				'post_id'        => $this->post_id,
 				'simpay_form_id' => $form_id,
 			)
 		);
+		$this->assertNotInstanceOf( WP_Error::class, $result, (string) wp_json_encode( $result ) );
 		$html = $this->render();
 		$this->assertStringContainsString( 'product:price:amount', $html );
 		$this->assertStringContainsString( 'content="199"', $html );
