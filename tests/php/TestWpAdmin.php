@@ -301,6 +301,16 @@ class TestWpAdmin extends WP_UnitTestCase {
 				};
 			}
 		);
+		// Earlier suites define DOING_AJAX process-wide; wp_die then
+		// consults the ajax handler instead of the regular one.
+		add_filter(
+			'wp_die_ajax_handler',
+			function () {
+				return function () {
+					throw new Exception( self::DIE_EXCEPTION );
+				};
+			}
+		);
 		try {
 			$this->render( array( $this->admin, 'render_licenses_page' ) );
 			$this->fail( 'Expected wp_die' );
@@ -379,5 +389,281 @@ class TestWpAdmin extends WP_UnitTestCase {
 		$admin = new iworks_iworks_license_gate_wp_admin();
 		$other = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->assertSame( array(), $admin->display_post_states( array(), get_post( $other ) ) );
+	}
+
+	/**
+	 * Install redirect + die interception for admin-post handlers and
+	 * return a nonce for the given action.
+	 *
+	 * @param string $action Nonce action.
+	 * @return string
+	 */
+	private function capture_handlers( string $action ): string {
+		$_SERVER['REQUEST_URI'] = '/';
+		$_SERVER['HTTP_HOST']   = 'example.org';
+		remove_all_filters( 'wp_redirect' );
+		add_filter(
+			'wp_redirect',
+			function ( $location ) {
+				throw new Exception( 'redirect: ' . (string) $location );
+			}
+		);
+		add_filter(
+			'wp_die_handler',
+			function () {
+				return function () {
+					throw new Exception( self::DIE_EXCEPTION );
+				};
+			}
+		);
+		// Earlier suites define DOING_AJAX process-wide; wp_die then
+		// consults the ajax handler instead of the regular one.
+		add_filter(
+			'wp_die_ajax_handler',
+			function () {
+				return function () {
+					throw new Exception( self::DIE_EXCEPTION );
+				};
+			}
+		);
+		$nonce                = wp_create_nonce( $action );
+		$_REQUEST['_wpnonce'] = $nonce;
+		return $nonce;
+	}
+
+	/**
+	 * save_license() updates an existing license, creates a new one
+	 * with the customer role, and rejects past expiry dates.
+	 */
+	public function test_save_license() {
+		$this->log_in_admin();
+		$product_id = $this->make_product( 'savelic' );
+		$expiry     = gmdate( 'Y-m-d', strtotime( '+30 days' ) );
+		// Create branch: valid data creates a license and redirects
+		// with the new key; the owner becomes a customer.
+		$user_id  = self::factory()->user->create( array( 'user_email' => 'newcustomer@example.org' ) );
+		$_POST    = array(
+			'_wpnonce'    => $this->capture_handlers( 'iworks-license-gate-save-license' ),
+			'product_id'  => (string) $product_id,
+			'owner_email' => 'newcustomer@example.org',
+			'expiry_date' => $expiry,
+		);
+		$redirect = '';
+		try {
+			$this->render( array( $this->admin, 'save_license' ) );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$redirect = $e->getMessage();
+		}
+		$this->assertStringContainsString( 'page=iworks-license-gate&added=', $redirect );
+		$key = urldecode( (string) parse_url( $redirect, PHP_URL_QUERY ) );
+		parse_str( (string) parse_url( $redirect, PHP_URL_QUERY ), $query );
+		$this->assertNotEmpty( $query['added'] );
+		$user = new WP_User( $user_id );
+		$this->assertContains( iworks_iworks_license_gate_accounts::ROLE_CUSTOMER, (array) $user->roles );
+		// Update branch: change status of an existing license.
+		$created = $this->make_license( $product_id, 'SAVELIC-KEY0001', $user_id );
+		$_POST   = array(
+			'id'       => (string) $created['id'],
+			'status'   => 'expired',
+			'site_url' => 'https://updated.example.org',
+		);
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-save-license' );
+		try {
+			$this->render( array( $this->admin, 'save_license' ) );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'page=iworks-license-gate', $e->getMessage() );
+		}
+		$updated = $this->licenses->get_license( intval( $created['id'] ) );
+		$this->assertSame( 'expired', $updated['status'] );
+		$this->assertSame( 'https://updated.example.org', $updated['site_url'] );
+		// Create branch with a past expiry: redirect with error.
+		$_POST               = array(
+			'product_id'  => (string) $product_id,
+			'owner_email' => 'late@example.org',
+			'expiry_date' => '2001-01-01',
+		);
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-save-license' );
+		try {
+			$this->render( array( $this->admin, 'save_license' ) );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'error=', $e->getMessage() );
+		}
+		// Subscriber: wp_die.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		try {
+			$this->render( array( $this->admin, 'save_license' ) );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( self::DIE_EXCEPTION, $e->getMessage() );
+		}
+		$_POST = array();
+		$this->licenses->delete_product( $product_id );
+	}
+
+	/**
+	 * save_product() persists the form data and redirects with the
+	 * saved message.
+	 */
+	public function test_save_product() {
+		$this->log_in_admin();
+		$_POST = array(
+			'_wpnonce'    => $this->capture_handlers( 'iworks-license-gate-save-product' ),
+			'name'        => 'Save Product Test',
+			'slug'        => 'saveproduct',
+			'type'        => 'plugin',
+			'flavor'      => 'paid',
+			'description' => 'A description',
+			'author'      => 'iWorks',
+			'requires'    => '6.0',
+		);
+		try {
+			$this->render( array( $this->admin, 'save_product' ) );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'product-msg=saved', $e->getMessage() );
+		}
+		$product = $this->licenses->get_product_by_slug( 'saveproduct' );
+		$this->assertIsArray( $product );
+		$this->assertSame( 'Save Product Test', $product['name'] );
+		$this->assertSame( 'iWorks', $product['author'] );
+		$this->licenses->delete_product( intval( $product['id'] ) );
+		$_POST = array();
+	}
+
+	/**
+	 * save_product_version() adds a version, rejects invalid ones,
+	 * delete_product_version() removes it and import_versions_from_changelog()
+	 * parses the cached changelog.
+	 */
+	public function test_product_version_handlers() {
+		$this->log_in_admin();
+		$product_id = $this->make_product( 'vercrud' );
+		$nonce      = $this->capture_handlers( 'iworks-license-gate-save-product-version' );
+		// Add a version.
+		$_POST = array(
+			'_wpnonce'     => $nonce,
+			'product_id'   => (string) $product_id,
+			'version'      => '1.2.3',
+			'publish_date' => '2026-06-01',
+			'status'       => 'published',
+		);
+		try {
+			$this->render( array( $this->admin, 'save_product_version' ) );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'ver-msg=added', $e->getMessage() );
+		}
+		$versions = $this->licenses->get_product_versions( $product_id );
+		$this->assertCount( 1, $versions );
+		$this->assertSame( '1.2.3', $versions[0]['version'] );
+		// Invalid version number: redirect with the error message.
+		$_POST               = array(
+			'product_id' => (string) $product_id,
+			'version'    => 'not-a-version',
+		);
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-save-product-version' );
+		try {
+			$this->render( array( $this->admin, 'save_product_version' ) );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'ver-error=', $e->getMessage() );
+		}
+		// Import from a cached changelog: one released, one draft.
+		$this->licenses->update_product(
+			$product_id,
+			array(
+				'changelog' => "## 2.0.0 (2026-11-01)\n* Something.\n## 2.1.0 (2026-xx-xx)\n* Planned.",
+			)
+		);
+		$_GET                = array(
+			'product_id' => (string) $product_id,
+		);
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-import-versions' );
+		try {
+			$this->render( array( $this->admin, 'import_versions_from_changelog' ) );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'ver-msg=imported_2_0', $e->getMessage() );
+		}
+		// Delete the first version.
+		$version_id = intval( $versions[0]['id'] );
+		$_GET       = array(
+			'id'         => (string) $version_id,
+			'product_id' => (string) $product_id,
+		);
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-delete-product-version-' . $version_id );
+		try {
+			$this->render( array( $this->admin, 'delete_product_version' ) );
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'ver-msg=deleted', $e->getMessage() );
+		}
+		$this->licenses->delete_product( $product_id );
+		$_GET  = array();
+		$_POST = array();
+	}
+
+	/**
+	 * admin_menu() registers the three pages and the screen hooks.
+	 */
+	public function test_admin_menu() {
+		$this->log_in_admin();
+		$this->admin->admin_menu();
+		$pages = new ReflectionProperty( $this->admin, 'pages' );
+		$registered = $pages->getValue( $this->admin );
+		$this->assertArrayHasKey( 'licenses', $registered );
+		$this->assertArrayHasKey( 'products', $registered );
+		$this->assertArrayHasKey( 'downloads', $registered );
+		$this->assertStringContainsString( 'iworks-license-gate', (string) $registered['licenses'] );
+	}
+
+	/**
+	 * admin_enqueue_scripts() enqueues the admin style always and the
+	 * page scripts only on plugin pages.
+	 */
+	public function test_admin_enqueue_scripts() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		// Unrelated page: style only.
+		$_GET = array( 'page' => 'other' );
+		$this->admin->admin_enqueue_scripts();
+		$this->assertTrue( wp_style_is( 'iworks-license-gate-admin', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'iworks-license-gate-license-list', 'enqueued' ) );
+		// Licenses list: copy-key script.
+		$_GET = array( 'page' => 'iworks-license-gate' );
+		$this->admin->admin_enqueue_scripts();
+		$this->assertTrue( wp_script_is( 'iworks-license-gate-license-list', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'iworks-license-gate-license-form', 'enqueued' ) );
+		// Add form: license + product form scripts.
+		$_GET = array(
+			'page' => 'iworks-license-gate',
+			'edit' => '0',
+		);
+		$this->admin->admin_enqueue_scripts();
+		$this->assertTrue( wp_script_is( 'iworks-license-gate-license-form', 'enqueued' ) );
+		$_GET = array(
+			'page' => 'iworks-license-gate-products',
+			'add'  => '1',
+		);
+		$this->admin->admin_enqueue_scripts();
+		$this->assertTrue( wp_script_is( 'iworks-license-gate-product-form', 'enqueued' ) );
+		$_GET = array();
+	}
+
+	/**
+	 * prepare_stats_screen() wires the screen options and meta boxes
+	 * for a real screen.
+	 */
+	public function test_prepare_stats_screen() {
+		$this->log_in_admin();
+		set_current_screen( 'admin_page_iworks-license-gate-downloads' );
+		$this->admin->prepare_stats_screen();
+		$screen = get_current_screen();
+		$this->assertInstanceOf( WP_Screen::class, $screen );
+		// The meta boxes registered for this screen render on the page.
+		$html = $this->render( array( $this->admin, 'render_downloads_page' ) );
+		$this->assertStringContainsString( 'Statistics', $html );
 	}
 }
