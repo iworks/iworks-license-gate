@@ -209,6 +209,107 @@ class TestPortalPasswordReset extends WP_UnitTestCase {
 	}
 
 	/**
+	 * render_logged_out() shows exactly one notice per $_GET status:
+	 * registration results, confirmation results and lost-password
+	 * results.
+	 */
+	public function test_logged_out_notices() {
+		$cases = array(
+			array(
+				'get'    => array( 'iwlg-register' => 'ok' ),
+				'expect' => 'Check your email',
+			),
+			array(
+				'get'    => array( 'iwlg-register' => 'invalid' ),
+				'expect' => 'valid email address',
+			),
+			array(
+				'get'    => array( 'iwlg-register' => 'busy' ),
+				'expect' => 'Too many registration attempts',
+			),
+			array(
+				'get'    => array( 'iwlg-confirmed' => '1' ),
+				'expect' => 'confirmed your email address',
+			),
+			array(
+				'get'    => array( 'iwlg-confirm-status' => 'failed' ),
+				'expect' => 'confirmation link is no longer valid',
+			),
+			array(
+				'get'    => array( 'iwlg-lost' => 'sent' ),
+				'expect' => 'we sent you a link to set a new password',
+			),
+			array(
+				'get'    => array( 'iwlg-lost' => 'invalid' ),
+				'expect' => 'password reset link is no longer valid',
+			),
+			array(
+				'get'    => array( 'iwlg-lost' => 'mismatch' ),
+				'expect' => 'passwords do not match',
+			),
+			array(
+				'get'    => array( 'iwlg-lost' => 'failed' ),
+				'expect' => 'Something went wrong',
+			),
+			array(
+				'get'    => array( 'iwlg-lost' => 'busy' ),
+				'expect' => 'Too many attempts',
+			),
+			array(
+				'get'    => array( 'iwlg-login' => 'failed' ),
+				'expect' => 'Invalid username or password',
+			),
+			array(
+				'get'    => array( 'iwlg-login' => 'busy' ),
+				'expect' => 'Too many login attempts',
+			),
+		);
+		foreach ( $cases as $case ) {
+			$_GET    = $case['get'];
+			$render  = (string) $this->invoke_private( 'render_logged_out' );
+			$message = 'notice for ' . wp_json_encode( $case['get'] );
+			$this->assertStringContainsString( $case['expect'], $render, $message );
+			// Notices must be escaped: no raw payload can appear.
+			$this->assertStringNotContainsString( '<script>', $render, $message );
+		}
+		$_GET = array();
+	}
+
+	/**
+	 * A valid reset key in the URL replaces the login view with the
+	 * set-password form; an invalid key does not. The render must not
+	 * leak its output buffer.
+	 */
+	public function test_logged_out_reset_form_for_valid_key() {
+		$user_id = self::factory()->user->create(
+			array(
+				'user_login' => 'renderreset',
+				'user_email' => 'renderreset@example.com',
+				'user_pass'  => 'x',
+			)
+		);
+		$key = get_password_reset_key( get_user_by( 'id', $user_id ) );
+		$_GET = array(
+			'iwlg-rp' => $key,
+			'login'   => 'renderreset',
+		);
+		$level  = ob_get_level();
+		$render = (string) $this->invoke_private( 'render_logged_out' );
+		$this->assertSame( $level, ob_get_level(), 'render_logged_out() must close its output buffer' );
+		$this->assertStringContainsString( 'Set new password', $render );
+		$this->assertStringContainsString( 'works only once', $render );
+		// An invalid key: no reset form.
+		$_GET = array(
+			'iwlg-rp' => 'bogus-key',
+			'login'   => 'renderreset',
+		);
+		$render = (string) $this->invoke_private( 'render_logged_out' );
+		$this->assertSame( $level, ob_get_level(), 'render_logged_out() must close its output buffer' );
+		$this->assertStringNotContainsString( 'Set new password', $render );
+		$_GET = array();
+	}
+
+	/**
 	 * Call a private method on the portal.
 	 *
 	 * @param string $method Method name.

@@ -65,6 +65,74 @@ class TestAccountLifecycle extends WP_UnitTestCase {
 	}
 
 	/**
+	 * handle_confirmation(): a valid token confirms the account,
+	 * deletes the token and redirects to the set-password form; an
+	 * invalid token redirects to the failed notice. The confirmation
+	 * action fires exactly once with the user id.
+	 */
+	public function test_confirmation_link_flow() {
+		$accounts = new iworks_iworks_license_gate_accounts();
+		$user_id  = self::factory()->user->create(
+			array(
+				'user_login' => 'confirmflow',
+				'user_email' => 'confirmflow@example.com',
+				'role'       => 'iworks_license_gate_awaiting',
+			)
+		);
+		update_user_meta( $user_id, '_iw_license_gate_confirmed', '0' );
+		// Issue the token (private): only its hash is stored.
+		$issue  = new ReflectionMethod( $accounts, 'issue_token' );
+		$raw    = $issue->invoke( $accounts, $user_id );
+		$fired  = array();
+		add_action(
+			'iworks-license-gate/account/confirmed',
+			static function ( $user_id ) use ( &$fired ) {
+				$fired[] = $user_id;
+			}
+		);
+		add_filter(
+			'wp_redirect',
+			function ( $location ) {
+				throw new Exception( 'redirect: ' . $location );
+			}
+		);
+		// Unknown token: redirect with the failed status.
+		$_GET = array( 'iwlg-confirm' => 'not-a-valid-token' );
+		try {
+			$accounts->handle_confirmation();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'iwlg-confirm-status=failed', $e->getMessage() );
+		}
+		$this->assertSame( array(), $fired );
+		$this->assertSame( '0', (string) get_user_meta( $user_id, '_iw_license_gate_confirmed', true ) );
+		// Valid token: confirmed, token deleted, set-password redirect.
+		$_GET = array( 'iwlg-confirm' => $raw );
+		try {
+			$accounts->handle_confirmation();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'iwlg-rp=', $e->getMessage() );
+			$this->assertStringContainsString( 'login=confirmflow', $e->getMessage() );
+		}
+		$this->assertSame( array( $user_id ), $fired );
+		$this->assertSame( '1', (string) get_user_meta( $user_id, '_iw_license_gate_confirmed', true ) );
+		$this->assertSame( '', get_user_meta( $user_id, '_iw_license_gate_confirm_token', true ) );
+		$this->assertSame( '', get_user_meta( $user_id, '_iw_license_gate_confirm_token_time', true ) );
+		// The token is single use: a second attempt fails.
+		$_GET = array( 'iwlg-confirm' => $raw );
+		try {
+			$accounts->handle_confirmation();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'iwlg-confirm-status=failed', $e->getMessage() );
+		}
+		$this->assertCount( 1, $fired );
+		remove_all_filters( 'wp_redirect' );
+		$_GET = array();
+	}
+
+	/**
 	 * Run one daily cron pass.
 	 */
 	private function run_cron() {

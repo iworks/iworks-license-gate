@@ -2493,7 +2493,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 		if ( '' !== $rp_login && '' !== $rp_key ) {
 			$rp_check = check_password_reset_key( $rp_key, $rp_login );
 			if ( $rp_check instanceof WP_User ) {
-				return $this->render_reset_password_form( $rp_login, $rp_key );
+				return ob_get_clean() . $this->render_reset_password_form( $rp_login, $rp_key );
 			}
 		}
 		if ( 'failed' === $login_status ) {
