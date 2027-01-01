@@ -291,6 +291,147 @@ class TestPortalUnits extends WP_UnitTestCase {
 	}
 
 	/**
+	 * redirect_wp_login() sends plain GET visits to wp-login.php to
+	 * the portal; POSTs, logout/confirm actions and the "no portal
+	 * configured" case stay untouched. Reset links (action=rp) and
+	 * the checkemail=confirm case are forwarded with their params.
+	 */
+	public function test_redirect_wp_login() {
+		$make_page = function () {
+			$page_id = self::factory()->post->create(
+				array(
+					'post_type'   => 'page',
+					'post_status' => 'publish',
+					'post_name'   => 'portal-login-redirect-test',
+				)
+			);
+			update_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'portal_page_id', $page_id );
+			return $page_id;
+		};
+		// No portal configured: silent return.
+		update_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'portal_page_id', 0 );
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$this->assertNull( $this->portal->redirect_wp_login() );
+		// POST: silent return.
+		$page_id                   = $make_page();
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$this->assertNull( $this->portal->redirect_wp_login() );
+		// GET with action=logout: silent return.
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_REQUEST['action']        = 'logout';
+		$this->assertNull( $this->portal->redirect_wp_login() );
+		// Plain GET: redirected to the portal anchor.
+		$this->capture_redirects();
+		unset( $_REQUEST['action'] );
+		try {
+			$this->portal->redirect_wp_login();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'page_id=' . $page_id, $this->redirect );
+			$this->assertStringContainsString( '#iwlg-portal', $this->redirect );
+		}
+		// Reset link: key and login forwarded to the portal form.
+		$this->capture_redirects();
+		$_REQUEST['action'] = 'rp';
+		$_GET               = array(
+			'key'   => 'resetkey123',
+			'login' => 'someuser',
+		);
+		try {
+			$this->portal->redirect_wp_login();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			parse_str( (string) parse_url( $this->redirect, PHP_URL_QUERY ), $query );
+			$this->assertSame( 'resetkey123', $query['iwlg-rp'] ?? '' );
+			$this->assertSame( 'someuser', $query['login'] ?? '' );
+		}
+		// checkemail=confirm: lost-password "sent" flag.
+		$this->capture_redirects();
+		$_REQUEST['action'] = 'checkemail';
+		$_GET               = array( 'checkemail' => 'confirm' );
+		try {
+			$this->portal->redirect_wp_login();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'iwlg-lost=sent', $this->redirect );
+		}
+		unset( $_REQUEST['action'], $_GET['checkemail'], $_GET['key'], $_GET['login'] );
+		$_SERVER['REQUEST_METHOD'] = '';
+		wp_delete_post( $page_id, true );
+		update_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'portal_page_id', 0 );
+	}
+
+	/**
+	 * register_shortcode() wires the content filter, the missing-page
+	 * notice and the legacy-page redirect.
+	 */
+	public function test_register_shortcode_registers_hooks() {
+		$this->portal->register_shortcode();
+		$this->assertNotFalse(
+			has_filter( 'the_content', array( $this->portal, 'maybe_render_portal' ) )
+		);
+		$this->assertNotFalse(
+			has_action( 'admin_notices', array( $this->portal, 'admin_notice_missing_page' ) )
+		);
+		$this->assertNotFalse(
+			has_action( 'template_redirect', array( $this->portal, 'redirect_legacy_page' ) )
+		);
+		remove_filter( 'the_content', array( $this->portal, 'maybe_render_portal' ), 10 );
+		remove_action( 'admin_notices', array( $this->portal, 'admin_notice_missing_page' ) );
+		remove_action( 'template_redirect', array( $this->portal, 'redirect_legacy_page' ) );
+	}
+
+	/**
+	 * redirect_legacy_page() sends visits to the legacy "My Licenses"
+	 * page to the portal subscriptions section (301), and skips the
+	 * portal page itself.
+	 */
+	public function test_redirect_legacy_page() {
+		$page_id = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_name'   => 'my-licenses',
+			)
+		);
+		$portal_id = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_name'   => 'portal-legacy-target',
+			)
+		);
+		update_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'portal_page_id', $portal_id );
+		// Visiting the legacy page: 301 to the portal subscriptions.
+		$this->go_to( get_permalink( $page_id ) );
+		$this->capture_redirects();
+		try {
+			$this->portal->redirect_legacy_page();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'iwlg-section=subscriptions', $this->redirect );
+			$this->assertStringContainsString( 'page_id=' . $portal_id, $this->redirect );
+		}
+		// Visiting the portal page itself: no redirect.
+		$this->go_to( get_permalink( $portal_id ) );
+		$this->assertNull( $this->portal->redirect_legacy_page() );
+		// Visiting an unrelated page: no redirect.
+		$other_id = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_name'   => 'unrelated-legacy-page',
+			)
+		);
+		$this->go_to( get_permalink( $other_id ) );
+		$this->assertNull( $this->portal->redirect_legacy_page() );
+		wp_delete_post( $page_id, true );
+		wp_delete_post( $portal_id, true );
+		wp_delete_post( $other_id, true );
+		update_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'portal_page_id', 0 );
+	}
+
+	/**
 	 * Download flavor privileges: the free flavor passes the ownership
 	 * gate for any logged-in user (dies 404 only when the package is
 	 * missing), while the paid flavor dies 403 without an active

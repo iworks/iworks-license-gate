@@ -153,6 +153,13 @@ replaced at build (grunt parity) — the scaffolding script bakes it in once.
   (case-insensitive) — files are named `Test*.php` (phpunit.xml prefix
   `Test`), e.g. `tests/php/TestPluginLoad.php` → class `TestPluginLoad`.
   Hyphenated `test-*.php` file names do not work with PHPUnit 12.
+- `TestSettingsCrud.php` walks the full CRUD lifecycle (create, read,
+  update, delete → default) of **every** named option from
+  `etc/options.php` and exercises each `sanitize_callback` with hostile
+  input — extend it (and its `good_value()` map) when adding a setting.
+  Framework quirk it documents: `get_option()` only falls back to a
+  default when the default is truthy, and `mode` is re-validated on
+  every read.
 - Dropped with Grunt: jshint (dead tooling) and `checktextdomain` (no bun-era
   equivalent; gettext usage is covered by `make-pot` output review).
 

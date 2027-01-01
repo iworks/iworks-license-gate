@@ -34,6 +34,11 @@ class TestWpAdmin extends WP_UnitTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
+		// wp_send_json() only goes through the catchable wp_die() path
+		// in AJAX context; earlier suites may have defined it already.
+		if ( ! defined( 'DOING_AJAX' ) ) {
+			define( 'DOING_AJAX', true );
+		}
 		$_SERVER['REQUEST_URI'] = '/';
 		$_SERVER['HTTP_HOST']   = 'example.org';
 		$_GET                   = array();
@@ -759,5 +764,229 @@ class TestWpAdmin extends WP_UnitTestCase {
 		// The meta boxes registered for this screen render on the page.
 		$html = $this->render( array( $this->admin, 'render_downloads_page' ) );
 		$this->assertStringContainsString( 'Statistics', $html );
+	}
+
+	/**
+	 * action_wp_loaded() initializes the options object.
+	 */
+	public function test_action_wp_loaded() {
+		$this->admin->action_wp_loaded();
+		$this->assertInstanceOf(
+			iworks_options::class,
+			iworks_iworks_license_gate_get_options()
+		);
+	}
+
+	/**
+	 * Render a wp_send_json() handler: the JSON is echoed before the
+	 * trailing wp_die(), so the buffer content is kept even when the
+	 * die is captured as an exception.
+	 *
+	 * @param callable $callback AJAX handler callable.
+	 * @return array Decoded JSON response.
+	 */
+	private function render_json( callable $callback ): array {
+		$_SERVER['REQUEST_URI'] = '/';
+		$_SERVER['HTTP_HOST']   = 'example.org';
+		ob_start();
+		try {
+			call_user_func( $callback );
+		} catch ( Exception $e ) {
+			if ( self::DIE_EXCEPTION !== $e->getMessage() ) {
+				ob_get_clean();
+				throw $e;
+			}
+		}
+		$json = (string) ob_get_clean();
+		$data = json_decode( $json, true );
+		$this->assertIsArray( $data, 'Expected JSON response, got: ' . $json );
+		return $data;
+	}
+
+	/**
+	 * Install wp_die handlers (both regular and AJAX, since earlier
+	 * suites define DOING_AJAX process-wide) that throw a catchable
+	 * exception. Returns a cleanup callable.
+	 *
+	 * @return callable
+	 */
+	private function capture_die(): callable {
+		add_filter(
+			'wp_die_handler',
+			function () {
+				return function () {
+					throw new Exception( self::DIE_EXCEPTION );
+				};
+			}
+		);
+		add_filter(
+			'wp_die_ajax_handler',
+			function () {
+				return function () {
+					throw new Exception( self::DIE_EXCEPTION );
+				};
+			}
+		);
+		return static function () {
+			remove_all_filters( 'wp_die_handler' );
+			remove_all_filters( 'wp_die_ajax_handler' );
+		};
+	}
+
+	/**
+	 * The AJAX product preview: a valid nonce + capability returns
+	 * the product data; a bad nonce dies; a subscriber gets an error;
+	 * an unknown product gets an error.
+	 */
+	public function test_ajax_product_preview() {
+		$cleanup = $this->capture_die();
+		$this->log_in_admin();
+		$product_id = $this->make_product( 'previewprod' );
+		$this->licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '1.2.3',
+				'status'     => 'published',
+			)
+		);
+		$_POST    = array(
+			'nonce' => wp_create_nonce( 'iwlg-product-preview' ),
+			'id'    => (string) $product_id,
+		);
+		$_REQUEST = $_POST;
+		$data     = $this->render_json( array( $this->admin, 'ajax_product_preview' ) );
+		$this->assertTrue( $data['success'] );
+		$this->assertSame( 'WP Admin Test Product', $data['data']['name'] );
+		$this->assertSame( '1.2.3', $data['data']['version'] );
+		// Unknown product: error JSON.
+		$_POST['id']    = '424242';
+		$_REQUEST['id'] = '424242';
+		$data           = $this->render_json( array( $this->admin, 'ajax_product_preview' ) );
+		$this->assertFalse( $data['success'] );
+		// Subscriber: capability check errors (fresh nonce for this user).
+		$subscriber_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		wp_set_current_user( $subscriber_id );
+		$_POST['nonce']    = wp_create_nonce( 'iwlg-product-preview' );
+		$_REQUEST['nonce'] = $_POST['nonce'];
+		$_POST['id']       = (string) $product_id;
+		$_REQUEST['id']    = (string) $product_id;
+		$data              = $this->render_json( array( $this->admin, 'ajax_product_preview' ) );
+		$this->assertFalse( $data['success'] );
+		// Bad nonce: wp_die before any JSON.
+		$this->log_in_admin();
+		$_POST['nonce']    = 'bogus';
+		$_REQUEST['nonce'] = 'bogus';
+		try {
+			$this->render( array( $this->admin, 'ajax_product_preview' ) );
+			$this->fail( 'Expected wp_die for bad nonce' );
+		} catch ( Exception $e ) {
+			$this->assertSame( self::DIE_EXCEPTION, $e->getMessage() );
+		}
+		$cleanup();
+		$_POST = array();
+		$this->licenses->delete_product( $product_id );
+	}
+
+	/**
+	 * The AJAX changelog fetch: an empty URL errors, a valid URL
+	 * returns the (mocked) changelog body, and a failed request
+	 * returns an error message.
+	 */
+	public function test_ajax_fetch_changelog() {
+		$cleanup = $this->capture_die();
+		$this->log_in_admin();
+		$_POST    = array(
+			'nonce' => wp_create_nonce( 'iwlg-fetch-changelog' ),
+			'url'   => '',
+		);
+		$_REQUEST = $_POST;
+		// Empty URL: error JSON.
+		$data = $this->render_json( array( $this->admin, 'ajax_fetch_changelog' ) );
+		$this->assertFalse( $data['success'] );
+		// Valid URL: the HTTP layer is mocked, so no network needed.
+		add_filter(
+			'pre_http_request',
+			function () {
+				return array(
+					'response' => array( 'code' => 200, 'message' => 'OK' ),
+					'body'     => "## 1.2.3\n- Fixed something",
+				);
+			}
+		);
+		$_POST['url']    = 'https://example.org/changelog.txt';
+		$_REQUEST['url'] = 'https://example.org/changelog.txt';
+		$data            = $this->render_json( array( $this->admin, 'ajax_fetch_changelog' ) );
+		$this->assertTrue( $data['success'] );
+		$this->assertStringContainsString( '1.2.3', $data['data']['changelog'] );
+		// HTTP failure: error JSON with the status.
+		remove_all_filters( 'pre_http_request' );
+		add_filter(
+			'pre_http_request',
+			function () {
+				return array(
+					'response' => array( 'code' => 404, 'message' => 'Not Found' ),
+					'body'     => '',
+				);
+			}
+		);
+		$data = $this->render_json( array( $this->admin, 'ajax_fetch_changelog' ) );
+		$this->assertFalse( $data['success'] );
+		$this->assertStringContainsString( '404', (string) $data['data'] );
+		remove_all_filters( 'pre_http_request' );
+		$cleanup();
+		$_POST = array();
+	}
+
+	/**
+	 * The product table in the statistics box renders one row per
+	 * product from the stats data, and nothing when empty.
+	 */
+	public function test_render_license_product_table() {
+		$this->log_in_admin();
+		$product_id = $this->make_product( 'prodtable' );
+		$this->make_license( $product_id );
+		$stats = $this->licenses->get_license_stats( $product_id );
+		$this->assertNotEmpty( $stats['products'] );
+		$prop  = new ReflectionProperty( $this->admin, 'stats_license_data' );
+		$prop->setValue( $this->admin, $stats );
+		$admin = $this->admin;
+		$table = new ReflectionMethod( $this->admin, 'render_license_product_table' );
+		$html  = $this->render( function () use ( $table, $admin ) {
+			$table->invoke( $admin );
+		} );
+		$this->assertStringContainsString( 'iwlg-stats-product-table', $html );
+		$this->assertStringContainsString( 'WP Admin Test Product', $html );
+		// Empty data renders nothing.
+		$prop->setValue( $this->admin, array( 'products' => array() ) );
+		$html = $this->render( function () use ( $table, $admin ) {
+			$table->invoke( $admin );
+		} );
+		$this->assertSame( '', $html );
+		$this->licenses->delete_product( $product_id );
+	}
+
+	/**
+	 * The list-table require helpers load the classes on demand, and
+	 * prepare_licenses_table() instantiates the licenses table.
+	 */
+	public function test_list_table_helpers() {
+		$this->private_method( 'require_list_table' );
+		$this->assertTrue( class_exists( 'iworks_license_gate_licenses_list_table' ) );
+		$this->private_method( 'require_downloads_list_table' );
+		$this->assertTrue( class_exists( 'iworks_license_gate_downloads_list_table' ) );
+		// Instantiating the licenses table runs without error.
+		$this->admin->prepare_licenses_table();
+		$this->assertTrue( true );
+	}
+
+	/**
+	 * The downloads list table lazily loads its own licenses service
+	 * (get_licenses()) when none was injected.
+	 */
+	public function test_downloads_list_table_lazy_licenses() {
+		$table = new iworks_license_gate_downloads_list_table();
+		set_current_screen( 'admin_page_iworks-license-gate-downloads' );
+		$table->prepare_items();
+		$this->assertIsArray( $table->items );
 	}
 }

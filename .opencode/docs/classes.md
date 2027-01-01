@@ -127,7 +127,14 @@ never `get_table()` concatenation.
   unattached posts plus its own), `simpay_form_id` (DB v7: the attached
   WP Simple Pay payment form — post type `simple-pay`, one form per
   product; used to resolve the product from `metadata.simpay_form_id`
-  in payments, see the simpay class), `unique_key` (DB v8: 32-char random
+  in payments, see the simpay class), `logo_id` (DB v26: media library
+  attachment ID set on the product form — leads the JSON-LD `image`
+  array and the OG image), `screenshots` (DB v26: JSON array of media
+  library attachment IDs, repeatable field on the product form; the
+  rest of the JSON-LD `image` array), `prices` (DB v27: JSON array of
+  `{amount, currency}` rows — repeatable "Price" rows on the product
+  form, used by the JSON-LD offers with precedence over the payment
+  form), `unique_key` (DB v8: 32-char random
   string, generated on first insert only, never shown in the GUI, UNIQUE
   index; sent to Stripe as `metadata.<prefix>plugin_key` — see the simpay
   class), timestamps. The
@@ -698,6 +705,49 @@ GDPR tooling, registered via `wp_privacy_personal_data_exporters` /
       activations;
     - the buyer's user meta (confirmation keys, `self::META_*` of the accounts
       class) is removed.
+
+### class-iworks-iworks-license-gate-rich-data.php
+
+Product rich data on single `iworks_lg_product` posts (`wp_head`, prio 9):
+
+- **Open Graph meta** (social sharing field set, mirroring Yoast SEO's
+  presenters): `og:locale` (site locale), `og:type` (`product`),
+  `og:title`, `og:url`, `og:site_name`, `og:description` (excerpt, or
+  trimmed content), and when the post has a featured image
+  `get_og_image()` adds `og:image` plus `og:image:width`/`height`
+  (attachment metadata), `og:image:alt` (`_wp_attachment_image_alt`)
+  and `og:image:type` (attachment MIME).
+- **Product JSON-LD** (`application/ld+json`): `@type` Product with
+  `name`, `url`, `description`, `productID` (products.slug), `brand`,
+  `image` (array: product logo first, then screenshots; falls back
+  to the description post featured image; single entry stays a
+  string), and an `offers` Offer: `url`,
+  `availability` (InStock), `itemCondition` (NewCondition),
+  `seller` (Organization from the Seller settings, see below), plus
+  `price`/`priceCurrency` read from the product price rows first
+  (products.prices JSON, DB v27 — see below), then the attached WP
+  Simple Pay form (form object when available, `_amount`/`_currency`
+  meta fallback), then the description-post custom fields
+  `iworks_lg_price_amount` / `iworks_lg_price_currency`. When the
+  product has 2+ price rows, `offers` becomes an array with one
+  Offer per currency (each with the same seller) — rows win over the
+  payment form.
+- **Reviews**: approved comments on the description post carrying a
+  `rating` comment meta (int 1-5) become an `aggregateRating`
+  (average + `reviewCount`) and `review[]` nodes; no rated comments,
+  no rating emitted (nothing is invented).
+- **Seller settings** (Settings → License Gate → Seller tab):
+  `seller_name` / `seller_url` (fallbacks: site name, home URL) and
+  `seller_logo` (media-library attachment ID via the image field; a
+  plain URL also works).
+  All product-specific fields live in the JSON-LD — no `product:*`
+  OG meta tags are printed.
+- Filters: `iworks-license-gate/product/rich_data` (whole payload;
+  remove keys by setting null), `iworks-license-gate/product/price`,
+  `iworks-license-gate/product/images`, `iworks-license-gate/product/og_image`,
+  `iworks-license-gate/product/seller` (null drops the seller),
+  `iworks-license-gate/product/review_comments`. Prints nothing
+  outside single product posts or when no product row is attached.
 
 ### class-iworks-iworks-license-gate-wp-admin.php
 

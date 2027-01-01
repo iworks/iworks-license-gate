@@ -1130,6 +1130,88 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Decode the screenshot attachment IDs of a product row.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @param array $product Product row (raw "screenshots" JSON column).
+	 * @return int[] Attachment IDs, in the stored order.
+	 */
+	public function get_product_screenshots( array $product ): array {
+		$decoded = json_decode( (string) ( $product['screenshots'] ?? '' ), true );
+		if ( ! is_array( $decoded ) ) {
+			return array();
+		}
+		return array_values( array_filter( array_map( 'absint', $decoded ) ) );
+	}
+
+	/**
+	 * Decode the price rows of a product row.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @param array $product Product row (raw "prices" JSON column).
+	 * @return array[] List of {amount, currency} rows, in the stored order.
+	 */
+	public function get_product_prices( array $product ): array {
+		$decoded = json_decode( (string) ( $product['prices'] ?? '' ), true );
+		if ( ! is_array( $decoded ) ) {
+			return array();
+		}
+		$prices = array();
+		foreach ( $decoded as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$amount   = (string) ( $row['amount'] ?? '' );
+			$currency = strtoupper( sanitize_text_field( (string) ( $row['currency'] ?? '' ) ) );
+			if ( '' === $amount || ! is_numeric( $amount ) || ! preg_match( '/^[A-Z]{3}$/', $currency ) ) {
+				continue;
+			}
+			$prices[] = array(
+				'amount'   => $amount,
+				'currency' => $currency,
+			);
+		}
+		return $prices;
+	}
+
+	/**
+	 * Sanitize raw price rows (form input) into the JSON stored in
+	 * the "prices" column: at most 10 rows of numeric amount +
+	 * 3-letter currency.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @param mixed $value Raw value (array of rows).
+	 * @return string JSON or empty string.
+	 */
+	public function sanitize_product_prices( $value ): string {
+		$rows = array();
+		foreach ( (array) $value as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$amount   = trim( (string) ( $row['amount'] ?? '' ) );
+			$currency = strtoupper( sanitize_text_field( (string) ( $row['currency'] ?? '' ) ) );
+			if ( '' === $amount || ! is_numeric( $amount ) ) {
+				continue;
+			}
+			if ( ! preg_match( '/^[A-Z]{3}$/', $currency ) ) {
+				continue;
+			}
+			$rows[] = array(
+				'amount'   => $amount,
+				'currency' => $currency,
+			);
+			if ( count( $rows ) >= 10 ) {
+				break;
+			}
+		}
+		return empty( $rows ) ? '' : (string) wp_json_encode( $rows );
+	}
+
+	/**
 	 * Get a product by changelog page ID (exact match).
 	 *
 	 * @since 1.0.0
@@ -1363,6 +1445,14 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 			'changelog'         => $this->sanitize_changelog( (string) ( $args['changelog'] ?? '' ) ),
 			'post_id'           => absint( $args['post_id'] ?? 0 ),
 			'simpay_form_id'    => absint( $args['simpay_form_id'] ?? 0 ),
+			'logo_id'           => absint( $args['logo_id'] ?? 0 ),
+			'screenshots'       => wp_json_encode(
+				array_map(
+					'absint',
+					array_slice( array_filter( array_map( 'absint', (array) ( $args['screenshots'] ?? array() ) ) ), 0, 20 )
+				)
+			),
+			'prices'            => $this->sanitize_product_prices( $args['prices'] ?? array() ),
 			'changelog_page_id' => absint( $args['changelog_page_id'] ?? 0 ),
 			'updated_at'        => $now,
 		);
@@ -1405,7 +1495,7 @@ class iworks_iworks_license_gate_licenses extends iworks_iworks_license_gate_bas
 		$inserted = $wpdb->insert(
 			$wpdb->iworks_license_gate_products,
 			$data,
-			array( '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s' )
+			array( '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s', '%s' )
 		);
 		if ( ! $inserted ) {
 			return new WP_Error( 'iworks-license-gate/db-insert', __( 'Unable to save the product.', 'iworks-license-gate' ) );

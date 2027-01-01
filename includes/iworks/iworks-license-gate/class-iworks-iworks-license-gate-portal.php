@@ -738,7 +738,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			array(
 				'license_key' => $created['license_key'],
 				'product_id'  => $product_id,
-				'site_url'    => $upsert['site_url'],
+				'site_url'    => (string) ( $upsert['site_url'] ?? '' ),
 			),
 			'notice'
 		);

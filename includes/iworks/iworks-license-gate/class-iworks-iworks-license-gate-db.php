@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 25;
+	const DB_VERSION = 27;
 
 	/**
 	 * Array of database table names without prefix.
@@ -162,6 +162,9 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				changelog longtext NULL,
 				post_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				simpay_form_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				logo_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				screenshots longtext NULL,
+				prices longtext NULL,
 				unique_key varchar(32) NOT NULL DEFAULT '',
 				created_at datetime NOT NULL,
 				updated_at datetime NOT NULL,
@@ -867,6 +870,47 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 			if ( empty( $exists ) ) {
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN name_free varchar(190) NOT NULL DEFAULT ''" );
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 26: product media — a logo (media library attachment
+		 * ID) and a JSON array of screenshot attachment IDs; both feed
+		 * the product JSON-LD image data.
+		 */
+		$version_to_update = 26;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'products' );
+			foreach ( array(
+				'logo_id'     => 'bigint(20) unsigned NOT NULL DEFAULT 0',
+				'screenshots' => 'longtext NULL',
+			) as $column => $definition ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$exists = $wpdb->get_results(
+					$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column )
+				);
+				if ( empty( $exists ) ) {
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+					$wpdb->query( "ALTER TABLE {$table} ADD COLUMN {$column} {$definition}" );
+				}
+			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 27: product price rows — a JSON array of
+		 * {amount, currency} objects, one per currency, editable on
+		 * the product form and used by the product JSON-LD offers.
+		 */
+		$version_to_update = 27;
+		if ( $db_version < $version_to_update ) {
+			$table = $this->get_table( 'products' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$exists = $wpdb->get_results(
+				$wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'prices' )
+			);
+			if ( empty( $exists ) ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN prices longtext NULL" );
 			}
 			update_option( $this->_db_version, $version_to_update );
 		}

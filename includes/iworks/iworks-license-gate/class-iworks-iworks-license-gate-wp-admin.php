@@ -229,6 +229,19 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			"(function(){var n=document.querySelector('#iwp-name'),s=document.querySelector('#iwp-slug');if(!n||!s){return;}var dirty=''!==s.value;function make(v){return v.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}function fill(){if(!dirty){s.value=make(n.value);}}n.addEventListener('input',fill);n.addEventListener('change',fill);s.addEventListener('input',function(){dirty=''!==s.value;});s.closest('form').addEventListener('submit',function(){if(''===s.value){s.value=make(n.value);}});})();"
 			. "(function(){var row=document.querySelector('.iwlg-has-free-row');if(!row){return;}function u(){var paid=true;document.querySelectorAll('input[name=flavor]').forEach(function(r){if(r.checked&&r.value==='free'){paid=false;}});row.style.display=paid?'':'none';var fr=document.querySelector('.iwlg-free-package-row');if(fr){var hf=document.querySelector('input[name=has_free]');fr.style.display=(paid&&hf&&hf.checked)?'':'none';}}document.querySelectorAll('input[name=flavor]').forEach(function(r){r.addEventListener('change',u);});var hf=document.querySelector('input[name=has_free]');if(hf){hf.addEventListener('change',u);}u();})();"
 		);
+		/**
+		 * Product form media pickers: single logo + repeatable
+		 * screenshots, both from the media library.
+		 */
+		if ( 'iworks-license-gate-products' === $page ) {
+			wp_enqueue_media();
+			wp_register_script( 'iworks-license-gate-product-media', false, array( 'media-editor' ), $this->get_version(), true );
+			wp_enqueue_script( 'iworks-license-gate-product-media' );
+			wp_add_inline_script(
+				'iworks-license-gate-product-media',
+				"(function(){function pick(cb){var frame=wp.media({title:wp.media.view.l10n.selectImage,multiple:false,library:{type:'image'}});frame.on('select',function(){cb(frame.state().get('selection').first().toJSON());});frame.open();}function img(a){return (a.sizes&&a.sizes.medium)?a.sizes.medium.url:a.url;}var f=document.querySelector('.iwlg-media-field');if(f){var hidden=f.querySelector('input[type=hidden]'),prev=f.querySelector('.iwlg-media-preview'),rm=f.querySelector('.iwlg-media-remove');f.querySelector('.iwlg-media-select').addEventListener('click',function(e){e.preventDefault();pick(function(a){hidden.value=a.id;prev.innerHTML='';var i=document.createElement('img');i.src=img(a);i.className='iwlg-media-thumb';prev.appendChild(i);rm.style.display='';});});rm.addEventListener('click',function(e){e.preventDefault();hidden.value='0';prev.innerHTML='';rm.style.display='none';});}var list=document.querySelector('.iwlg-screenshots-list');var plist=document.querySelector('.iwlg-prices-list');if(plist){var ptpl=document.querySelector('.iwlg-price-tpl').textContent;function bindPrice(node){node.querySelector('.iwlg-price-remove').addEventListener('click',function(e){e.preventDefault();node.remove();});}plist.querySelectorAll('.iwlg-price-row').forEach(bindPrice);document.querySelector('.iwlg-price-add').addEventListener('click',function(e){e.preventDefault();var d=document.createElement('div');d.innerHTML=ptpl.trim();var node=d.firstChild;plist.appendChild(node);bindPrice(node);node.querySelector('input').focus();});}if(!list){return;}var tpl=document.querySelector('.iwlg-screenshot-tpl').textContent;function bind(node){node.querySelector('.iwlg-screenshot-remove').addEventListener('click',function(e){e.preventDefault();node.remove();});}list.querySelectorAll('.iwlg-screenshot').forEach(bind);document.querySelector('.iwlg-screenshot-add').addEventListener('click',function(e){e.preventDefault();pick(function(a){var d=document.createElement('div');d.innerHTML=tpl.trim();var node=d.firstChild;node.querySelector('input').value=a.id;node.querySelector('img').src=img(a);list.appendChild(node);bind(node);});});})();"
+			);
+		}
 		wp_register_script( 'iworks-license-gate-license-form', false, array(), $this->get_version(), true );
 		wp_enqueue_script( 'iworks-license-gate-license-form' );
 		wp_add_inline_script(
@@ -1406,6 +1419,73 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 					</tr>
 					<?php endif; ?>
 					<tr>
+						<th><label for="iwp-logo"><?php esc_html_e( 'Logo', 'iworks-license-gate' ); ?></label></th>
+						<td class="iwlg-media-field" data-name="logo_id">
+							<input type="hidden" name="logo_id" id="iwp-logo" value="<?php echo esc_attr( (string) intval( $product['logo_id'] ?? 0 ) ); ?>" />
+							<p class="iwlg-media-preview">
+							<?php
+							$logo_id = intval( $product['logo_id'] ?? 0 );
+							if ( 0 < $logo_id ) {
+								echo wp_get_attachment_image( $logo_id, array( 120, 90 ), false, array( 'class' => 'iwlg-media-thumb' ) );
+							}
+							?>
+							</p>
+							<button type="button" class="button iwlg-media-select"><?php esc_html_e( 'Select Image', 'iworks-license-gate' ); ?></button>
+							<button type="button" class="button-link-delete iwlg-media-remove" <?php echo 0 < $logo_id ? '' : 'style="display:none;"'; ?>><?php esc_html_e( 'Remove', 'iworks-license-gate' ); ?></button>
+							<p class="description"><?php esc_html_e( 'Product logo, used as the main image of the product structured data.', 'iworks-license-gate' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Screenshots', 'iworks-license-gate' ); ?></th>
+						<td class="iwlg-screenshots-field">
+							<div class="iwlg-screenshots-list">
+								<?php foreach ( $licenses->get_product_screenshots( is_array( $product ) ? $product : array() ) as $screenshot_id ) : ?>
+								<div class="iwlg-screenshot">
+									<input type="hidden" name="screenshots[]" value="<?php echo esc_attr( (string) $screenshot_id ); ?>" />
+									<?php echo wp_get_attachment_image( $screenshot_id, array( 120, 90 ), false, array( 'class' => 'iwlg-media-thumb' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+									<button type="button" class="button-link-delete iwlg-screenshot-remove"><?php esc_html_e( 'Remove', 'iworks-license-gate' ); ?></button>
+								</div>
+								<?php endforeach; ?>
+							</div>
+							<p>
+								<button type="button" class="button iwlg-screenshot-add"><?php esc_html_e( 'Add screenshot', 'iworks-license-gate' ); ?></button>
+							</p>
+							<p class="description"><?php esc_html_e( 'Product screenshots, added to the product structured data as image gallery entries.', 'iworks-license-gate' ); ?></p>
+							<script type="text/html" class="iwlg-screenshot-tpl">
+								<div class="iwlg-screenshot">
+									<input type="hidden" name="screenshots[]" value="" />
+									<img class="iwlg-media-thumb" alt="" />
+									<button type="button" class="button-link-delete iwlg-screenshot-remove"><?php esc_html_e( 'Remove', 'iworks-license-gate' ); ?></button>
+								</div>
+							</script>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="iwp-price-amount-0"><?php esc_html_e( 'Price', 'iworks-license-gate' ); ?></label></th>
+						<td class="iwlg-prices-field">
+							<div class="iwlg-prices-list">
+								<?php foreach ( $licenses->get_product_prices( is_array( $product ) ? $product : array() ) as $price_index => $price_row ) : ?>
+								<div class="iwlg-price-row">
+									<input type="text" name="price_amount[]" id="iwp-price-amount-<?php echo esc_attr( (string) $price_index ); ?>" class="small-text iwlg-price-amount" value="<?php echo esc_attr( (string) $price_row['amount'] ); ?>" inputmode="decimal" placeholder="199.00" />
+									<input type="text" name="price_currency[]" class="small-text iwlg-price-currency" value="<?php echo esc_attr( (string) $price_row['currency'] ); ?>" maxlength="3" placeholder="PLN" />
+									<button type="button" class="button-link-delete iwlg-price-remove"><?php esc_html_e( 'Remove', 'iworks-license-gate' ); ?></button>
+								</div>
+								<?php endforeach; ?>
+							</div>
+							<p>
+								<button type="button" class="button iwlg-price-add"><?php esc_html_e( 'Add currency', 'iworks-license-gate' ); ?></button>
+							</p>
+							<p class="description"><?php esc_html_e( 'Prices per currency, shown in the product structured data. Used only when no payment form is selected.', 'iworks-license-gate' ); ?></p>
+							<script type="text/html" class="iwlg-price-tpl">
+								<div class="iwlg-price-row">
+									<input type="text" name="price_amount[]" class="small-text iwlg-price-amount" value="" inputmode="decimal" placeholder="199.00" />
+									<input type="text" name="price_currency[]" class="small-text iwlg-price-currency" value="" maxlength="3" placeholder="PLN" />
+									<button type="button" class="button-link-delete iwlg-price-remove"><?php esc_html_e( 'Remove', 'iworks-license-gate' ); ?></button>
+								</div>
+							</script>
+						</td>
+					</tr>
+					<tr>
 						<th><label for="iwp-changelog-page"><?php esc_html_e( 'Changelog page', 'iworks-license-gate' ); ?></label></th>
 						<td>
 							<?php
@@ -1795,6 +1875,27 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Zip parallel amount/currency form arrays into price rows.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @param array $amounts    Raw amount values (price_amount[]).
+	 * @param array $currencies Raw currency values (price_currency[]).
+	 * @return array[] Rows of {amount, currency}; further sanitized by
+	 *                 licenses::sanitize_product_prices().
+	 */
+	private function collect_price_rows( array $amounts, array $currencies ): array {
+		$rows = array();
+		foreach ( array_values( $amounts ) as $index => $amount ) {
+			$rows[] = array(
+				'amount'   => sanitize_text_field( (string) $amount ),
+				'currency' => isset( $currencies[ $index ] ) ? sanitize_text_field( (string) $currencies[ $index ] ) : '',
+			);
+		}
+		return $rows;
+	}
+
+	/**
 	 * Handle the product form submission (admin-post).
 	 *
 	 * @since 1.0.0
@@ -1836,6 +1937,9 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 				'changelog'         => isset( $_POST['changelog'] ) ? wp_kses_post( wp_unslash( $_POST['changelog'] ) ) : '',
 				'post_id'           => isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0,
 				'simpay_form_id'    => isset( $_POST['simpay_form_id'] ) ? absint( wp_unslash( $_POST['simpay_form_id'] ) ) : 0,
+				'logo_id'           => isset( $_POST['logo_id'] ) ? absint( wp_unslash( $_POST['logo_id'] ) ) : 0,
+				'screenshots'       => isset( $_POST['screenshots'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['screenshots'] ) ) : array(),
+				'prices'            => isset( $_POST['price_amount'] ) ? $this->collect_price_rows( (array) wp_unslash( $_POST['price_amount'] ), (array) wp_unslash( $_POST['price_currency'] ?? array() ) ) : array(),
 				'changelog_page_id' => $changelog_page,
 			)
 		);

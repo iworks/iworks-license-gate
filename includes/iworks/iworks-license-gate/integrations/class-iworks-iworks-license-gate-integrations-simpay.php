@@ -498,7 +498,7 @@ class iworks_iworks_license_gate_integrations_simpay extends iworks_iworks_licen
 			'{site_name}'  => get_bloginfo( 'name' ),
 			'{portal_url}' => $this->get_portal_url(),
 		);
-		$subject = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $subject );
+		$subject      = str_replace( array_keys( $placeholders ), array_values( $placeholders ), $subject );
 		/**
 		 * Prefix the subject with the site name, like the other
 		 * notifications do — it identifies the sender at a glance.

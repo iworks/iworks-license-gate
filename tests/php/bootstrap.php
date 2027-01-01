@@ -35,6 +35,33 @@ function _manually_load_plugin() {
 	require dirname( dirname( dirname( __FILE__ ) ) ) . '/iworks-license-gate.php';
 }
 
+/**
+ * Minimal Debug_Bar_Panel stub: the plugin's Debug Bar integration
+ * bails out when the host plugin's base class is missing, so define
+ * it before the plugin loads to make the panel class declarable.
+ */
+if ( ! class_exists( 'Debug_Bar_Panel' ) ) {
+	class Debug_Bar_Panel {
+
+		/**
+		 * Panel title.
+		 *
+		 * @var string
+		 */
+		public $title = '';
+
+		/**
+		 * Store the panel title.
+		 *
+		 * @param string $title Title.
+		 * @return void
+		 */
+		public function title( $title ) {
+			$this->title = (string) $title;
+		}
+	}
+}
+
 tests_add_filter( 'muplugins_loaded', '_manually_load_plugin' );
 
 // Start up the WP testing environment.

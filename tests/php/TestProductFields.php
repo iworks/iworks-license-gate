@@ -227,8 +227,7 @@ class TestProductFields extends WP_UnitTestCase {
 	 * path characters cannot escape the product directory; the filename
 	 * charset is enforced.
 	 */
-	public function test_file_path_confines_hostile_version() {
-		$storage     = get_temp_dir() . 'iwlg-test-storage';
+	public function test_file_path_confines_hostile_version() {		$storage     = get_temp_dir() . 'iwlg-test-storage';
 		$product_dir = $storage . '/plugin/hostile/paid';
 		// The storage root must exist (get_storage_dir() requires it);
 		// product subdirectories are created on demand.
@@ -251,5 +250,105 @@ class TestProductFields extends WP_UnitTestCase {
 		$this->assertStringStartsWith( realpath( $product_dir ) . DIRECTORY_SEPARATOR, $path );
 		$this->assertStringEndsWith( 'hostile.1.2.3.zip', $path );
 		delete_option( 'iworks_lg_storage_path' );
+	}
+
+	/**
+	 * Logo: hostile values collapse to a safe integer; a valid
+	 * attachment ID is stored as-is.
+	 */
+	public function test_logo_id_is_cast() {
+		$id = $this->save( array( 'slug' => 'logo-cast', 'logo_id' => '12<script>' ) );
+		$this->assertNotInstanceOf( WP_Error::class, $id );
+		$row = $this->row( intval( $id ) );
+		$this->assertSame( '12', (string) $row['logo_id'] );
+	}
+
+	/**
+	 * Screenshots: junk and tags are stripped to a clean integer
+	 * list, stored as JSON, and read back in order.
+	 */
+	public function test_screenshots_are_sanitized_and_decoded() {
+		$id = $this->save(
+			array(
+				'slug'        => 'shots-cast',
+				'screenshots' => array( '7<script>', '9', 0, 'abc', 11 ),
+			)
+		);
+		$this->assertNotInstanceOf( WP_Error::class, $id );
+		$row   = $this->row( intval( $id ) );
+		$shots = ( new iworks_iworks_license_gate_licenses() )->get_product_screenshots( $row );
+		$this->assertSame( array( 7, 9, 11 ), $shots );
+		// A hostile scalar is rejected too.
+		$id    = $this->save(
+			array(
+				'slug'        => 'shots-hostile',
+				'screenshots' => array( 'javascript:alert(1)' ),
+			)
+		);
+		$this->assertNotInstanceOf( WP_Error::class, $id );
+		$row   = $this->row( intval( $id ) );
+		$shots = ( new iworks_iworks_license_gate_licenses() )->get_product_screenshots( $row );
+		$this->assertSame( array(), $shots );
+	}
+
+	/**
+	 * Prices: valid rows survive save_product, hostile rows are
+	 * dropped and get_product_prices() decodes the stored JSON.
+	 */
+	public function test_prices_rows_roundtrip_and_sanitize() {
+		$id = $this->save(
+			array(
+				'slug'   => 'price-rows',
+				'prices' => array(
+					array(
+						'amount'   => '199.00',
+						'currency' => 'pln',
+					),
+					array(
+						'amount'   => '<script>1</script>',
+						'currency' => 'EUR',
+					),
+					array(
+						'amount'   => '49',
+						'currency' => 'TOOLONG',
+					),
+					'not-an-array',
+					array(
+						'amount'   => '',
+						'currency' => 'USD',
+					),
+					array(
+						'amount'   => '9.99',
+						'currency' => 'USD',
+					),
+				),
+			)
+		);
+		$this->assertNotInstanceOf( WP_Error::class, $id );
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$row      = $this->row( intval( $id ) );
+		$this->assertSame(
+			array(
+				array(
+					'amount'   => '199.00',
+					'currency' => 'PLN',
+				),
+				array(
+					'amount'   => '9.99',
+					'currency' => 'USD',
+				),
+			),
+			$licenses->get_product_prices( $row )
+		);
+	}
+
+	/**
+	 * Prices: without rows the getter returns an empty list.
+	 */
+	public function test_prices_empty_by_default() {
+		$id = $this->save( array( 'slug' => 'price-empty' ) );
+		$this->assertNotInstanceOf( WP_Error::class, $id );
+		$licenses = new iworks_iworks_license_gate_licenses();
+		$this->assertSame( array(), $licenses->get_product_prices( $this->row( intval( $id ) ) ) );
 	}
 }
