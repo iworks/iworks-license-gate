@@ -150,6 +150,7 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	public function __construct() {
 		parent::__construct();
 		add_action( 'iworks-license-gate/account/created', array( $this, 'mark_new_account' ) );
+		add_action( 'after_password_reset', array( $this, 'clear_confirm_token' ) );
 		add_action( 'iworks-license-gate/cron/daily/run', array( $this, 'run_daily' ) );
 		add_action( 'template_redirect', array( $this, 'handle_confirmation' ) );
 		add_action( 'profile_update', array( $this, 'maybe_confirm_on_profile_save' ) );
@@ -460,37 +461,54 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 			wp_safe_redirect( add_query_arg( 'iwlg-confirm-status', 'failed', $this->get_portal_url() ) );
 			exit;
 		}
-		update_user_meta( intval( $user->ID ), self::META_CONFIRMED, 1 );
-		delete_user_meta( intval( $user->ID ), self::META_TOKEN );
-		delete_user_meta( intval( $user->ID ), self::META_TOKEN_TIME );
-		$this->simple_history_logger_helper(
-			'Account confirmed',
-			array( 'user' => $user->user_email ),
-			'notice'
-		);
 		/**
-		 * Fires after an account has been confirmed.
-		 *
-		 * @param int $user_id User ID.
-		 * @since 1.0.0
+		 * The token stays valid after confirmation: mail clients and
+		 * security scanners prefetch links from logged emails, which
+		 * would otherwise burn the single-use token before the human
+		 * clicks it, leaving a confirmed account without a password
+		 * and a misleading "stale link" error. Possession of the
+		 * token already proves control of the email address, and the
+		 * set-password screen still requires its own one-time reset
+		 * key, so keeping the token leaks nothing. Re-clicks are
+		 * idempotent and simply lead back to the set-password form.
+		 * The token is cleared when the password is actually set
+		 * (after_password_reset).
 		 */
-		do_action( 'iworks-license-gate/account/confirmed', intval( $user->ID ) );
+		$was_confirmed = (bool) get_user_meta( intval( $user->ID ), self::META_CONFIRMED, true );
+		if ( ! $was_confirmed ) {
+			update_user_meta( intval( $user->ID ), self::META_CONFIRMED, 1 );
+			$this->simple_history_logger_helper(
+				'Account confirmed',
+				array( 'user' => $user->user_email ),
+				'notice'
+			);
+			/**
+			 * Fires after an account has been confirmed.
+			 *
+			 * @param int $user_id User ID.
+			 * @since 1.0.0
+			 */
+			do_action( 'iworks-license-gate/account/confirmed', intval( $user->ID ) );
+		}
 		/**
 		 * Send the user straight to the set-password screen: the
-		 * confirmation link already proves the email address, so the
-		 * one-time reset key lets them choose a password and log in
-		 * right away.
+		 * confirmation link already proves the email address, so they
+		 * choose a password and log in right away.
+		 *
+		 * The redirect carries the confirmation TOKEN, not a one-time
+		 * reset key. Reset keys are stored as a single mutable
+		 * activation-key field per user: every call to
+		 * get_password_reset_key() invalidates the previous one, so
+		 * when mail scanners prefetch the confirmation link, the key
+		 * in the human's redirect URL can be stale by the time the
+		 * page loads. The token is idempotent (multiple prefetches all
+		 * carry the same value) and the portal validates the
+		 * set-password POST against it directly.
 		 */
-		$key = get_password_reset_key( $user );
-		if ( is_wp_error( $key ) ) {
-			wp_safe_redirect( add_query_arg( 'iwlg-confirm-status', 'failed', $this->get_portal_url() ) );
-			exit;
-		}
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'iwlg-rp' => $key,
-					'login'   => rawurlencode( $user->user_login ),
+					'iwlg-rp-token' => rawurlencode( $token ),
 				),
 				$this->get_portal_url()
 			)
@@ -503,13 +521,15 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 	 *
 	 * The stored value is a hash, so the token is verified per user
 	 * with wp_check_password(). Tokens expire after TOKEN_LIFETIME.
+	 * Public so the portal can validate the set-password step against
+	 * the confirmation token directly (see handle_confirmation()).
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param string $token Token.
 	 * @return WP_User|null
 	 */
-	private function get_user_by_token( string $token ) {
+	public function get_user_by_token( string $token ) {
 		if ( '' === $token ) {
 			return null;
 		}
@@ -954,5 +974,22 @@ class iworks_iworks_license_gate_accounts extends iworks_iworks_license_gate_bas
 		if ( ! get_user_meta( $user_id, self::META_REGISTERED, true ) && ! get_user_meta( $user_id, self::META_CONFIRMED, true ) ) {
 			update_user_meta( $user_id, self::META_CONFIRMED, 1 );
 		}
+	}
+
+	/**
+	 * Drop the confirmation token once the password has been set.
+	 *
+	 * The token deliberately survives account confirmation (mail
+	 * clients prefetch links), but it is no longer needed — and should
+	 * not linger — after the user completes the set-password step.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user User whose password was reset.
+	 * @return void
+	 */
+	public function clear_confirm_token( WP_User $user ) {
+		delete_user_meta( intval( $user->ID ), self::META_TOKEN );
+		delete_user_meta( intval( $user->ID ), self::META_TOKEN_TIME );
 	}
 }

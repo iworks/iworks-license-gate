@@ -1867,7 +1867,20 @@ If this was not you, you can safely ignore this message. No changes were made to
 		}
 		$login = isset( $_REQUEST['login'] ) ? sanitize_user( wp_unslash( $_REQUEST['login'] ), true ) : '';
 		$key   = isset( $_REQUEST['iwlg-rp'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['iwlg-rp'] ) ) : '';
-		if ( '' === $login || '' === $key ) {
+		/**
+		 * Confirmation-flow variant: identity comes from the
+		 * confirmation token, not the mutable reset key.
+		 */
+		$token = isset( $_REQUEST['iwlg-rp-token'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['iwlg-rp-token'] ) ) : '';
+		if ( '' !== $token ) {
+			$token_user = ( new iworks_iworks_license_gate_accounts() )->get_user_by_token( $token );
+			if ( $token_user instanceof WP_User ) {
+				$login = $token_user->user_login;
+			} else {
+				$login = '';
+			}
+		}
+		if ( '' === $login || ( '' === $key && '' === $token ) ) {
 			return;
 		}
 		$back = $this->get_portal_permalink();
@@ -1878,10 +1891,12 @@ If this was not you, you can safely ignore this message. No changes were made to
 		if ( ! $user ) {
 			return;
 		}
-		$check = check_password_reset_key( $key, $login );
-		if ( is_wp_error( $check ) ) {
-			wp_safe_redirect( add_query_arg( 'iwlg-lost', 'invalid', $back ) . '#iwlg-portal' );
-			exit;
+		if ( '' === $token ) {
+			$check = check_password_reset_key( $key, $login );
+			if ( is_wp_error( $check ) ) {
+				wp_safe_redirect( add_query_arg( 'iwlg-lost', 'invalid', $back ) . '#iwlg-portal' );
+				exit;
+			}
 		}
 		if ( ! isset( $_POST['iworks_license_gate_reset'] ) ) {
 			return;
@@ -2887,15 +2902,21 @@ If this was not you, you can safely ignore this message. No changes were made to
 	 *
 	 * @param string $login User login name from the reset link.
 	 * @param string $key   One-time password reset key.
+	 * @param string $token Confirmation token (alternative to $key,
+	 *                      used by the confirmation flow).
 	 * @return string
 	 */
-	private function render_reset_password_form( string $login, string $key ): string {
+	private function render_reset_password_form( string $login, string $key, string $token = '' ): string {
 		ob_start();
 		?>
 		<form method="post" action="<?php echo esc_url( get_permalink() ? get_permalink() : home_url( '/' ) ); ?>" class="iworks-license-gate-reset">
 			<?php wp_nonce_field( 'iworks-license-gate-reset' ); ?>
 			<input type="hidden" name="login" value="<?php echo esc_attr( $login ); ?>" />
-			<input type="hidden" name="iwlg-rp" value="<?php echo esc_attr( $key ); ?>" />
+			<?php if ( '' !== $token ) : ?>
+				<input type="hidden" name="iwlg-rp-token" value="<?php echo esc_attr( $token ); ?>" />
+			<?php else : ?>
+				<input type="hidden" name="iwlg-rp" value="<?php echo esc_attr( $key ); ?>" />
+			<?php endif; ?>
 			<p>
 				<label for="iworks-license-gate-pass1"><?php esc_html_e( 'New password', 'iworks-license-gate' ); ?></label>
 				<input type="password" name="pass1" id="iworks-license-gate-pass1" autocomplete="new-password" required />
@@ -2995,6 +3016,27 @@ If this was not you, you can safely ignore this message. No changes were made to
 				return ob_get_clean() . $this->render_reset_password_form( $rp_login, $rp_key );
 			}
 		}
+		/**
+		 * Confirmation-flow variant: the set-password step rides on the
+		 * confirmation token (idempotent, prefetch-safe) instead of the
+		 * mutable reset key. See accounts::handle_confirmation().
+		 */
+		$rp_token = isset( $_GET['iwlg-rp-token'] ) ? sanitize_text_field( wp_unslash( $_GET['iwlg-rp-token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' !== $rp_token ) {
+			$rp_user = ( new iworks_iworks_license_gate_accounts() )->get_user_by_token( $rp_token );
+			if ( $rp_user instanceof WP_User ) {
+				/**
+				 * Explain why the user is here: the email was just
+				 * confirmed, and this is the last step before the
+				 * account is ready.
+				 */
+				$notice = sprintf(
+					'<p class="iworks-license-gate-notice" role="status">%s</p>',
+					esc_html__( 'Your email address has been confirmed. Set a password for your account to finish.', 'iworks-license-gate' )
+				);
+				return ob_get_clean() . $notice . $this->render_reset_password_form( $rp_user->user_login, '', $rp_token );
+			}
+		}
 		if ( 'failed' === $login_status ) {
 			printf(
 				'<p class="iworks-license-gate-error" role="alert">%s</p>',
@@ -3010,8 +3052,15 @@ If this was not you, you can safely ignore this message. No changes were made to
 		 * The three sections work as an accordion: the login form, the
 		 * lost-password request and the registration form. Exactly one
 		 * is open — the script below closes the others on toggle.
+		 *
+		 * Success statuses (registration accepted, reset link sent)
+		 * open the LOGIN form: checking the email and coming back to
+		 * log in is the next step. Error statuses keep their own form
+		 * open so the user can correct and retry.
 		 */
-		$login_open = ! $has_status && ! in_array( $lost_status, array( 'sent', 'invalid', 'failed', 'busy' ), true );
+		$register_open = '' !== $registration && 'ok' !== $registration;
+		$lost_open     = '' !== $lost_status && 'sent' !== $lost_status;
+		$login_open    = ! $register_open && ! $lost_open;
 		?>
 		<details class="iworks-license-gate-login"<?php echo $login_open ? ' open' : ''; ?>>
 			<summary><?php esc_html_e( 'Existing account? Log in', 'iworks-license-gate' ); ?></summary>
@@ -3025,7 +3074,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 		);
 		?>
 		</details>
-		<details class="iworks-license-gate-lost-password"<?php echo 'sent' !== $lost_status ? '' : ' open'; ?>>
+		<details class="iworks-license-gate-lost-password"<?php echo $lost_open ? ' open' : ''; ?>>
 			<summary><?php esc_html_e( 'Forgot your password?', 'iworks-license-gate' ); ?></summary>
 			<form method="post" action="<?php echo esc_url( get_permalink() ? get_permalink() : home_url( '/' ) ); ?>">
 				<?php wp_nonce_field( 'iworks-license-gate-lost' ); ?>
@@ -3051,7 +3100,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 				<?php
 			} else {
 				?>
-			<details class="iworks-license-gate-register"<?php echo $has_status ? ' open' : ''; ?>>
+			<details class="iworks-license-gate-register"<?php echo $register_open ? ' open' : ''; ?>>
 				<summary><?php esc_html_e( 'No account yet? Register', 'iworks-license-gate' ); ?></summary>
 				<form method="post" action="<?php echo esc_url( get_permalink() ? get_permalink() : home_url( '/' ) ); ?>">
 					<?php wp_nonce_field( 'iworks-license-gate-register' ); ?>

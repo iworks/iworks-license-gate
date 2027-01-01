@@ -65,10 +65,13 @@ class TestAccountLifecycle extends WP_UnitTestCase {
 	}
 
 	/**
-	 * handle_confirmation(): a valid token confirms the account,
-	 * deletes the token and redirects to the set-password form; an
-	 * invalid token redirects to the failed notice. The confirmation
-	 * action fires exactly once with the user id.
+	 * handle_confirmation(): a valid token confirms the account and
+	 * redirects to the set-password form; an invalid token redirects
+	 * to the failed notice. The confirmation action fires exactly once
+	 * with the user id. The token deliberately survives confirmation
+	 * (mail clients prefetch links), so re-clicks are idempotent and
+	 * land on the set-password form again; clear_confirm_token()
+	 * (after_password_reset) removes it.
 	 */
 	public function test_confirmation_link_flow() {
 		$accounts = new iworks_iworks_license_gate_accounts();
@@ -106,20 +109,31 @@ class TestAccountLifecycle extends WP_UnitTestCase {
 		}
 		$this->assertSame( array(), $fired );
 		$this->assertSame( '0', (string) get_user_meta( $user_id, '_iw_license_gate_confirmed', true ) );
-		// Valid token: confirmed, token deleted, set-password redirect.
+		// Valid token: confirmed, set-password redirect, token kept.
 		$_GET = array( 'iwlg-confirm' => $raw );
 		try {
 			$accounts->handle_confirmation();
 			$this->fail( 'Expected redirect' );
 		} catch ( Exception $e ) {
-			$this->assertStringContainsString( 'iwlg-rp=', $e->getMessage() );
-			$this->assertStringContainsString( 'login=confirmflow', $e->getMessage() );
+			$this->assertStringContainsString( 'iwlg-rp-token=', $e->getMessage() );
 		}
 		$this->assertSame( array( $user_id ), $fired );
 		$this->assertSame( '1', (string) get_user_meta( $user_id, '_iw_license_gate_confirmed', true ) );
+		$this->assertNotSame( '', get_user_meta( $user_id, '_iw_license_gate_confirm_token', true ) );
+		// A prefetched or re-clicked link is idempotent: the same
+		// set-password redirect, no second confirmation action.
+		$_GET = array( 'iwlg-confirm' => $raw );
+		try {
+			$accounts->handle_confirmation();
+			$this->fail( 'Expected redirect' );
+		} catch ( Exception $e ) {
+			$this->assertStringContainsString( 'iwlg-rp-token=', $e->getMessage() );
+		}
+		$this->assertCount( 1, $fired );
+		// Setting the password clears the token: further clicks fail.
+		$accounts->clear_confirm_token( get_userdata( $user_id ) );
 		$this->assertSame( '', get_user_meta( $user_id, '_iw_license_gate_confirm_token', true ) );
 		$this->assertSame( '', get_user_meta( $user_id, '_iw_license_gate_confirm_token_time', true ) );
-		// The token is single use: a second attempt fails.
 		$_GET = array( 'iwlg-confirm' => $raw );
 		try {
 			$accounts->handle_confirmation();
@@ -127,7 +141,6 @@ class TestAccountLifecycle extends WP_UnitTestCase {
 		} catch ( Exception $e ) {
 			$this->assertStringContainsString( 'iwlg-confirm-status=failed', $e->getMessage() );
 		}
-		$this->assertCount( 1, $fired );
 		remove_all_filters( 'wp_redirect' );
 		$_GET = array();
 	}

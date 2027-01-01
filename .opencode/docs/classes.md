@@ -451,12 +451,22 @@ email was sent):
   invalidates the previous link). Tokens expire after `TOKEN_LIFETIME`
   (7 days); reminders therefore always carry a fresh link.
 - Confirmation link: `home_url( '/?iwlg-confirm=<token>' )`, handled on
-  `template_redirect`, single use (token + time deleted after
-  confirmation). Verification is per user with `wp_check_password()`
+  `template_redirect`. Verification is per user with `wp_check_password()`
   against the stored hash. Valid
-  token → account confirmed, then `get_password_reset_key()` redirect to
-  the portal set-password form (`/my-account/?iwlg-rp=<key>&login=<login>`;
-  the link proves the email, so the user picks a password immediately).
+  token → account confirmed (idempotent: re-clicks skip the action/log),
+  then redirect to the portal set-password form
+  (`/my-account/?iwlg-rp-token=<token>`; the link proves the email, so
+  the user picks a password immediately and is signed in after saving).
+  The redirect carries the confirmation TOKEN, not a reset key: reset
+  keys live in a single mutable activation-key field, so every
+  `get_password_reset_key()` call invalidates the previous one — mail
+  scanners prefetching the confirmation link would make the human's
+  key stale before the page loads. The token is idempotent (all
+  prefetches carry the same value), SURVIVES confirmation, and the
+  portal validates the set-password POST against it
+  (`get_user_by_token()`; the lost-password flow keeps using reset
+  keys). The token is deleted when the password is set
+  (`clear_confirm_token()` on `after_password_reset`).
   Stale/invalid token → portal with `iwlg-confirm-status=failed` error
   notice (must NOT reuse the `iwlg-confirm` var — it re-triggers the
   handler and loops). Success/failure notices render in both portal views
