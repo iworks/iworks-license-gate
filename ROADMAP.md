@@ -57,21 +57,29 @@ filter, users-list "Licenses" column._
 13. **Boilerplate sweep** — remove unused base-class helpers (`html_title()`,
     `print_table_body()`, `get_attachment_data()`, `get_media_html()`) and
     their Squiz.Commenting debt.
+14. **Product reviews UI** — the rich-data rendering already turns rated
+    comments (comment meta `rating`, int 1–5) on the description post into
+    JSON-LD `aggregateRating` + `review[]` (today managed only via WP-CLI /
+    the comments screen). Add a **Reviews tab on the product edit form**:
+    list rated comments on the description post, add/edit/remove reviews
+    with a star rating, and per-product control (e.g. exclude unrated
+    testimonials). Closes the Google Rich Results "missing review /
+    aggregateRating" optional warnings with manageable data entry.
 
 ## Privacy (pending decision)
 
-14. **Wipe site URLs of retained licenses** on GDPR erasure — billing-hold
+15. **Wipe site URLs of retained licenses** on GDPR erasure — billing-hold
     rows currently keep their activations (site URLs); a one-line change to
     also remove them, awaiting approval.
 
 ## Bigger future items
 
-15. **Client plugin** — the reference WordPress client consuming
+16. **Client plugin** — the reference WordPress client consuming
     activate/check/deactivate and the update endpoint (the server API is
     complete; no client has been built).
-16. **Customer portal expansion** — purchase history, invoice downloads,
+17. **Customer portal expansion** — purchase history, invoice downloads,
     support tier (per-customer features that would give the customer role its
     first real capability).
-17. **License key hashing option** — keys are stored plain by design (admin
+18. **License key hashing option** — keys are stored plain by design (admin
     re-display and re-delivery); evaluate a hash mode only if requirements
     change.
