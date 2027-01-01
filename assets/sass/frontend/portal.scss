@@ -1244,9 +1244,7 @@
 			// compact bordered pill (same shape as the section-header
 			// buttons).
 			.iworks-license-gate-download-button {
-				display: block;
-				width: fit-content;
-				margin-inline-start: auto;
+				display: inline-block;
 				padding: 0.3rem 0.9rem;
 				border: 1px solid currentColor;
 				border-radius: var(--scm-button-border-radius, 10px);
@@ -1264,26 +1262,55 @@
 				}
 			}
 
-			// Product name opens the all-versions dialog: styled as a
-			// quiet link so the table stays readable.
+			// Action cell: Download + Versions pills share one row,
+			// same height and vertical alignment.
+			.iwlg-row-actions {
+				display: flex;
+				flex-wrap: nowrap;
+				justify-content: flex-end;
+				align-items: center;
+				// 8px is the minimum gap between touch targets; 12px
+				// gives the underlined link comfortable separation
+				// from the pill.
+				gap: 0.75rem;
+
+				> * {
+					display: inline-flex;
+					align-items: center;
+					margin: 0;
+					line-height: 1.2;
+				}
+			}
+
+			// Versions trigger: quiet tertiary action — no border or
+			// background so Download stays the visually dominant pill,
+			// but with a persistent underline so it still reads as a
+			// link (hover/keyboard add the accent color).
 			.iwlg-versions {
+				margin: 0;
 				padding: 0;
-				border: none;
 				background: none;
-				color: inherit;
+				border: none;
+				color: var(--wp--preset--color--contrast, #000000bf);
 				font: inherit;
-				text-align: start;
+				font-size: var(--wp--preset--font-size--small, 0.875rem);
+				font-weight: 400;
+				text-decoration: underline;
+				text-decoration-color: color-mix(
+					in srgb,
+					var(--wp--preset--color--contrast, #000000bf) 40%,
+					transparent
+				);
+				text-underline-offset: 0.15em;
 				cursor: pointer;
 
-				&:hover {
-					text-decoration: underline;
-					color: var(--wp--preset--color--accent-1, #3355ff);
-				}
-
+				&:hover,
 				&:focus-visible {
-					outline: 2px solid
-						var(--wp--preset--color--accent-1, #3355ff);
-					outline-offset: 2px;
+					color: var(--wp--preset--color--accent-1, #3355ff);
+					text-decoration-color: var(
+						--wp--preset--color--accent-1,
+						#3355ff
+					);
 				}
 			}
 

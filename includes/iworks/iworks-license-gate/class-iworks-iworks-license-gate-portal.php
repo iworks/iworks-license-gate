@@ -3825,16 +3825,21 @@ If this was not you, you can safely ignore this message. No changes were made to
 					}
 					?>
 					<tr>
-						<td><button type="button" class="iwlg-versions" data-product="<?php echo esc_attr( $id ); ?>" data-flavor="<?php echo esc_attr( $row['flavor'] ); ?>"><?php echo esc_html( 'free' === $row['flavor'] && '' !== (string) ( $product['name_free'] ?? '' ) ? (string) $product['name_free'] : (string) $product['name'] ); ?></button></td>
+						<td><?php echo esc_html( 'free' === $row['flavor'] && '' !== (string) ( $product['name_free'] ?? '' ) ? (string) $product['name_free'] : (string) $product['name'] ); ?></td>
 						<td><?php echo esc_html( $product['type'] ); ?></td>
 						<td><?php echo esc_html( '' !== $row['version'] ? $row['version'] : '—' ); ?></td>
 						<?php if ( '' !== $collaborator ) : ?>
 							<td><?php echo esc_html( 'free' === $row['flavor'] ? _x( 'Free', 'package flavor', 'iworks-license-gate' ) : _x( 'Paid', 'package flavor', 'iworks-license-gate' ) ); ?></td>
 						<?php endif; ?>
 						<td>
-							<a class="iworks-license-gate-button iworks-license-gate-download-button" href="<?php echo esc_url( $url ); ?>">
-								<?php esc_html_e( 'Download', 'iworks-license-gate' ); ?>
-							</a>
+							<span class="iwlg-row-actions">
+								<button type="button" class="iwlg-versions" data-product="<?php echo esc_attr( $id ); ?>" data-flavor="<?php echo esc_attr( $row['flavor'] ); ?>">
+									<?php esc_html_e( 'Versions', 'iworks-license-gate' ); ?>
+								</button>
+								<a class="iworks-license-gate-button iworks-license-gate-download-button" href="<?php echo esc_url( $url ); ?>">
+									<?php esc_html_e( 'Download', 'iworks-license-gate' ); ?>
+								</a>
+							</span>
 						</td>
 					</tr>
 				<?php endforeach; ?>

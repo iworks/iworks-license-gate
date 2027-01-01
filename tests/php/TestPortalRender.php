@@ -579,9 +579,15 @@ class TestPortalRender extends WP_UnitTestCase {
 		// 1.1.0 is published but has no file; 2.0.0 gets one below.
 		file_put_contents( $type_dir . '/dlver.2.0.0.zip', 'zip' );
 		$html = $this->render( 'render_section_downloads' );
-		// The name cell opens the dialog.
+		// The action cell holds the Versions trigger pill (quiet,
+		// before the Download pill).
 		$this->assertStringContainsString( 'class="iwlg-versions" data-product="' . $product_id . '"', $html );
 		$this->assertStringContainsString( 'iwlg-versions-dialog', $html );
+		$this->assertStringContainsString( '<span class="iwlg-row-actions">', $html );
+		$this->assertStringContainsString(
+			'<button type="button" class="iwlg-versions" data-product="' . $product_id . '"',
+			$html
+		);
 		// Published versions with a file on disk are listed.
 		$this->assertStringContainsString( 'v=1.2.3', $html );
 		$this->assertStringContainsString( 'v=1.0.0', $html );

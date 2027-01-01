@@ -599,7 +599,11 @@ plugin's own settings screen, which has an inline notice on the Pages tab):
         row), cached per product + flavor as a one-hour transient
         (`iwlg_pkg_avail_<id>_<flavor>`, values 0/1) and flushed by
         `save_product()`, `save_product_version()`, `delete_product_version()`
-        and `delete_product()`). The product name opens the **all-versions
+        and `delete_product()`). Each downloads row has an action cell
+        (`iwlg-row-actions`): the **Versions** trigger comes first as a
+        quiet, de-emphasized text action (no border/background, muted
+        color — the Download pill stays the dominant action), followed
+        by the Download pill, right-aligned. The Versions trigger opens the **all-versions
         dialog** (`iwlg-versions-dialog`, one per product): every published
         version row lists a Download link per flavor whose package file is on
         disk (direct `is_file()` check, no cache); the links carry
