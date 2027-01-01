@@ -537,6 +537,199 @@ class TestPortalRender extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Downloads for a customer without licenses: every product shows a
+	 * free-flavor download; unowned paid products with a published
+	 * product page show a "Buy" link instead; the versions
+	 * dialog for unowned products lists only the free flavor.
+	 */
+	public function test_render_section_downloads_client_view() {
+		$this->log_in();
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = $licenses->save_product(
+			array(
+				'slug'    => 'dlclient',
+				'name'    => 'Client View Product',
+				'type'    => 'plugin',
+				'version' => '3.0.0',
+			)
+		);
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '3.0.0',
+				'status'     => 'published',
+			)
+		);
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '1.0.0',
+				'status'     => 'published',
+			)
+		);
+		$storage = get_temp_dir() . 'iwlg-portal-client-storage';
+		foreach ( array( 'paid', 'free' ) as $flavor ) {
+			$dir = $storage . '/plugin/dlclient/' . $flavor;
+			if ( ! is_dir( $dir ) ) {
+				mkdir( $dir, 0755, true );
+			}
+			file_put_contents( $dir . '/dlclient.3.0.0.zip', 'zip' );
+		}
+		file_put_contents( $storage . '/plugin/dlclient/free/dlclient.1.0.0.zip', 'zip' );
+		update_option( 'iworks_lg_storage_path', $storage );
+		// A published product page as the buy target.
+		$post_id = self::factory()->post->create(
+			array(
+				'post_type'   => 'iworks_lg_product',
+				'post_status' => 'publish',
+				'post_title'  => 'Client View Product page',
+			)
+		)
+		;
+		( new iworks_iworks_license_gate_licenses() )->save_product(
+			array(
+				'id'      => $product_id,
+				'slug'    => 'dlclient',
+				'name'    => 'Client View Product',
+				'type'    => 'plugin',
+				'post_id' => $post_id,
+			)
+		);
+		$html = $this->render( 'render_section_downloads' );
+		// Free flavor row with a free download link.
+		$this->assertStringContainsString( 'f=free', $html );
+		$this->assertStringContainsString( 'iwlg-download=' . $product_id, $html );
+		// Unowned paid row links to the product page to buy.
+		$this->assertStringContainsString( 'Buy', $html );
+		$this->assertStringContainsString( (string) get_permalink( $post_id ), $html );
+		// The buy row offers no Versions pill.
+		$buy_row = '';
+		if ( preg_match( '/<tr>(?:(?!<\/tr>).)*' . preg_quote( (string) get_permalink( $post_id ), '/' ) . '(?:(?!<\/tr>).)*<\/tr>/s', $html, $m ) ) {
+			$buy_row = $m[0];
+		}
+		$this->assertStringContainsString( 'Buy', $buy_row );
+		$this->assertStringNotContainsString( 'iwlg-versions', $buy_row );
+		// The versions dialog for the unowned product lists only free.
+		$this->assertStringContainsString( 'iwlg-versions-dialog', $html );
+		$this->assertStringContainsString( '<td class="iwlg-versions-flavor">Free</td>', $html );
+		$this->assertStringNotContainsString( '<td class="iwlg-versions-flavor">Paid</td>', $html );
+		/**
+		 * A free-only product (no paid package on disk) must not get a
+		 * buy row: there is nothing to buy.
+		 */
+		$product_id2 = $licenses->save_product(
+			array(
+				'slug'    => 'dlclientfree',
+				'name'    => 'Client Free Product',
+				'type'    => 'plugin',
+				'version' => '2.0.0',
+				'post_id' => $post_id,
+			)
+		);
+		$free_dir = $storage . '/plugin/dlclientfree/free';
+		if ( ! is_dir( $free_dir ) ) {
+			mkdir( $free_dir, 0755, true );
+		}
+		file_put_contents( $free_dir . '/dlclientfree.2.0.0.zip', 'zip' );
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id2,
+				'version'    => '2.0.0',
+				'status'     => 'published',
+				'price_type' => 'free',
+			)
+		);
+		$html = $this->render( 'render_section_downloads' );
+		$this->assertStringContainsString( 'Client Free Product', $html );
+		$this->assertStringContainsString( 'f=free', $html );
+		$this->assertSame(
+			1,
+			substr_count( $html, 'Buy' ),
+			'Free-only products must not get a Buy row'
+		);
+		wp_delete_post( $post_id, true );
+		delete_option( 'iworks_lg_storage_path' );
+	}
+
+	/**
+	 * A customer WITHOUT any license (and not a collaborator) gets a
+	 * "Buy" link to the product page for a paid product — and no
+	 * download link for its paid flavor.
+	 */
+	public function test_render_section_downloads_buy_link_without_license() {
+		$this->log_in();
+		/**
+		 * Explicit precondition: the user owns no license at all and is
+		 * not a collaborator.
+		 */
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame(
+			0,
+			intval(
+				$wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT COUNT(*) FROM {$wpdb->prefix}iworks_license_gate_licenses WHERE user_id = %d",
+						$this->user_id
+					)
+				)
+			)
+		);
+		$method = new ReflectionMethod( $this->portal, 'is_collaborator' );
+		$this->assertFalse( $method->invoke( $this->portal ) );
+
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = $licenses->save_product(
+			array(
+				'slug'    => 'dlbuylink',
+				'name'    => 'Buy Link Product',
+				'type'    => 'plugin',
+				'version' => '1.5.0',
+			)
+		);
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '1.5.0',
+				'status'     => 'published',
+				'price_type' => 'paid',
+			)
+		);
+		$paid_dir = get_temp_dir() . 'iwlg-buylink-storage/plugin/dlbuylink/paid';
+		if ( ! is_dir( $paid_dir ) ) {
+			mkdir( $paid_dir, 0755, true );
+		}
+		file_put_contents( $paid_dir . '/dlbuylink.1.5.0.zip', 'zip' );
+		update_option( 'iworks_lg_storage_path', get_temp_dir() . 'iwlg-buylink-storage' );
+		$post_id = self::factory()->post->create(
+			array(
+				'post_type'   => 'iworks_lg_product',
+				'post_status' => 'publish',
+				'post_title'  => 'Buy Link Product page',
+			)
+		);
+		$licenses->save_product(
+			array(
+				'id'      => $product_id,
+				'slug'    => 'dlbuylink',
+				'name'    => 'Buy Link Product',
+				'type'    => 'plugin',
+				'post_id' => $post_id,
+			)
+		);
+
+		$html = $this->render( 'render_section_downloads' );
+		// The paid row links to the product page (Buy), not a download.
+		$permalink = (string) get_permalink( $post_id );
+		$this->assertStringContainsString( 'href="' . esc_url( $permalink ) . '"', $html );
+		// No download link at all for this product: no free package exists.
+		$this->assertStringNotContainsString( 'iwlg-download=' . $product_id, $html );
+
+		wp_delete_post( $post_id, true );
+		delete_option( 'iworks_lg_storage_path' );
+	}
+
+	/**
 	 * Downloads: the product name opens the all-versions dialog
 	 * listing every published version whose package file exists;
 	 * drafts and missing files are not listed.

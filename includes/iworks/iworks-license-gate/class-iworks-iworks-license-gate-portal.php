@@ -1592,15 +1592,22 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			if ( ! wp_verify_nonce( $nonce, 'iworks-license-gate-download-' . $product_id ) ) {
 				return;
 			}
-			$owned = false;
-			foreach ( $this->get_my_licenses() as $license ) {
-				if ( intval( $license['product_id'] ) === $product_id && 'active' === $license['status'] ) {
-					$owned = true;
-					break;
+			/**
+			 * The FREE flavor of any product needs no license; the paid
+			 * flavor requires an active one.
+			 */
+			$flavor = isset( $_GET['f'] ) ? sanitize_key( wp_unslash( $_GET['f'] ) ) : 'paid';
+			if ( 'free' !== $flavor ) {
+				$owned = false;
+				foreach ( $this->get_my_licenses() as $license ) {
+					if ( intval( $license['product_id'] ) === $product_id && 'active' === $license['status'] ) {
+						$owned = true;
+						break;
+					}
 				}
-			}
-			if ( ! $owned ) {
-				wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
+				if ( ! $owned ) {
+					wp_die( esc_html__( 'You do not have access to this download.', 'iworks-license-gate' ), '', array( 'response' => 403 ) );
+				}
 			}
 		}
 		$product = $licenses->get_product( $product_id );
@@ -1639,6 +1646,23 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 					$requested = (string) $free['version'];
 				}
 				$product['flavor'] = $flavor;
+			} else {
+				/**
+				 * Regular customers may download the FREE flavor of any
+				 * product (it needs no license); the paid flavor stays
+				 * gated by the owned-license check above.
+				 */
+				$flavor = isset( $_GET['f'] ) ? sanitize_key( wp_unslash( $_GET['f'] ) ) : 'paid';
+				if ( 'free' === $flavor ) {
+					$free = $licenses->get_free_version( $product );
+					if ( ! $free ) {
+						wp_die( esc_html__( 'The package file is not available. Please contact support.', 'iworks-license-gate' ), '', array( 'response' => 404 ) );
+					}
+					if ( '' === $requested ) {
+						$requested = (string) $free['version'];
+					}
+					$product['flavor'] = 'free';
+				}
 			}
 			if ( '' !== $requested ) {
 				$product['version'] = $requested;
@@ -3767,7 +3791,8 @@ If this was not you, you can safely ignore this message. No changes were made to
 		if ( $this->is_collaborator() ) {
 			$collaborator = iworks_iworks_license_gate_accounts::get_collaborator_id( get_current_user_id() );
 		}
-		$products = array();
+		$products       = array();
+		$owned_products = array();
 		if ( '' !== $collaborator ) {
 			/**
 			 * Collaborators: every product, in both flavors, with the
@@ -3811,19 +3836,77 @@ If this was not you, you can safely ignore this message. No changes were made to
 				}
 			}
 		} else {
-			foreach ( $this->get_licenses_with_products() as $license ) {
-				if ( 'active' !== $license['status'] || empty( $license['product'] ) ) {
-					continue;
+			/**
+			 * Regular customers: every product with a package on disk.
+			 * Owned products keep their paid download; every product
+			 * with a free flavor gets a free download; paid products
+			 * without an owned license link to the product page to buy
+			 * a license instead.
+			 */
+			foreach ( $licenses->get_products() as $product ) {
+				$product_id = intval( $product['id'] );
+				$owned      = false;
+				foreach ( $this->get_my_licenses() as $license ) {
+					if ( intval( $license['product_id'] ) === $product_id && 'active' === $license['status'] ) {
+						$owned = true;
+						break;
+					}
 				}
-				// Hide products whose package is not on disk.
-				if ( ! $licenses->is_package_available( $license['product'], 'paid' ) ) {
-					continue;
+				$owned_products[ $product_id ] = $owned;
+				$version                       = (string) ( $product['version'] ?? '' );
+				if ( '' === $version ) {
+					$version = $licenses->get_current_product_version( $product_id );
 				}
-				$products[] = array(
-					'product' => $license['product'],
-					'flavor'  => 'paid',
-					'version' => (string) ( $license['product']['version'] ?? '' ),
-				);
+				if ( $owned ) {
+					$check            = $product;
+					$check['version'] = $version;
+					if ( $licenses->is_package_available( $check, 'paid' ) ) {
+						$products[] = array(
+							'product' => $product,
+							'flavor'  => 'paid',
+							'version' => $version,
+						);
+					}
+				}
+				if ( $licenses->is_package_available( $product, 'free' ) ) {
+					$free = $licenses->get_free_version( $product );
+					if ( $free ) {
+						$products[] = array(
+							'product' => $product,
+							'flavor'  => 'free',
+							'version' => (string) $free['version'],
+						);
+					}
+				}
+				if ( ! $owned ) {
+					$check            = $product;
+					$check['version'] = $version;
+					/**
+					 * Only free-only products (no paid package) get no
+					 * buy row at all: there is nothing to buy.
+					 */
+					if ( ! $licenses->is_package_available( $check, 'paid' ) ) {
+						continue;
+					}
+					$buy_post_id = intval( $product['post_id'] ?? 0 );
+					$buy_url     = $buy_post_id > 0 && 'publish' === get_post_status( $buy_post_id )
+						? (string) get_permalink( $buy_post_id )
+						: '';
+					/**
+					 * Without a purchasable product page the row would be
+					 * a dead end: only list it when there is somewhere
+					 * to send the user.
+					 */
+					if ( '' !== $buy_url ) {
+						$products[] = array(
+							'product' => $product,
+							'flavor'  => 'paid',
+							'version' => $version,
+							'buy'     => true,
+							'buy_url' => $buy_url,
+						);
+					}
+				}
 			}
 		}
 		ob_start();
@@ -3859,6 +3942,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 					<?php
 					$product = $row['product'];
 					$id      = intval( $product['id'] );
+					$is_buy  = ! empty( $row['buy'] );
 					if ( '' !== $collaborator ) {
 						$url = add_query_arg(
 							array(
@@ -3869,8 +3953,19 @@ If this was not you, you can safely ignore this message. No changes were made to
 							$this->get_portal_permalink()
 						);
 						$url = wp_nonce_url( $url, 'iworks-license-gate-download-' . $id . '-' . $collaborator );
+					} elseif ( ! $is_buy ) {
+						$url = wp_nonce_url(
+							add_query_arg(
+								array(
+									'iwlg-download' => $id,
+									'f'             => $row['flavor'],
+								),
+								$this->get_portal_permalink()
+							),
+							'iworks-license-gate-download-' . $id
+						);
 					} else {
-						$url = wp_nonce_url( add_query_arg( 'iwlg-download', $id, $this->get_portal_permalink() ), 'iworks-license-gate-download-' . $id );
+						$url = $is_buy ? (string) ( $row['buy_url'] ?? '' ) : '';
 					}
 					?>
 					<tr>
@@ -3882,12 +3977,16 @@ If this was not you, you can safely ignore this message. No changes were made to
 						<?php endif; ?>
 						<td>
 							<span class="iwlg-row-actions">
-								<button type="button" class="iwlg-versions" data-product="<?php echo esc_attr( $id ); ?>" data-flavor="<?php echo esc_attr( $row['flavor'] ); ?>">
-									<?php esc_html_e( 'Versions', 'iworks-license-gate' ); ?>
-								</button>
-								<a class="iworks-license-gate-button iworks-license-gate-download-button" href="<?php echo esc_url( $url ); ?>">
-									<?php esc_html_e( 'Download', 'iworks-license-gate' ); ?>
-								</a>
+								<?php if ( ! $is_buy ) : ?>
+									<button type="button" class="iwlg-versions" data-product="<?php echo esc_attr( $id ); ?>" data-flavor="<?php echo esc_attr( $row['flavor'] ); ?>">
+										<?php esc_html_e( 'Versions', 'iworks-license-gate' ); ?>
+									</button>
+								<?php endif; ?>
+								<?php if ( '' !== $url ) : ?>
+									<a class="iworks-license-gate-button iworks-license-gate-download-button" href="<?php echo esc_url( $url ); ?>">
+										<?php echo $is_buy ? esc_html__( 'Buy', 'iworks-license-gate' ) : esc_html__( 'Download', 'iworks-license-gate' ); ?>
+									</a>
+								<?php endif; ?>
 							</span>
 						</td>
 					</tr>
@@ -3907,8 +4006,16 @@ If this was not you, you can safely ignore this message. No changes were made to
 				$dialog_products[ $pid ] = $row['product'];
 			}
 		}
-		$flavors = '' !== $collaborator ? iworks_iworks_license_gate_licenses::FLAVORS : array( 'paid' );
 		foreach ( $dialog_products as $pid => $product ) :
+			$flavors = iworks_iworks_license_gate_licenses::FLAVORS;
+			if ( '' === $collaborator && isset( $owned_products[ $pid ] ) && ! $owned_products[ $pid ] ) {
+				/**
+				 * Not owned: paid versions stay hidden — the dialog
+				 * lists only the free flavor (paid downloads remain
+				 * license-gated in the handler).
+				 */
+				$flavors = array( 'free' );
+			}
 			$rows = array();
 			foreach ( $licenses->get_product_versions( $pid ) as $version_row ) {
 				if ( 'published' !== $version_row['status'] ) {

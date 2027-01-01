@@ -315,6 +315,15 @@
 			tr:last-child td {
 				border-bottom: none;
 			}
+
+			// Per-row download pill: right-aligned in the last column.
+			td:last-child {
+				text-align: end;
+
+				.iworks-license-gate-download-button {
+					display: inline-block;
+				}
+			}
 		}
 	}
 

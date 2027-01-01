@@ -291,6 +291,111 @@ class TestPortalUnits extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Download flavor privileges: the free flavor passes the ownership
+	 * gate for any logged-in user (dies 404 only when the package is
+	 * missing), while the paid flavor dies 403 without an active
+	 * license and passes the gate (404 on missing file) with one.
+	 */
+	public function test_handle_download_flavor_privileges() {
+		$this->log_in();
+		$this->capture_redirects();
+		remove_all_filters( 'wp_die_ajax_handler' );
+		$codes = array();
+		add_filter(
+			'wp_die_handler',
+			function () use ( &$codes ) {
+				return function ( $message, $title, $args ) use ( &$codes ) {
+					$codes[] = intval( $args['response'] ?? 0 );
+					throw new Exception( 'iwlg-test-die' );
+				};
+			}
+		);
+		$licenses   = new iworks_iworks_license_gate_licenses();
+		$product_id = intval(
+			$licenses->save_product(
+				array(
+					'slug' => 'pflavor',
+					'name' => 'Flavor Product',
+					'type' => 'plugin',
+				)
+			)
+		);
+		$licenses->save_product_version(
+			array(
+				'product_id' => $product_id,
+				'version'    => '1.0.0',
+				'status'     => 'published',
+			)
+		);
+		update_option( 'iworks_lg_storage_path', get_temp_dir() . 'iwlg-flavor-priv' );
+
+		/**
+		 * No package file exists, so a request that passes the
+		 * ownership gate dies 404; one that is blocked by the gate
+		 * dies 403. (A successful free download would readfile()+exit,
+		 * which cannot run inside a test.)
+		 */
+
+		// Free flavor, user owns NO license: the gate is skipped (404,
+		// not 403).
+		$_GET = array(
+			'iwlg-download' => (string) $product_id,
+			'f'             => 'free',
+			'_wpnonce'      => wp_create_nonce( 'iworks-license-gate-download-' . $product_id ),
+		);
+		try {
+			$this->call( 'handle_download' );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( array( 404 ), $codes );
+		}
+		$codes = array();
+
+		// Paid flavor without a license: 403.
+		$_GET['f']       = 'paid';
+		$_GET['_wpnonce'] = wp_create_nonce( 'iworks-license-gate-download-' . $product_id );
+		try {
+			$this->call( 'handle_download' );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( array( 403 ), $codes );
+		}
+		$codes = array();
+
+		// Now grant a license: paid passes the gate and dies 404 on the
+		// missing package file instead.
+		$now = current_time( 'mysql' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$GLOBALS['wpdb']->insert(
+			$GLOBALS['wpdb']->prefix . 'iworks_license_gate_licenses',
+			array(
+				'license_key' => 'UNIT-PFLAVOR-00001',
+				'user_id'     => get_current_user_id(),
+				'owner_email' => 'portal-units@example.org',
+				'product_id'  => $product_id,
+				'status'      => 'active',
+				'created_at'  => $now,
+				'updated_at'  => $now,
+			)
+		);
+		try {
+			$this->call( 'handle_download' );
+			$this->fail( 'Expected wp_die' );
+		} catch ( Exception $e ) {
+			$this->assertSame( array( 404 ), $codes );
+		}
+		$_GET = array();
+		delete_option( 'iworks_lg_storage_path' );
+		$licenses->delete_product( $product_id );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$GLOBALS['wpdb']->delete(
+			$GLOBALS['wpdb']->prefix . 'iworks_license_gate_licenses',
+			array( 'license_key' => 'UNIT-PFLAVOR-00001' ),
+			array( '%s' )
+		);
+	}
+
+	/**
 	 * Collaborator downloads: a valid collaborator ID + bound nonce
 	 * reaches the package path check (404 without a file), a wrong
 	 * collaborator ID dies 403, and an invalid flavor dies 403.
