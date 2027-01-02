@@ -45,7 +45,7 @@ class TestUsageRest extends WP_UnitTestCase {
 		remove_all_filters( 'iworks-license-gate/usage/allowed_products' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		global $wpdb;
-		foreach ( array( 'products', 'usage_installs', 'usage_daily', 'usage_post_types' ) as $table ) {
+		foreach ( array( 'products', 'usage_installs', 'usage_daily', 'usage_post_types', 'usage_plugins' ) as $table ) {
 			$wpdb->query( "TRUNCATE TABLE {$wpdb->prefix}iworks_license_gate_{$table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 		parent::tear_down();
@@ -222,6 +222,73 @@ class TestUsageRest extends WP_UnitTestCase {
 		$this->assertSame( 0, intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status = 'draft'" ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
+	public function test_plugins_snapshot_replaced_on_ping(): void {
+		global $wpdb;
+		$install = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+		$this->dispatch(
+			array(
+				'install_id' => $install,
+				'product'    => 'omnibus-pro',
+				'plugins'    => array(
+					'akismet'     => array(
+						'name'    => 'Akismet Anti-spam',
+						'version' => '5.3',
+						'status'  => 'active',
+					),
+					'hello'       => array(
+						'name'    => 'Hello Dolly',
+						'version' => '1.7',
+						'status'  => 'inactive',
+					),
+					'woocommerce' => array(
+						'name'    => 'WooCommerce',
+						'version' => '9.4',
+						'status'  => 'network-active',
+					),
+				),
+			)
+		);
+		$table = "{$wpdb->prefix}iworks_license_gate_usage_plugins";
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 3, intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// A not-allowlisted status and a non-array entry are dropped.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 0, intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status NOT IN ('active','inactive','network-active','must-use')" ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Second ping (after the throttle window) replaces the snapshot.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}iworks_license_gate_usage_installs SET last_seen = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS )
+			)
+		);
+		$this->dispatch(
+			array(
+				'install_id' => $install,
+				'product'    => 'omnibus-pro',
+				'plugins'    => array(
+					'akismet' => array(
+						'name'    => 'Akismet Anti-spam',
+						'version' => '5.4',
+						'status'  => 'active',
+					),
+				),
+			)
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 1, intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 1, intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE plugin_slug = 'akismet'" ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Stats include the plugin distribution.
+		$stats = $this->usage->get_usage_stats( $this->product_id );
+		$this->assertNotEmpty( $stats['plugins']['products'], 'plugin stats' );
+		$row = $stats['plugins']['products'][0];
+		$this->assertSame( 'akismet', $row['plugin_slug'] );
+		$this->assertSame( 'Akismet Anti-spam', $row['name'] );
+		$this->assertSame( '5.4', $row['version'] );
+		$this->assertSame( 1, intval( $row['installs'] ) );
+	}
+
 	public function test_allowed_products_filter_restricts_reporting(): void {
 		add_filter(
 			'iworks-license-gate/usage/allowed_products',
@@ -315,7 +382,7 @@ class TestUsageRest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Golden rule guard: the schema of all three usage tables is a
+	 * Golden rule guard: the schema of all usage tables is a
 	 * fixed allowlist. The site URL is the only site-identifying
 	 * column — no license keys, emails, IPs or user agents may ever
 	 * get a column here.
@@ -326,6 +393,7 @@ class TestUsageRest extends WP_UnitTestCase {
 			'usage_installs'   => array( 'id', 'install_id', 'product_id', 'site_url', 'client_version', 'wp_version', 'php_version', 'multisite', 'custom', 'first_seen', 'last_seen' ),
 			'usage_daily'      => array( 'id', 'day', 'product_id', 'client_version', 'wp_version', 'php_version', 'multisite', 'installs' ),
 			'usage_post_types' => array( 'id', 'install_id', 'product_id', 'post_type', 'status', 'posts', 'last_seen' ),
+			'usage_plugins'    => array( 'id', 'install_id', 'product_id', 'plugin_slug', 'name', 'version', 'status', 'last_seen' ),
 		);
 		foreach ( $expected as $table => $columns ) {
 			$actual = array();

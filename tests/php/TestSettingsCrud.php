@@ -91,6 +91,8 @@ class TestSettingsCrud extends WP_UnitTestCase {
 			'key_delivery_body'       => 'Key: {key}',
 			'resend_subject'          => 'Key again',
 			'resend_body'             => 'Key: {key}',
+			'rates_extra_currencies'  => 'GBP,CHF',
+			'rates_base_currency'     => 'PLN',
 		);
 		$this->assertArrayHasKey( $name, $values, 'A good value is defined for every option' );
 		return $values[ $name ];
@@ -143,6 +145,27 @@ class TestSettingsCrud extends WP_UnitTestCase {
 				"Option $name falls back to its default after delete"
 			);
 		}
+	}
+
+	/**
+	 * Currency fields accept only ISO 4217 codes: a well-formed but
+	 * non-ISO code is rejected.
+	 */
+	public function test_currency_sanitize_rejects_non_iso_codes() {
+		// "AAA" is 3 letters but not an active ISO 4217 code.
+		$this->assertSame( 'GBP', iworks_iworks_license_gate_sanitize_currencies( 'AAA,GBP' ) );
+		$this->assertSame( 'GBP', iworks_iworks_license_gate_sanitize_currencies( 'AAA, GBP' ) );
+		$this->assertSame( '', iworks_iworks_license_gate_sanitize_currencies( 'AAA' ) );
+		// Base currency falls back to PLN for non-ISO codes.
+		$this->assertSame( 'PLN', iworks_iworks_license_gate_sanitize_base_currency( 'AAA' ) );
+		$this->assertSame( 'CHF', iworks_iworks_license_gate_sanitize_base_currency( 'chf' ) );
+		// Translated-name helpers: currency and country, case-insensitive code.
+		$this->assertSame( 'Zloty', iworks_iworks_license_gate_currency_name( 'pln' ) );
+		$this->assertSame( 'Poland', iworks_iworks_license_gate_country_name( 'PLN' ) );
+		$this->assertSame( 'Japan', iworks_iworks_license_gate_country_name( 'JPY' ) );
+		// Unknown codes fall back to the code itself.
+		$this->assertSame( 'AAA', iworks_iworks_license_gate_currency_name( 'AAA' ) );
+		$this->assertSame( 'AAA', iworks_iworks_license_gate_country_name( 'AAA' ) );
 	}
 
 	/**

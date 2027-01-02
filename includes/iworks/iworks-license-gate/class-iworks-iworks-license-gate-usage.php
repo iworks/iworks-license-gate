@@ -73,6 +73,22 @@ class iworks_iworks_license_gate_usage extends iworks_iworks_license_gate_base {
 	const MAX_VALUE_LENGTH = 64;
 
 	/**
+	 * Limit of installed-plugin rows per ping.
+	 *
+	 * @since 1.2.0
+	 * @var int
+	 */
+	const MAX_PLUGINS = 200;
+
+	/**
+	 * Allowed plugin statuses the client may report.
+	 *
+	 * @since 1.2.0
+	 * @var array
+	 */
+	const PLUGIN_STATUSES = array( 'active', 'inactive', 'network-active', 'must-use' );
+
+	/**
 	 * Publish statuses accepted in the post-type counters.
 	 *
 	 * @since 1.1.0
@@ -87,7 +103,7 @@ class iworks_iworks_license_gate_usage extends iworks_iworks_license_gate_base {
 	 * @since 1.1.0
 	 * @var string[]
 	 */
-	const BASE_KEYS = array( 'install_id', 'product', 'site_url', 'client_version', 'wp_version', 'php_version', 'multisite', 'post_types', 'custom' );
+	const BASE_KEYS = array( 'install_id', 'product', 'site_url', 'client_version', 'wp_version', 'php_version', 'multisite', 'post_types', 'plugins', 'custom' );
 
 	/**
 	 * Database service.
@@ -400,6 +416,7 @@ class iworks_iworks_license_gate_usage extends iworks_iworks_license_gate_base {
 			);
 		}
 		$this->record_post_types( $install_id, $product_id, $request );
+		$this->record_plugins( $install_id, $product_id, $request );
 	}
 
 	/**
@@ -537,6 +554,76 @@ class iworks_iworks_license_gate_usage extends iworks_iworks_license_gate_base {
 	}
 
 	/**
+	 * Record the installed-plugin snapshot. The client sends a map
+	 * of plugin slug → {name, version, status}; one row per
+	 * (install, product, plugin), replaced on every ping. Names and
+	 * versions are sanitized to plain text; the status is allowlisted.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string          $install_id Install UUID.
+	 * @param int             $product_id Product ID.
+	 * @param WP_REST_Request $request    Request.
+	 * @return void
+	 */
+	private function record_plugins( string $install_id, int $product_id, WP_REST_Request $request ) {
+		global $wpdb;
+		$body    = $request->get_json_params();
+		$plugins = is_array( $body ) ? ( $body['plugins'] ?? array() ) : array();
+		if ( ! is_array( $plugins ) ) {
+			return;
+		}
+		$table     = $this->get_table( 'usage_plugins' );
+		$now       = current_time( 'mysql' );
+		$sanitized = array();
+		$index     = 0;
+		foreach ( $plugins as $slug => $entry ) {
+			if ( $index >= self::MAX_PLUGINS ) {
+				break;
+			}
+			$slug = mb_substr( sanitize_key( (string) $slug ), 0, 191 );
+			if ( '' === $slug || ! is_array( $entry ) ) {
+				continue;
+			}
+			$status = (string) ( $entry['status'] ?? '' );
+			if ( ! in_array( $status, self::PLUGIN_STATUSES, true ) ) {
+				continue;
+			}
+			$sanitized[ $slug ] = array(
+				'name'    => mb_substr( sanitize_text_field( (string) ( $entry['name'] ?? '' ) ), 0, 191 ),
+				'version' => mb_substr( sanitize_text_field( (string) ( $entry['version'] ?? '' ) ), 0, self::MAX_VALUE_LENGTH ),
+				'status'  => $status,
+			);
+			++$index;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete(
+			$table,
+			array(
+				'install_id' => $install_id,
+				'product_id' => $product_id,
+			),
+			array( '%s', '%d' )
+		);
+		foreach ( $sanitized as $slug => $entry ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->insert(
+				$table,
+				array(
+					'install_id'  => $install_id,
+					'product_id'  => $product_id,
+					'plugin_slug' => $slug,
+					'name'        => $entry['name'],
+					'version'     => $entry['version'],
+					'status'      => $entry['status'],
+					'last_seen'   => $now,
+				),
+				array( '%s', '%d', '%s', '%s', '%s', '%s', '%s' )
+			);
+		}
+	}
+
+	/**
 	 * Daily jobs: roll the current install state into the daily
 	 * buckets and prune old buckets. Both aggregate-only.
 	 *
@@ -652,6 +739,7 @@ class iworks_iworks_license_gate_usage extends iworks_iworks_license_gate_base {
 		return array(
 			'installs'   => $this->get_install_stats( $product_id ),
 			'post_types' => $this->get_post_type_stats( $product_id ),
+			'plugins'    => $this->get_plugin_stats( $product_id ),
 			'versions'   => $this->get_version_stats( $product_id ),
 		);
 	}
@@ -758,6 +846,59 @@ class iworks_iworks_license_gate_usage extends iworks_iworks_license_gate_base {
 			$totals['installs'] = max( $totals['installs'], intval( $row['installs'] ) );
 		}
 		$totals['types'] = count( $types );
+		return array(
+			'products' => $rows,
+			'totals'   => $totals,
+		);
+	}
+
+	/**
+	 * Per-product installed-plugin distribution among active installs:
+	 * which plugins are installed (slug, name, version, status) and
+	 * in how many installs.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param int $product_id Optional product filter.
+	 * @return array {products: rows, totals: counts}
+	 */
+	private function get_plugin_stats( int $product_id = 0 ): array {
+		global $wpdb;
+		$table    = $this->get_table( 'usage_plugins' );
+		$installs = $this->get_table( 'usage_installs' );
+		$cutoff   = gmdate( 'Y-m-d H:i:s', time() - self::ACTIVE_WINDOW_DAYS * DAY_IN_SECONDS );
+		$where    = '';
+		$params   = array( $cutoff );
+		if ( $product_id > 0 ) {
+			$where     = 'WHERE t.product_id = %d';
+			$params[1] = $product_id;
+		}
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table names are internal, the dynamic WHERE keeps the placeholder count variable.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT t.product_id AS product_id, t.plugin_slug AS plugin_slug,
+					MAX( t.name ) AS name, MAX( t.version ) AS version, t.status AS status,
+					COUNT( t.install_id ) AS installs
+				FROM {$table} AS t
+				INNER JOIN {$installs} AS i ON i.install_id = t.install_id AND i.product_id = t.product_id
+					AND i.last_seen >= %s
+				{$where}
+				GROUP BY t.product_id, t.plugin_slug, t.status
+				ORDER BY installs DESC, t.plugin_slug ASC
+				LIMIT 50",
+				$params
+			),
+			ARRAY_A
+		);
+		// phpcs:enable
+		$rows   = is_array( $rows ) ? $rows : array();
+		$totals = array(
+			'plugins'  => count( $rows ),
+			'installs' => 0,
+		);
+		foreach ( $rows as $row ) {
+			$totals['installs'] = max( $totals['installs'], intval( $row['installs'] ) );
+		}
 		return array(
 			'products' => $rows,
 			'totals'   => $totals,

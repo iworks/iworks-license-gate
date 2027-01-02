@@ -152,6 +152,7 @@ export function copyRules() {
     { glob: ".env*", include: false },
     { glob: ".editorconfig", include: false },
     { glob: ".opencode/**", include: false },
+    { glob: "docs/**", include: false },
     { glob: "bundler/**", include: false },
     { glob: "**/Gruntfile.js", include: false },
     { glob: "bun.lock", include: false },

@@ -12,7 +12,6 @@
  */
 
 class TestWpAdmin extends WP_UnitTestCase {
-
 	/**
 	 * Thrown by the captured wp_die handler.
 	 */
@@ -45,11 +44,14 @@ class TestWpAdmin extends WP_UnitTestCase {
 		// The main class instantiates the admin layer only in wp-admin;
 		// load the class file directly for the tests.
 		require_once dirname( __DIR__, 2 ) . '/includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-wp-admin.php';
+		require_once dirname( __DIR__, 2 ) . '/includes/iworks/iworks-license-gate/class-iworks-iworks-license-gate-rates.php';
 		$this->admin    = new iworks_iworks_license_gate_wp_admin();
 		$this->licenses = new iworks_iworks_license_gate_licenses();
 	}
 
 	public function tearDown(): void {
+		remove_all_filters( 'pre_http_request' );
+		delete_option( iworks_iworks_license_gate_rates::OPTION_NAME );
 		$_GET = array();
 		parent::tearDown();
 	}
@@ -849,6 +851,26 @@ class TestWpAdmin extends WP_UnitTestCase {
 				'status'     => 'published',
 			)
 		);
+		// Prices appear in the preview data. Block the rates fetch so
+		// no exchange-rate line is added when rates are unavailable.
+		add_filter( 'pre_http_request', '__return_empty_array' );
+		$this->licenses->save_product(
+			array(
+				'id'     => $product_id,
+				'slug'   => 'previewprod',
+				'name'   => 'WP Admin Test Product',
+				'prices' => array(
+					array(
+						'amount'   => '29',
+						'currency' => 'eur',
+					),
+					array(
+						'amount'   => '149',
+						'currency' => 'PLN',
+					),
+				),
+			)
+		);
 		$_POST    = array(
 			'nonce' => wp_create_nonce( 'iwlg-product-preview' ),
 			'id'    => (string) $product_id,
@@ -858,6 +880,7 @@ class TestWpAdmin extends WP_UnitTestCase {
 		$this->assertTrue( $data['success'] );
 		$this->assertSame( 'WP Admin Test Product', $data['data']['name'] );
 		$this->assertSame( '1.2.3', $data['data']['version'] );
+		$this->assertSame( '29 EUR<br />149 PLN', $data['data']['prices'] );
 		// Unknown product: error JSON.
 		$_POST['id']    = '424242';
 		$_REQUEST['id'] = '424242';
@@ -882,6 +905,91 @@ class TestWpAdmin extends WP_UnitTestCase {
 		} catch ( Exception $e ) {
 			$this->assertSame( self::DIE_EXCEPTION, $e->getMessage() );
 		}
+		$cleanup();
+		$_POST = array();
+		$this->licenses->delete_product( $product_id );
+	}
+
+	/**
+	 * The preview prices gain a blue calculated line: the first
+	 * entered price converted into the tracked currencies not entered
+	 * manually, using the stored daily exchange rates.
+	 */
+	public function test_ajax_product_preview_converted_prices() {
+		$cleanup = $this->capture_die();
+		$this->log_in_admin();
+		$product_id = $this->make_product( 'previewconv', array( 'name' => 'Converted Prices Product' ) );
+		update_option(
+			iworks_iworks_license_gate_rates::OPTION_NAME,
+			array(
+				'base'    => 'PLN',
+				'rates'   => array(
+					'EUR' => 0.22491,
+					'USD' => 0.23806,
+				),
+				'date'    => gmdate( 'Y-m-d' ),
+				'fetched' => gmdate( 'Y-m-d H:i:s' ),
+			)
+		);
+		$this->licenses->save_product(
+			array(
+				'id'     => $product_id,
+				'slug'   => 'previewconv',
+				'name'   => 'Converted Prices Product',
+				'prices' => array(
+					array(
+						'amount'   => '29',
+						'currency' => 'EUR',
+					),
+				),
+			)
+		);
+		$_POST    = array(
+			'nonce' => wp_create_nonce( 'iwlg-product-preview' ),
+			'id'    => (string) $product_id,
+		);
+		$_REQUEST = $_POST;
+		$data     = $this->render_json( array( $this->admin, 'ajax_product_preview' ) );
+		$this->assertTrue( $data['success'] );
+		// 29 EUR = 128.94 PLN = 30.70 USD; each entered row gets its
+		// own calculated conversions.
+		$this->assertStringContainsString( '<table class="iwlg-prices-table">', $data['data']['prices'] );
+		$this->assertStringContainsString( '<th>Entered price</th><th>Calculated</th>', $data['data']['prices'] );
+		$this->assertStringContainsString( '<tr><td>29 EUR</td><td><span class="iwlg-price-converted">≈ 128.94 PLN', $data['data']['prices'] );
+		$this->assertStringContainsString( '(calculated based on the exchange rate)', $data['data']['prices'] );
+		// PLN is the base: its row gets no calculation; non-PLN rows
+		// show only the PLN equivalent.
+		$this->licenses->save_product(
+			array(
+				'id'     => $product_id,
+				'slug'   => 'previewconv',
+				'name'   => 'Converted Prices Product',
+				'prices' => array(
+					array(
+						'amount'   => '199',
+						'currency' => 'PLN',
+					),
+					array(
+						'amount'   => '45',
+						'currency' => 'EUR',
+					),
+					array(
+						'amount'   => '50',
+						'currency' => 'USD',
+					),
+				),
+			)
+		);
+		$data = $this->render_json( array( $this->admin, 'ajax_product_preview' ) );
+		$this->assertStringContainsString( '<tr><td>199 PLN</td><td></td></tr>', $data['data']['prices'] );
+		$this->assertStringContainsString( '<tr><td>45 EUR</td><td><span class="iwlg-price-converted">≈ 200.08 PLN', $data['data']['prices'] );
+		$this->assertStringContainsString( '<tr><td>50 USD</td><td><span class="iwlg-price-converted">≈ 210.03 PLN', $data['data']['prices'] );
+		$this->assertStringNotContainsString( '≈ 47.', $data['data']['prices'] );
+		// No stored rates: no calculated column, no error.
+		delete_option( iworks_iworks_license_gate_rates::OPTION_NAME );
+		add_filter( 'pre_http_request', '__return_empty_array' );
+		$data = $this->render_json( array( $this->admin, 'ajax_product_preview' ) );
+		$this->assertSame( '199 PLN<br />45 EUR<br />50 USD', $data['data']['prices'] );
 		$cleanup();
 		$_POST = array();
 		$this->licenses->delete_product( $product_id );

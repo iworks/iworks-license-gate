@@ -688,7 +688,69 @@ Schedules hourly/twicedaily/daily/weekly events firing
 `iworks-license-gate/cron/{interval}/run`. On the daily run (priority 5):
 `expire_overdue()` + renewal reminders at `renewal_reminder_days` thresholds
 (deduplicated via `reminders_sent`). The accounts class hooks the same daily
-action for confirmation reminders/cleanup.
+action for confirmation reminders/cleanup, and the rates class for the
+currency refresh.
+
+### class-iworks-iworks-license-gate-rates.php
+
+Daily PLN-based currency rates (EUR, USD) from the Frankfurter API:
+
+- Hooks `iworks-license-gate/cron/daily/run` → `run_daily_jobs()` →
+  `fetch_rates()`.
+- Endpoint: `https://api.frankfurter.dev/v1/latest?base=PLN&symbols=…`
+  (filterable via `iworks-license-gate/rates/url`); symbols are the
+  defaults (EUR, USD) plus the settings-field extra currencies
+  (`get_symbols()`, capped at 12 total incl. base); `wp_remote_get` with a
+  15 s timeout.
+- Stores `iworks_license_gate_currency_rates` (not autoloaded):
+  `{base: 'PLN', rates: {EUR, USD}, date, fetched}`; rates sanitized to
+  positive floats rounded to 6 decimals. On a failed/malformed response the
+  previous stored data is kept and `fetch_rates()` returns `false`.
+- `get_rates()` public accessor: returns fresh stored data; refetches when
+  the stored `fetched` day is not today, nothing is stored, or a
+  configured extra currency is missing from the snapshot (settings field
+  changed), falling back to stale data when the refetch fails.
+- **Settings tab** "Currencies" (`etc/options.php`), in order:
+    1. **`rates_base_currency`** select (all 143 national ISO
+       currencies, labeled with the translated name + code, e.g.
+       "Zloty (PLN)"; funds codes, X codes and 3-decimal currencies
+       excluded), sanitized by
+       `iworks_iworks_license_gate_sanitize_base_currency()`,
+       default PLN.
+    2. **`rates_extra_currencies`** repeater (`serialize` type rendered
+       by `iworks_iworks_license_gate_extra_currencies_field()`): a list
+       of chosen currencies (code + translated name) each with a delete
+       button, an "Add currency" button and a modal with a select of all
+       not-yet-used eligible currencies; the value is a hidden input with
+       the comma-separated code list, sanitized by
+       `iworks_iworks_license_gate_sanitize_currencies()` (uppercase
+       3-letter codes, base + defaults removed, deduplicated, max 10).
+       The list/modal script is embedded in the field markup (admin-only,
+       bound once per page load).
+    3. **Full matrix** (`iworks_iworks_license_gate_rates_info()`):
+       ONLY the added currencies — base + the picker extras, no EUR/USD
+       defaults (unless added) and no leftovers. Visible "Base \ Quote"
+       corner header, plain "1" on the diagonal, 5-decimal cross rates,
+       right-aligned tabular figures, tinted odd rows. When an added
+       currency is missing from the snapshot the matrix fetches it
+       directly (`wp_safe_remote_get` + `update_option`) — deliberately
+       NOT via the rates class, whose `get_option_value()` re-enters
+       this options config during info-field evaluation (infinite
+       recursion → fatal OOM); otherwise read-only — a "no rates stored
+       yet" notice appears before the first fetch.
+- **ISO 4217 data** (`etc/iso4217.php`): all 177 active codes, each with
+  `i18n` (English string wrapped in `__()` — extracted to the .pot and
+  already translated at runtime), `english` (untranslated English name),
+  `native` (untranslated local name) and `country` → `{i18n` (English,
+  `__()`-wrapped), `english` (untranslated), `native`}`. Sources: ISO
+  list via iban.com, names/countries via CLDR.
+- **Helpers** (`etc/options.php`, all guarded with
+  `function_exists`): `iworks_iworks_license_gate_iso_currencies()`
+  (cached loader for the file), `iworks_iworks_license_gate_is_iso_currency()`
+  (used by both currency sanitize callbacks; format-only fallback when the
+  file is missing), `iworks_iworks_license_gate_currency_name( $code )` and
+  `iworks_iworks_license_gate_country_name( $code )` (translated names,
+  case-insensitive, fall back to the code itself).
 
 ### class-iworks-iworks-license-gate-privacy.php
 
@@ -776,16 +838,26 @@ random client-generated install UUID, not derived from anything.
 - **Tables**: `usage_installs` (state per install×product, UNIQUE
   install_product, upserted), `usage_daily` (rollup by
   day×product×versions×multisite, pruned after 365 days),
-  `usage_post_types` (install×product×type×status counters). The
+  `usage_post_types` (install×product×type×status counters),
+  `usage_plugins` (install×product×plugin_slug×status snapshot,
+  replaced on every ping; DB v30). The
   schema guard test (`TestUsageRest::test_schema_allowlist_golden_rule`)
-  asserts the exact column allowlist of all three tables.
+  asserts the exact column allowlist of all usage tables.
+- **Plugins reporting**: the client sends `plugins` as a
+  slug → {name, version, status} map (status: active/inactive/
+  network-active/must-use, max 200); the server sanitizes name and
+  version to plain text, allowlists the status and replaces the
+  install's snapshot per ping (DB v31 adds the name + version
+  columns). Stats expose a per-product installed-plugin
+  distribution among active installs (top 50).
 - **Cron**: hooked to `iworks-license-gate/cron/daily/run` —
   `rollup_daily()` (active installs in the last 35 days snapshot)
   and `prune_daily()`.
 - **Statistics screen**: meta boxes "Active installs" (active/new/
   total cards, per-product table, version distribution) and
   "Content" (post type × status avg/max per install among active
-  installs), rendered by wp-admin from `get_usage_stats()`.
+  installs, plus the installed-plugin distribution), rendered by
+  wp-admin from `get_usage_stats()`.
 - Loaded by the main class outside `is_admin()` (REST is needed on
   the front). Free versions never report: the ping code does not
   exist in their build.
@@ -809,6 +881,14 @@ Admin layer (`manage_options`, filter `iworks_iworks_license_gate_capability`):
   read-only computed
   package path hint, Changelog URL + manual changelog fallback (no
   package-path input — the path is computed, see the licenses class).
+  **Preview modal** (`ajax_product_preview`, nonce + capability): returns
+  product data incl. a `prices` cell — with stored rates a two-column
+  table (`.iwlg-prices-table`: "Entered price" / "Calculated") where each
+  non-PLN row shows its PLN equivalent in blue
+  (`.iwlg-price-converted`, from the daily exchange rates;
+  `get_prices_cell_html()` + `get_row_conversions_html()`; PLN rows get
+  no calculation); without rates the entered prices are plain lines,
+  with no prices at all just `—`.
 - Forms post to `admin-post.php` (`iworks_license_gate_save_product`,
   `iworks_license_gate_save_license`) with nonces + capability checks.
   Manual license save promotes the owner's account to Customer (via

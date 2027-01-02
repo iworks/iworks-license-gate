@@ -55,6 +55,534 @@ function iworks_iworks_license_gate_options() {
 		}
 	}
 
+	if ( ! function_exists( 'iworks_iworks_license_gate_currencies_options' ) ) {
+		/**
+		 * Select options for the base currency: translated currency
+		 * names keyed by code, national currencies only (funds codes
+		 * and the special X codes excluded).
+		 *
+		 * @return array<string, string> Code => "Zloty (PLN)".
+		 */
+		function iworks_iworks_license_gate_currencies_options(): array {
+			/**
+			 * ISO 4217 funds codes — not selectable as a base
+			 * currency (index units, WIR balances…).
+			 */
+			$funds = array( 'BOV', 'CHE', 'CHW', 'CLF', 'COU', 'MXV', 'USN', 'UYI', 'UYW', 'XDR' );
+			/**
+			 * Currencies with more than 2 decimal digits would
+			 * break the price math; also exclude them (JPY-like
+			 * zero-decimal currencies are fine, 3-digit ones are
+			 * not used by any shop).
+			 */
+			$three_digits = array( 'BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND' );
+			$options      = array();
+			foreach ( iworks_iworks_license_gate_iso_currencies() as $code => $entry ) {
+				if ( str_starts_with( $code, 'X' ) || in_array( $code, $funds, true ) || in_array( $code, $three_digits, true ) ) {
+					continue;
+				}
+				$options[ $code ] = sprintf( '%s (%s)', $entry['i18n'], $code );
+			}
+			return $options;
+		}
+	}
+
+	/**
+	 * Additional currencies sanitize callback.
+	 *
+	 * @return string HTML.
+	 */
+	if ( ! function_exists( 'iworks_iworks_license_gate_sanitize_currencies' ) ) {
+		/**
+		 * Sanitize a comma-separated currency list: uppercase 3-letter
+		 * codes, deduplicated, base and defaults removed, max 10.
+		 *
+		 * @param string $value Raw field value.
+		 * @return string Comma-sanitized list.
+		 */
+		function iworks_iworks_license_gate_sanitize_currencies( $value ): string {
+			$skip      = array(
+				iworks_iworks_license_gate_sanitize_base_currency( get_option( 'iworks_lg_rates_base_currency', 'PLN' ) ),
+			);
+			$sanitized = array();
+			foreach ( explode( ',', (string) $value ) as $code ) {
+				$code = strtoupper( preg_replace( '/[^a-z]/i', '', (string) $code ) );
+				if ( strlen( $code ) !== 3 || ! iworks_iworks_license_gate_is_iso_currency( $code ) || in_array( $code, $skip, true ) || in_array( $code, $sanitized, true ) ) {
+					continue;
+				}
+				$sanitized[] = $code;
+				if ( count( $sanitized ) >= 10 ) {
+					break;
+				}
+			}
+			return implode( ',', $sanitized );
+		}
+	}
+
+	/**
+	 * ISO 4217 validation helper.
+	 */
+	if ( ! function_exists( 'iworks_iworks_license_gate_iso_currencies' ) ) {
+		/**
+		 * Load the ISO 4217 list (etc/iso4217.php), cached. The
+		 * names inside are wrapped in __(), so they are already
+		 * translated at runtime.
+		 *
+		 * @return array<string, array> Code => {name, native, country{name, native}}.
+		 */
+		function iworks_iworks_license_gate_iso_currencies(): array {
+			static $codes = null;
+			if ( null === $codes ) {
+				$file  = __DIR__ . '/iso4217.php';
+				$codes = is_readable( $file ) ? require $file : array();
+				if ( ! is_array( $codes ) ) {
+					$codes = array();
+				}
+			}
+			return $codes;
+		}
+	}
+
+	if ( ! function_exists( 'iworks_iworks_license_gate_is_iso_currency' ) ) {
+		/**
+		 * Check whether a code is an active ISO 4217 currency code
+		 * (etc/iso4217.php). Falls back to a format-only check when
+		 * the list file is unavailable.
+		 *
+		 * @param string $code Uppercase 3-letter code.
+		 * @return bool
+		 */
+		function iworks_iworks_license_gate_is_iso_currency( string $code ): bool {
+			if ( 3 !== strlen( $code ) ) {
+				return false;
+			}
+			$codes = iworks_iworks_license_gate_iso_currencies();
+			return array_key_exists( $code, $codes );
+		}
+	}
+
+	if ( ! function_exists( 'iworks_iworks_license_gate_currency_name' ) ) {
+		/**
+		 * Translated currency name for an ISO 4217 code ("Złoty").
+		 * Falls back to the code itself when unknown or when the
+		 * list file is unavailable.
+		 *
+		 * @param string $code Currency code (any case).
+		 * @return string
+		 */
+		function iworks_iworks_license_gate_currency_name( string $code ): string {
+			$codes = iworks_iworks_license_gate_iso_currencies();
+			$code  = strtoupper( $code );
+			return isset( $codes[ $code ] ) ? (string) $codes[ $code ]['i18n'] : $code;
+		}
+	}
+
+	if ( ! function_exists( 'iworks_iworks_license_gate_country_name' ) ) {
+		/**
+		 * Translated country (or issuing organization) name for an
+		 * ISO 4217 currency code ("Poland"). Falls back to the code
+		 * itself when unknown or when the list file is unavailable.
+		 *
+		 * @param string $code Currency code (any case).
+		 * @return string
+		 */
+		function iworks_iworks_license_gate_country_name( string $code ): string {
+			$codes = iworks_iworks_license_gate_iso_currencies();
+			$code  = strtoupper( $code );
+			return isset( $codes[ $code ] ) ? (string) $codes[ $code ]['country']['i18n'] : $code;
+		}
+	}
+
+	if ( ! function_exists( 'iworks_iworks_license_gate_extra_currencies_field' ) ) {
+		/**
+		 * Render the additional-currencies field: a list of chosen
+		 * currencies (one per row, each with a delete button) plus an
+		 * "Add currency" button opening a modal with the remaining
+		 * currencies. The real value lives in a hidden input as a
+		 * comma-separated code list; the sanitize callback validates
+		 * it on save.
+		 *
+		 * @param string $value Stored comma-separated code list.
+		 * @return string HTML.
+		 */
+		function iworks_iworks_license_gate_extra_currencies_field( $value ): string {
+			$value  = sanitize_text_field( (string) $value );
+			$chosen = array_filter( array_map( 'trim', explode( ',', $value ) ) );
+			$base   = strtoupper( (string) get_option( 'iworks_lg_rates_base_currency', 'PLN' ) );
+			$rows   = '';
+			foreach ( $chosen as $code ) {
+				$code  = strtoupper( $code );
+				$rows .= sprintf(
+					'<li data-code="%s"><span class="iwl-cur-code">%s</span> <span class="iwl-cur-name">%s</span><button type="button" class="button-link iwl-cur-remove" aria-label="%s"><span class="dashicons dashicons-trash"></span></button></li>',
+					esc_attr( $code ),
+					esc_html( $code ),
+					esc_html( iworks_iworks_license_gate_currency_name( $code ) ),
+					esc_attr(
+						sprintf(
+							/* translators: %s: currency code. */
+							__( 'Remove %s', 'iworks-license-gate' ),
+							$code
+						)
+					)
+				);
+			}
+			if ( '' === $rows ) {
+				$rows = '<li class="iwl-cur-none">' . esc_html__( 'No additional currencies.', 'iworks-license-gate' ) . '</li>';
+			}
+			/**
+			 * Modal select: all selectable national currencies except
+			 * the base one; the script additionally disables the
+			 * already chosen ones.
+			 */
+			$options = '';
+			foreach ( iworks_iworks_license_gate_currencies_options() as $code => $label ) {
+				if ( $base === $code ) {
+					continue;
+				}
+				$options .= sprintf( '<option value="%s">%s</option>', esc_attr( $code ), esc_html( $label ) );
+			}
+			ob_start();
+			?>
+<div class="iwl-extra-currencies-field">
+	<input type="hidden" class="iwl-extra-input" name="<?php echo esc_attr( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'rates_extra_currencies' ); ?>" value="<?php echo esc_attr( implode( ',', $chosen ) ); ?>">
+	<ul class="iwl-extra-list"><?php echo $rows; // phpcs:ignore WordPress.Security.EscapeOutput -- built above from escaped parts. ?></ul>
+	<p>
+		<button type="button" class="button button-secondary iwl-cur-add"><?php esc_html_e( 'Add currency', 'iworks-license-gate' ); ?></button>
+	</p>
+	<div class="iwl-cur-modal" hidden>
+		<div class="iwl-cur-modal-panel" role="dialog" aria-modal="true" aria-labelledby="iwl-cur-modal-title">
+			<button type="button" class="button-link iwl-cur-modal-close" aria-label="<?php esc_attr_e( 'Close', 'iworks-license-gate' ); ?>"><span class="dashicons dashicons-no-alt"></span></button>
+			<h2 id="iwl-cur-modal-title"><?php esc_html_e( 'Add currency', 'iworks-license-gate' ); ?></h2>
+			<select class="iwl-cur-select"><?php echo $options; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped per option above. ?></select>
+			<p class="iwl-cur-error" hidden></p>
+			<p class="iwl-cur-modal-actions">
+				<button type="button" class="button button-secondary iwl-cur-cancel" tabindex="3"><?php esc_html_e( 'Cancel', 'iworks-license-gate' ); ?></button>
+				<button type="button" class="button button-primary iwl-cur-ok" tabindex="2"><?php esc_html_e( 'Add', 'iworks-license-gate' ); ?></button>
+			</p>
+		</div>
+	</div>
+</div>
+<script>
+(function() {
+	var root = document.querySelector('.iwl-extra-currencies-field');
+	if (!root || root.dataset.bound) { return; }
+	root.dataset.bound = '1';
+	var input = root.querySelector('.iwl-extra-input'),
+		list = root.querySelector('.iwl-extra-list'),
+		add = root.querySelector('.iwl-cur-add'),
+		modal = root.querySelector('.iwl-cur-modal'),
+		select = root.querySelector('.iwl-cur-select'),
+		ok = root.querySelector('.iwl-cur-ok'),
+		cancel = root.querySelector('.iwl-cur-cancel'),
+		error = root.querySelector('.iwl-cur-error'),
+		max = 10;
+	function codes() {
+		return input.value ? input.value.split(',').filter(Boolean) : [];
+	}
+	function sync() {
+		input.value = codes().join(',');
+	}
+	function render() {
+		var rows = codes();
+		list.innerHTML = '';
+		if (!rows.length) {
+			var empty = document.createElement('li');
+			empty.className = 'iwl-cur-none';
+			empty.textContent = <?php echo wp_json_encode( __( 'No additional currencies.', 'iworks-license-gate' ) ); ?>;
+			list.appendChild(empty);
+			return;
+		}
+		rows.forEach(function(code) {
+			var li = document.createElement('li');
+			li.dataset.code = code;
+			var codeEl = document.createElement('span');
+			codeEl.className = 'iwl-cur-code';
+			codeEl.textContent = code;
+			var nameEl = document.createElement('span');
+			nameEl.className = 'iwl-cur-name';
+			var option = select.querySelector('option[value="' + code + '"]');
+			nameEl.textContent = option ? option.text : '';
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'button-link iwl-cur-remove';
+			btn.setAttribute('aria-label', code);
+			btn.innerHTML = '<span class="dashicons dashicons-trash"></span>';
+			li.appendChild(codeEl);
+			li.appendChild(nameEl);
+			li.appendChild(btn);
+			list.appendChild(li);
+		});
+	}
+	function removeRow(code) {
+		var left = codes().filter(function(c) { return c !== code; });
+		input.value = left.join(',');
+		render();
+	}
+	function openModal() {
+		var used = codes();
+		Array.prototype.forEach.call(select.options, function(o) {
+			o.disabled = used.indexOf(o.value) >= 0;
+		});
+		error.hidden = true;
+		select.selectedIndex = 0;
+		for (var i = 0; i < select.options.length; i++) {
+			if (!select.options[i].disabled) { select.selectedIndex = i; break; }
+		}
+		modal.hidden = false;
+		select.focus();
+	}
+	function closeModal() {
+		modal.hidden = true;
+		add.focus();
+	}
+	add.addEventListener('click', function(e) {
+		e.preventDefault();
+		if (codes().length >= max) {
+			window.alert(<?php echo wp_json_encode( __( 'Maximum 10 additional currencies.', 'iworks-license-gate' ) ); ?>);
+			return;
+		}
+		openModal();
+	});
+	cancel.addEventListener('click', function(e) {
+		e.preventDefault();
+		closeModal();
+	});
+	root.querySelector('.iwl-cur-modal-close').addEventListener('click', function(e) {
+		e.preventDefault();
+		closeModal();
+	});
+	// Enter in the select confirms.
+	select.addEventListener('keydown', function(e) {
+		if ('Enter' === e.key) {
+			e.preventDefault();
+			ok.click();
+		}
+	});
+	modal.addEventListener('mousedown', function(e) {
+		if (e.target === modal) {
+			closeModal();
+		}
+	});
+	document.addEventListener('keydown', function(e) {
+		if ('Escape' === e.key && !modal.hidden) {
+			e.preventDefault();
+			closeModal();
+			return;
+		}
+		// Focus trap: keep Tab (and Shift+Tab) inside the dialog,
+		// following the visual order select → Add → Cancel → ✕.
+		if ('Tab' === e.key && !modal.hidden) {
+			var sel = root.querySelector('.iwl-cur-modal-close');
+			var focusable = [select, ok, cancel, sel];
+			var index = focusable.indexOf(document.activeElement);
+			if (index === -1) {
+				e.preventDefault();
+				select.focus();
+				return;
+			}
+			e.preventDefault();
+			if (e.shiftKey) {
+				index = (index - 1 + focusable.length) % focusable.length;
+			} else {
+				index = (index + 1) % focusable.length;
+			}
+			focusable[index].focus();
+		}
+	});
+	ok.addEventListener('click', function(e) {
+		e.preventDefault();
+		var code = select.value;
+		if (!code || select.selectedOptions[0].disabled) {
+			error.textContent = <?php echo wp_json_encode( __( 'Choose a currency that is not used yet.', 'iworks-license-gate' ) ); ?>;
+			error.hidden = false;
+			return;
+		}
+		input.value = codes().concat([code]).join(',');
+		render();
+		modal.hidden = true;
+	});
+	list.addEventListener('click', function(e) {
+		var btn = e.target.closest('.iwl-cur-remove');
+		if (!btn) { return; }
+		e.preventDefault();
+		removeRow(btn.closest('li').dataset.code);
+	});
+})();
+</script>
+			<?php
+			return (string) ob_get_clean();
+		}
+	}
+
+	/**
+	 * Base currency sanitize callback.
+	 *
+	 * @return string HTML.
+	 */
+	if ( ! function_exists( 'iworks_iworks_license_gate_sanitize_base_currency' ) ) {
+		/**
+		 * Sanitize the base currency field: a single uppercase
+		 * 3-letter code, falling back to PLN.
+		 *
+		 * @param string $value Raw field value.
+		 * @return string Currency code.
+		 */
+		function iworks_iworks_license_gate_sanitize_base_currency( $value ): string {
+			$code = strtoupper( preg_replace( '/[^a-z]/i', '', (string) $value ) );
+			if ( 3 !== strlen( $code ) || ! iworks_iworks_license_gate_is_iso_currency( $code ) ) {
+				return 'PLN';
+			}
+			return $code;
+		}
+	}
+
+	/**
+	 * Exchange rates status.
+	 *
+	 * @return string HTML.
+	 */
+	if ( ! function_exists( 'iworks_iworks_license_gate_rates_info' ) ) {
+		/**
+		 * Build the exchange-rates matrix for the settings tab. Shows
+		 * the stored rates and the fetch date without triggering a
+		 * fetch — the daily cron (or the first price conversion)
+		 * refreshes them.
+		 *
+		 * @return string HTML.
+		 */
+		function iworks_iworks_license_gate_rates_info(): string {
+			/**
+			 * Manual update button (AJAX), shown in every state.
+			 */
+			$button_id = 'iwl-rates-update';
+			$button    = sprintf(
+				'<p><button type="button" id="%1$s" class="button" data-nonce="%2$s">%3$s</button><span class="iwl-rates-update-status" aria-live="polite"></span></p>',
+				esc_attr( $button_id ),
+				esc_attr( wp_create_nonce( 'iwlg-update-rates' ) ),
+				esc_html__( 'Update exchange rates', 'iworks-license-gate' )
+			);
+			$button   .= sprintf(
+				'<script>(function(){var b=document.getElementById(%1$s);if(!b||b.dataset.bound){return}b.dataset.bound=1;var s=b.parentNode.querySelector(".iwl-rates-update-status");b.addEventListener("click",function(){b.disabled=true;s.textContent="";var f=new FormData();f.append("action","iwlg_update_rates");f.append("nonce",b.dataset.nonce);fetch(%2$s,{method:"POST",credentials:"same-origin",body:f}).then(function(r){return r.json()}).then(function(r){if(r&&r.success){window.location.reload();return}s.textContent=(r&&r.data&&r.data[0])||"Error";b.disabled=false;}).catch(function(){s.textContent="Error";b.disabled=false;});});})();</script>',
+				wp_json_encode( $button_id ),
+				wp_json_encode( admin_url( 'admin-ajax.php' ) )
+			);
+			$data      = get_option( 'iworks_license_gate_currency_rates' );
+			if ( ! is_array( $data ) || empty( $data['rates'] ) ) {
+				return sprintf(
+					'<p class="description">%s</p>%s',
+					__( 'No rates stored yet. They are fetched once a day from the Frankfurter API by the daily cron job.', 'iworks-license-gate' ),
+					$button
+				);
+			}
+			$rates = (array) $data['rates'];
+			$base  = (string) ( $data['base'] ?? 'PLN' );
+			/**
+			 * Currency matrix: rows are "1 of the row currency",
+			 * columns are the target currencies. ONLY the added
+			 * currencies are shown — the base currency plus the
+			 * extra currencies from the picker — never the EUR/USD
+			 * defaults (unless added) nor leftovers from an earlier
+			 * configuration.
+			 */
+			$configured = array( $base );
+			$extra      = get_option( 'iworks_lg_rates_extra_currencies', '' );
+			foreach ( array_filter( array_map( 'trim', explode( ',', (string) $extra ) ) ) as $currency ) {
+				$configured[] = strtoupper( $currency );
+			}
+			/**
+			 * An added currency missing from the snapshot (recently
+			 * added, or added by another admin) is fetched here
+			 * directly — going through the rates class would call
+			 * get_option_value(), which re-enters this options
+			 * config (infinite recursion → fatal OOM).
+			 */
+			$missing = array();
+			foreach ( $configured as $currency ) {
+				if ( isset( $rates[ $currency ] ) ) {
+					continue;
+				}
+				$missing[] = $currency;
+			}
+			if ( ! empty( $missing ) ) {
+				$url      = sprintf(
+					'https://api.frankfurter.dev/v1/latest?base=%1$s&symbols=%2$s',
+					rawurlencode( $base ),
+					rawurlencode( implode( ',', array_diff( $missing, array( $base ) ) ) )
+				);
+				$response = wp_safe_remote_get( $url, array( 'timeout' => 15 ) );
+				$body     = is_wp_error( $response ) ? null : json_decode( (string) wp_remote_retrieve_body( $response ), true );
+				if ( is_array( $body ) && ! empty( $body['rates'] ) && ( $body['base'] ?? '' ) === $base ) {
+					foreach ( (array) $body['rates'] as $currency => $rate ) {
+						if ( is_numeric( $rate ) && (float) $rate > 0 ) {
+							$rates[ strtoupper( (string) $currency ) ] = round( (float) $rate, 6 );
+						}
+					}
+					$data['rates']   = $rates;
+					$data['date']    = (string) ( $body['date'] ?? gmdate( 'Y-m-d' ) );
+					$data['fetched'] = gmdate( 'Y-m-d H:i:s' );
+					update_option( 'iworks_license_gate_currency_rates', $data, false );
+				}
+			}
+			$currencies = array();
+			foreach ( $configured as $currency ) {
+				$currency = strtoupper( (string) $currency );
+				if ( $base === $currency || isset( $rates[ $currency ] ) ) {
+					$currencies[ $currency ] = true;
+				}
+			}
+			$currencies = array_keys( $currencies );
+			$values     = array();
+			$to         = array( $base => 1.0 );
+			foreach ( $rates as $currency => $rate ) {
+				$to[ strtoupper( (string) $currency ) ] = ( is_numeric( $rate ) && (float) $rate > 0 ) ? (float) $rate : 0.0;
+			}
+			foreach ( $currencies as $currency ) {
+				$values[ $currency ] = ( isset( $rates[ $currency ] ) && is_numeric( $rates[ $currency ] ) && (float) $rates[ $currency ] > 0 )
+					? 1 / (float) $rates[ $currency ]
+					: 1.0;
+			}
+			$head = '<tr><th class="iwl-rates-corner">' . esc_html__( 'Base \ Quote', 'iworks-license-gate' ) . '</th>';
+			foreach ( $currencies as $currency ) {
+				$head .= '<th>' . esc_html( $currency ) . '</th>';
+			}
+			$head .= '</tr>';
+			$rows  = '';
+			foreach ( $currencies as $from ) {
+				$rows .= '<tr><th>' . esc_html( $from ) . '</th>';
+				foreach ( $currencies as $currency ) {
+					if ( $currency === $from ) {
+						$rows .= '<td class="iwl-rates-num iwl-rates-self">1</td>';
+						continue;
+					}
+					$rows .= '<td class="iwl-rates-num">'
+						. esc_html( (string) number_format( $values[ $from ] * $to[ $currency ], 5, '.', '' ) )
+						. '</td>';
+				}
+				$rows .= '</tr>';
+			}
+			$fetched = sanitize_text_field( (string) ( $data['fetched'] ?? '' ) );
+			$footer  = '';
+			if ( '' !== $fetched ) {
+				$footer = sprintf(
+					'<p class="description">%s</p>',
+					sprintf(
+						/* translators: %s: date and time of the fetch. */
+						__( 'Fetched on %s from the Frankfurter API.', 'iworks-license-gate' ),
+						esc_html( get_date_from_gmt( $fetched, get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) )
+					)
+				);
+			}
+			$footer .= $button;
+			return sprintf(
+				'<p class="description">%s</p><table class="widefat iwl-rates-table" style="max-width:480px"><thead>%s</thead><tbody>%s</tbody></table>%s',
+				__( 'Exchange rates matrix: 1 unit of the row currency equals the amount of the column currency.', 'iworks-license-gate' ),
+				$head,
+				$rows,
+				$footer
+			);
+		}
+	}
+
 	/**
 	 * Stripe (WP Simple Pay) integration status.
 	 *
@@ -510,6 +1038,39 @@ function iworks_iworks_license_gate_options() {
 					'default'           => __( "Hello!\n\nAs requested, here is your license key for {product} again:\n\n{key}\n\nManage your license here: {portal_url}\n\nBest,\n{site_name}", 'iworks-license-gate' ),
 					'rows'              => 8,
 					'since'             => '1.0.0',
+				),
+				/**
+				 * Exchange rates.
+				 */
+				array(
+					'type'  => 'heading',
+					'label' => __( 'Currencies', 'iworks-license-gate' ),
+					'since' => '1.2.0',
+				),
+				array(
+					'name'              => 'rates_base_currency',
+					'type'              => 'select',
+					'th'                => __( 'Base currency', 'iworks-license-gate' ),
+					'description'       => __( 'All rates are fetched against this currency (default PLN). The preview converts every non-base price into it.', 'iworks-license-gate' ),
+					'sanitize_callback' => 'iworks_iworks_license_gate_sanitize_base_currency',
+					'default'           => 'PLN',
+					'since'             => '1.2.0',
+					'options'           => is_admin() ? iworks_iworks_license_gate_currencies_options() : array(),
+				),
+				array(
+					'name'              => 'rates_extra_currencies',
+					'type'              => 'serialize',
+					'th'                => __( 'Additional currencies', 'iworks-license-gate' ),
+					'description'       => __( 'Extra currencies added to the base currency and fetched from the Frankfurter API. Maximum 10.', 'iworks-license-gate' ),
+					'callback'          => 'iworks_iworks_license_gate_extra_currencies_field',
+					'sanitize_callback' => 'iworks_iworks_license_gate_sanitize_currencies',
+					'default'           => '',
+					'since'             => '1.2.0',
+				),
+				array(
+					'type'  => 'info',
+					'value' => is_admin() ? iworks_iworks_license_gate_rates_info( 'full' ) : '',
+					'since' => '1.2.0',
 				),
 			)
 		),

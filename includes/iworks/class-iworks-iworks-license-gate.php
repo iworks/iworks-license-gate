@@ -39,12 +39,17 @@ require_once __DIR__ . '/class-iworks-iworks-license-gate-base.php';
  *   │                    │ the full payload; extra scalar keys become the "custom"    │
  *   │                    │ block (max 10 x 64 chars); reserved keys cannot be changed │
  *   │ Trim/disable CPTs  │ change or empty $payload['post_types'] in usage_data       │
+ *   │                    │ (all public post types incl. built-ins; counts only)       │
  *   │ Cadence            │ monthly, lazily from the client's weekly cron (>=30 days)  │
- *   │ Privacy            │ install UUID + site URL + versions + counts only; never a  │
+ *   │ Privacy            │ install UUID + site URL + versions + counts +              │
+ *   │                    │ installed plugins (slug/name/version/status) only; never a │
  *   │                    │ license key, user data, emails, IPs or user agents         │
  *   │ Debug              │ 'iworks/license-gate-client/debug' filter; failures logged │
  *   │                    │ as "usage ping failed: …"; delete "usage_last_ping" from   │
  *   │                    │ the iwl_<slug> option to force a test ping                 │
+ *   │ Debug Bar panel    │ with the Debug Bar plugin: install state + full payload,   │
+ *   │                    │ "Send usage stats now" button (always posts to             │
+ *   │                    │ premium.iworks.pl; does not count as the monthly ping)     │
  *   └────────────────────┴────────────────────────────────────────────────────────────┘
  *
  * @since 1.0.0
@@ -135,6 +140,14 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 		if ( is_file( $filename ) ) {
 			include_once $filename;
 			new iworks_iworks_license_gate_usage();
+		}
+		/**
+		 * load currency rates class (daily Frankfurter fetch, base PLN).
+		 */
+		$filename = $this->includes_directory . '/class-iworks-iworks-license-gate-rates.php';
+		if ( is_file( $filename ) ) {
+			include_once $filename;
+			new iworks_iworks_license_gate_rates();
 		}
 		/**
 		 * product description post type (front + admin).

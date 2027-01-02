@@ -92,6 +92,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		add_action( 'admin_post_iworks_license_gate_delete_product_version', array( $this, 'delete_product_version' ) );
 		add_action( 'admin_post_iworks_license_gate_import_versions', array( $this, 'import_versions_from_changelog' ) );
 		add_action( 'wp_ajax_iwlg_fetch_changelog', array( $this, 'ajax_fetch_changelog' ) );
+		add_action( 'wp_ajax_iwlg_update_rates', array( $this, 'ajax_update_rates' ) );
 		add_action( 'wp_ajax_iwlg_product_preview', array( $this, 'ajax_product_preview' ) );
 		add_action( 'admin_post_iworks_license_gate_save_license', array( $this, 'save_license' ) );
 		add_filter( 'manage_users_columns', array( $this, 'users_columns' ) );
@@ -247,7 +248,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			wp_enqueue_script( 'iworks-license-gate-product-media' );
 			wp_add_inline_script(
 				'iworks-license-gate-product-media',
-				"(function(){function pick(cb){var frame=wp.media({title:wp.media.view.l10n.selectImage,multiple:false,library:{type:'image'}});frame.on('select',function(){cb(frame.state().get('selection').first().toJSON());});frame.open();}function img(a){return (a.sizes&&a.sizes.medium)?a.sizes.medium.url:a.url;}var f=document.querySelector('.iwlg-media-field');if(f){var hidden=f.querySelector('input[type=hidden]'),prev=f.querySelector('.iwlg-media-preview'),rm=f.querySelector('.iwlg-media-remove');f.querySelector('.iwlg-media-select').addEventListener('click',function(e){e.preventDefault();pick(function(a){hidden.value=a.id;prev.innerHTML='';var i=document.createElement('img');i.src=img(a);i.className='iwlg-media-thumb';prev.appendChild(i);rm.style.display='';});});rm.addEventListener('click',function(e){e.preventDefault();hidden.value='0';prev.innerHTML='';rm.style.display='none';});}var list=document.querySelector('.iwlg-screenshots-list');var plist=document.querySelector('.iwlg-prices-list');if(plist){var ptpl=document.querySelector('.iwlg-price-tpl').textContent;function bindPrice(node){node.querySelector('.iwlg-price-remove').addEventListener('click',function(e){e.preventDefault();node.remove();});}plist.querySelectorAll('.iwlg-price-row').forEach(bindPrice);document.querySelector('.iwlg-price-add').addEventListener('click',function(e){e.preventDefault();var d=document.createElement('div');d.innerHTML=ptpl.trim();var node=d.firstChild;plist.appendChild(node);bindPrice(node);node.querySelector('input').focus();});}if(!list){return;}var tpl=document.querySelector('.iwlg-screenshot-tpl').textContent;function bind(node){node.querySelector('.iwlg-screenshot-remove').addEventListener('click',function(e){e.preventDefault();node.remove();});}list.querySelectorAll('.iwlg-screenshot').forEach(bind);document.querySelector('.iwlg-screenshot-add').addEventListener('click',function(e){e.preventDefault();pick(function(a){var d=document.createElement('div');d.innerHTML=tpl.trim();var node=d.firstChild;node.querySelector('input').value=a.id;node.querySelector('img').src=img(a);list.appendChild(node);bind(node);});});})();"
+				"(function(){function pick(cb){var frame=wp.media({title:wp.media.view.l10n.selectImage,multiple:false,library:{type:'image'}});frame.on('select',function(){cb(frame.state().get('selection').first().toJSON());});frame.open();}function img(a){return (a.sizes&&a.sizes.medium)?a.sizes.medium.url:a.url;}var f=document.querySelector('.iwlg-media-field');if(f){var hidden=f.querySelector('input[type=hidden]'),prev=f.querySelector('.iwlg-media-preview'),rm=f.querySelector('.iwlg-media-remove');f.querySelector('.iwlg-media-select').addEventListener('click',function(e){e.preventDefault();pick(function(a){hidden.value=a.id;prev.innerHTML='';var i=document.createElement('img');i.src=img(a);i.className='iwlg-media-thumb';prev.appendChild(i);rm.style.display='';});});rm.addEventListener('click',function(e){e.preventDefault();hidden.value='0';prev.innerHTML='';rm.style.display='none';});}var list=document.querySelector('.iwlg-screenshots-list');if(!list){return;}var tpl=document.querySelector('.iwlg-screenshot-tpl').textContent;function bind(node){node.querySelector('.iwlg-screenshot-remove').addEventListener('click',function(e){e.preventDefault();node.remove();});}list.querySelectorAll('.iwlg-screenshot').forEach(bind);document.querySelector('.iwlg-screenshot-add').addEventListener('click',function(e){e.preventDefault();pick(function(a){var d=document.createElement('div');d.innerHTML=tpl.trim();var node=d.firstChild;node.querySelector('input').value=a.id;node.querySelector('img').src=img(a);list.appendChild(node);bind(node);});});})();"
 			);
 		}
 		wp_register_script( 'iworks-license-gate-license-form', false, array(), $this->get_version(), true );
@@ -665,6 +666,52 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<td><?php echo esc_html( (string) $row['status'] ); ?></td>
 						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( floatval( $row['avg_posts'] ) ) ); ?></td>
 						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['max_posts'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['installs'] ) ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		$this->render_usage_plugins_table();
+	}
+
+	/**
+	 * Render the installed-plugin distribution reported by active
+	 * installs (slug, status, install count). Slugs only.
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	private function render_usage_plugins_table() {
+		$plugins = $this->stats_usage_data['plugins'] ?? array();
+		if ( empty( $plugins['products'] ) ) {
+			return;
+		}
+		$names = array();
+		foreach ( $this->stats_usage_data['installs']['products'] ?? array() as $row ) {
+			$names[ intval( $row['product_id'] ) ] = '' !== (string) $row['name'] ? $row['name'] : sprintf( /* translators: %d: product ID. */ __( 'Unknown product (ID %d)', 'iworks-license-gate' ), intval( $row['product_id'] ) );
+		}
+		?>
+		<h4><?php esc_html_e( 'Installed plugins', 'iworks-license-gate' ); ?></h4>
+		<table class="widefat striped iwlg-stats-product-table">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Plugin', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Name', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Version', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Installs', 'iworks-license-gate' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $plugins['products'] as $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( $names[ intval( $row['product_id'] ) ] ?? sprintf( /* translators: %d: product ID. */ __( 'Unknown product (ID %d)', 'iworks-license-gate' ), intval( $row['product_id'] ) ) ); ?></td>
+						<td><code><?php echo esc_html( (string) $row['plugin_slug'] ); ?></code></td>
+						<td><?php echo esc_html( (string) ( $row['name'] ?? '' ) ); ?></td>
+						<td><?php echo esc_html( (string) ( $row['version'] ?? '' ) ); ?></td>
+						<td><?php echo esc_html( (string) $row['status'] ); ?></td>
 						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['installs'] ) ) ); ?></td>
 					</tr>
 				<?php endforeach; ?>
@@ -1307,6 +1354,7 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 						<tr><th><?php esc_html_e( 'Description', 'iworks-license-gate' ); ?></th><td>{{{ data.post }}}</td></tr>
 						<tr><th><?php esc_html_e( 'Changelog page', 'iworks-license-gate' ); ?></th><td>{{{ data.changelogPage }}}</td></tr>
 						<tr><th><?php esc_html_e( 'Payment Form', 'iworks-license-gate' ); ?></th><td>{{ data.paymentForm }}</td></tr>
+						<tr><th><?php esc_html_e( 'Prices', 'iworks-license-gate' ); ?></th><td>{{{ data.prices }}}</td></tr>
 						<tr><th><?php esc_html_e( 'Package', 'iworks-license-gate' ); ?></th><td>{{ data.package }}</td></tr>
 						<tr><th><?php esc_html_e( 'Changelog URL', 'iworks-license-gate' ); ?></th><td>{{{ data.changelogUrl }}}</td></tr>
 						<tr><th><?php esc_html_e( 'API URL', 'iworks-license-gate' ); ?></th><td>{{{ data.apiUrl }}} <button type="button" class="button-link iwlg-copy-url" data-copy="{{ data.apiUrlRaw }}" aria-label="<?php esc_attr_e( 'Copy to clipboard', 'iworks-license-gate' ); ?>"><span class="dashicons dashicons-clipboard" aria-hidden="true"></span></button></td></tr>
@@ -1641,25 +1689,60 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 					<tr>
 						<th><label for="iwp-price-amount-0"><?php esc_html_e( 'Price', 'iworks-license-gate' ); ?></label></th>
 						<td class="iwlg-prices-field">
-							<div class="iwlg-prices-list">
-								<?php foreach ( $licenses->get_product_prices( is_array( $product ) ? $product : array() ) as $price_index => $price_row ) : ?>
-								<div class="iwlg-price-row">
-									<input type="text" name="price_amount[]" id="iwp-price-amount-<?php echo esc_attr( (string) $price_index ); ?>" class="small-text iwlg-price-amount" value="<?php echo esc_attr( (string) $price_row['amount'] ); ?>" inputmode="decimal" placeholder="199.00" />
-									<input type="text" name="price_currency[]" class="small-text iwlg-price-currency" value="<?php echo esc_attr( (string) $price_row['currency'] ); ?>" maxlength="3" placeholder="PLN" />
+							<?php
+							$price_rows = $this->get_price_rows_configured( is_array( $product ) ? $product : array() );
+							$rates_data = $this->get_rates_snapshot();
+							?>
+							<div class="iwlg-prices-list" data-base="<?php echo esc_attr( $rates_data['base'] ); ?>" data-rates="<?php echo esc_attr( wp_json_encode( $rates_data['rates'] ) ); ?>">
+								<?php foreach ( $price_rows as $price_index => $price_row ) : ?>
+								<div class="iwlg-price-row<?php echo $price_row['locked'] ? ' iwlg-price-stale' : ''; ?>" data-currency="<?php echo esc_attr( $price_row['currency'] ); ?>"<?php echo isset( $price_row['rate'] ) && $price_row['rate'] > 0 ? ' data-rate="' . esc_attr( (string) $price_row['rate'] ) . '"' : ''; ?>>
+									<input type="text" name="price_amount[]" id="iwp-price-amount-<?php echo esc_attr( (string) $price_index ); ?>" class="small-text iwlg-price-amount" value="<?php echo esc_attr( (string) $price_row['amount'] ); ?>" inputmode="decimal" placeholder="199.00"<?php echo $price_row['locked'] ? ' readonly' : ''; ?> />
+									<input type="hidden" name="price_currency[]" value="<?php echo esc_attr( $price_row['currency'] ); ?>" />
+									<code class="iwlg-price-code"><?php echo esc_html( $price_row['currency'] ); ?></code>
+									<span class="iwlg-price-estimate" aria-live="polite"></span>
+									<?php if ( $price_row['locked'] ) : ?>
+									<span class="description"><?php esc_html_e( 'currency no longer configured', 'iworks-license-gate' ); ?></span>
 									<button type="button" class="button-link-delete iwlg-price-remove"><?php esc_html_e( 'Remove', 'iworks-license-gate' ); ?></button>
+									<?php endif; ?>
 								</div>
 								<?php endforeach; ?>
 							</div>
-							<p>
-								<button type="button" class="button iwlg-price-add"><?php esc_html_e( 'Add currency', 'iworks-license-gate' ); ?></button>
+							<p class="description">
+								<?php
+								echo wp_kses_post(
+									sprintf(
+										/* translators: %s: URL to the Currencies settings tab. */
+										__( 'Prices per currency, shown in the product structured data. Used only when no payment form is selected. To add a new currency, go to <a href="%s">Settings → Currencies</a>.', 'iworks-license-gate' ),
+										esc_url( admin_url( 'admin.php?page=iworks_lg_index' ) )
+									)
+								);
+								?>
 							</p>
-							<p class="description"><?php esc_html_e( 'Prices per currency, shown in the product structured data. Used only when no payment form is selected.', 'iworks-license-gate' ); ?></p>
-							<script type="text/html" class="iwlg-price-tpl">
-								<div class="iwlg-price-row">
-									<input type="text" name="price_amount[]" class="small-text iwlg-price-amount" value="" inputmode="decimal" placeholder="199.00" />
-									<input type="text" name="price_currency[]" class="small-text iwlg-price-currency" value="" maxlength="3" placeholder="PLN" />
-									<button type="button" class="button-link-delete iwlg-price-remove"><?php esc_html_e( 'Remove', 'iworks-license-gate' ); ?></button>
-								</div>
+							<script>
+							(function(){
+								var list=document.querySelector('.iwlg-prices-list');
+								if(!list||list.dataset.bound){return}
+								list.dataset.bound=1;
+								var base=list.dataset.base||'';
+								var rates={};
+								try{rates=JSON.parse(list.dataset.rates||'{}')}catch(e){}
+								list.querySelectorAll('.iwlg-price-row .iwlg-price-remove').forEach(function(b){
+									b.addEventListener('click',function(e){e.preventDefault();b.closest('.iwlg-price-row').remove();});
+								});
+								list.querySelectorAll('.iwlg-price-row').forEach(function(row){
+									var cur=row.dataset.currency;
+									var rate=rates[cur]?parseFloat(rates[cur]):NaN;
+									var input=row.querySelector('.iwlg-price-amount');
+									var est=row.querySelector('.iwlg-price-estimate');
+									if(!input||!est||!isFinite(rate)||rate<=0){return}
+									function upd(){
+										var v=parseFloat(String(input.value).replace(',','.'));
+										est.textContent=(isFinite(v)&&v>0)?'≈ '+(v/rate).toFixed(2)+' '+base:'';
+									}
+									input.addEventListener('input',upd);
+									upd();
+								});
+							})();
 							</script>
 						</td>
 					</tr>
@@ -2134,6 +2217,194 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	}
 
 	/**
+	 * Convert one price row into the base currency. Rows already in
+	 * the base currency need no conversion.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param array   $row   Price row of {amount, currency}.
+	 * @param array   $to    Target currency → base rate map (base = 1).
+	 * @param array[] $rates Raw stored rates.
+	 * @param string  $base  Base currency code.
+	 * @return string "≈ 200.08 PLN" (escaped) or empty string.
+	 */
+	private function get_row_conversions_html( array $row, array $to, array $rates, string $base ): string {
+		$currency = strtoupper( (string) $row['currency'] );
+		if ( $base === $currency ) {
+			return '';
+		}
+		if ( ! isset( $rates[ $currency ] ) || ! is_numeric( $rates[ $currency ] ) || (float) $rates[ $currency ] <= 0 ) {
+			return '';
+		}
+		$amount_in_base = (float) $row['amount'] / (float) $rates[ $currency ];
+		return esc_html(
+			sprintf(
+				'≈ %s %s',
+				number_format( round( $amount_in_base, 2 ), 2, '.', '' ),
+				$base
+			)
+		);
+	}
+
+	/**
+	 * Build the price rows for the product edit form: one row per
+	 * configured currency (base first, then the extra currencies),
+	 * prefilled with saved prices. A saved price whose currency is
+	 * no longer configured is shown as a locked row that can only
+	 * be removed.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param array $product Product row (with JSON `prices`).
+	 * @return array[] Rows of {currency, amount, locked, rate?}.
+	 */
+	private function get_price_rows_configured( array $product ): array {
+		$saved = array();
+		foreach ( $this->get_licenses()->get_product_prices( $product ) as $row ) {
+			$saved[ strtoupper( (string) $row['currency'] ) ] = (string) $row['amount'];
+		}
+		$base   = strtoupper( sanitize_text_field( (string) get_option( 'iworks_lg_rates_base_currency', 'PLN' ) ) );
+		$extras = array();
+		foreach ( array_filter( array_map( 'trim', explode( ',', (string) get_option( 'iworks_lg_rates_extra_currencies', '' ) ) ) ) as $currency ) {
+			$currency = strtoupper( sanitize_text_field( $currency ) );
+			if ( preg_match( '/^[A-Z]{3}$/', $currency ) && $base !== $currency && ! in_array( $currency, $extras, true ) ) {
+				$extras[] = $currency;
+			}
+		}
+		$rates = (array) ( $this->get_rates_snapshot()['rates'] ?? array() );
+		$rows  = array();
+		foreach ( array_merge( array( $base ), $extras ) as $currency ) {
+			$rows[] = array(
+				'currency' => $currency,
+				'amount'   => $saved[ $currency ] ?? '',
+				'locked'   => false,
+				'rate'     => isset( $rates[ $currency ] ) && is_numeric( $rates[ $currency ] ) && (float) $rates[ $currency ] > 0 ? (float) $rates[ $currency ] : null,
+			);
+		}
+		/**
+		 * Saved prices in currencies that are no longer configured:
+		 * visible but locked, removable only.
+		 */
+		foreach ( array_keys( $saved ) as $currency ) {
+			if ( $currency === $base || in_array( $currency, $extras, true ) ) {
+				continue;
+			}
+			$rows[] = array(
+				'currency' => $currency,
+				'amount'   => $saved[ $currency ],
+				'locked'   => true,
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * The stored exchange-rates snapshot, for the live "estimated
+	 * price in base currency" hints. Read-only — no fetch here.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return array{base: string, rates: array} Base code and rates map.
+	 */
+	private function get_rates_snapshot(): array {
+		$data = get_option( 'iworks_license_gate_currency_rates' );
+		if ( ! is_array( $data ) || empty( $data['rates'] ) || ! is_array( $data['rates'] ) ) {
+			return array(
+				'base'  => strtoupper( sanitize_text_field( (string) get_option( 'iworks_lg_rates_base_currency', 'PLN' ) ) ),
+				'rates' => array(),
+			);
+		}
+		$rates = array();
+		foreach ( $data['rates'] as $currency => $rate ) {
+			$currency = strtoupper( sanitize_text_field( (string) $currency ) );
+			if ( preg_match( '/^[A-Z]{3}$/', $currency ) && is_numeric( $rate ) && (float) $rate > 0 ) {
+				$rates[ $currency ] = round( (float) $rate, 6 );
+			}
+		}
+		return array(
+			'base'  => strtoupper( sanitize_text_field( (string) ( $data['base'] ?? 'PLN' ) ) ),
+			'rates' => $rates,
+		);
+	}
+
+	/**
+	 * Convert the first entered price into the tracked currencies
+	 * that are not entered manually, using the daily exchange rates.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param array[] $rows Price rows of {amount, currency}.
+	 * @return array{to: array, rates: array}|null Rate maps or null when
+	 *                                              rates are unavailable.
+	 */
+	private function get_rates_maps( array $rows ) {
+		if ( ! class_exists( 'iworks_iworks_license_gate_rates' ) ) {
+			$filename = $this->includes_directory . '/class-iworks-iworks-license-gate-rates.php';
+			if ( is_file( $filename ) ) {
+				include_once $filename;
+			}
+		}
+		if ( ! class_exists( 'iworks_iworks_license_gate_rates' ) ) {
+			return null;
+		}
+		$rates = ( new iworks_iworks_license_gate_rates() )->get_rates();
+		if ( ! is_array( $rates ) || empty( $rates['rates'] ) ) {
+			return null;
+		}
+		$raw  = (array) $rates['rates'];
+		$base = ( new iworks_iworks_license_gate_rates() )->get_base();
+		$to   = array( $base => 1.0 );
+		foreach ( $raw as $symbol => $value ) {
+			$to[ strtoupper( (string) $symbol ) ] = ( is_numeric( $value ) && (float) $value > 0 ) ? (float) $value : 0.0;
+		}
+		return array(
+			'base'  => $base,
+			'to'    => $to,
+			'rates' => $raw,
+		);
+	}
+
+	/**
+	 * Build the preview prices cell: a two-column table ("Entered
+	 * price" / "Calculated"); the calculated column lists each
+	 * entered price converted into the other tracked currencies, in
+	 * blue. Without stored rates the entered prices are shown as
+	 * plain lines.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param array[] $rows Price rows of {amount, currency}.
+	 * @return string Escaped HTML.
+	 */
+	private function get_prices_cell_html( array $rows ): string {
+		$entered = array_map(
+			static function ( array $row ): string {
+				return esc_html( $row['amount'] . ' ' . $row['currency'] );
+			},
+			$rows
+		);
+		$maps    = $this->get_rates_maps( $rows );
+		if ( null === $maps ) {
+			return implode( '<br />', $entered );
+		}
+		$body = '';
+		foreach ( $rows as $row ) {
+			$conversions = $this->get_row_conversions_html( $row, $maps['to'], $maps['rates'], $maps['base'] );
+			$calculated  = '' !== $conversions
+				? '<span class="iwlg-price-converted">' . $conversions
+					. ' <em>' . esc_html__( '(calculated based on the exchange rate)', 'iworks-license-gate' ) . '</em></span>'
+				: '';
+			$body       .= '<tr><td>' . esc_html( $row['amount'] . ' ' . $row['currency'] ) . '</td><td>' . $calculated . '</td></tr>';
+		}
+		return sprintf(
+			'<table class="iwlg-prices-table"><thead><tr><th>%s</th><th>%s</th></tr></thead><tbody>%s</tbody></table>',
+			esc_html__( 'Entered price', 'iworks-license-gate' ),
+			esc_html__( 'Calculated', 'iworks-license-gate' ),
+			$body
+		);
+	}
+
+	/**
 	 * AJAX handler returning product data for the preview modal.
 	 *
 	 * @since 1.0.0
@@ -2192,6 +2463,16 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		} elseif ( is_string( $path ) ) {
 			$data['package'] = '⚠ ' . basename( $path );
 		}
+		/**
+		 * Per-currency price rows; rows take precedence over the
+		 * attached payment form when resolving the offer price.
+		 */
+		$rows = $licenses->get_product_prices( $product );
+		if ( empty( $rows ) ) {
+			$data['prices'] = '—';
+		} else {
+			$data['prices'] = $this->get_prices_cell_html( $rows );
+		}
 		wp_send_json_success( $data );
 	}
 
@@ -2225,6 +2506,29 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			wp_send_json_error( $body->get_error_message() );
 		}
 		wp_send_json_success( array( 'changelog' => $body ) );
+	}
+
+	/**
+	 * Update the exchange rates on demand (settings "Currencies" tab).
+	 *
+	 * @since 1.2.0
+	 * @return void
+	 */
+	public function ajax_update_rates() {
+		check_ajax_referer( 'iwlg-update-rates', 'nonce' );
+		if ( ! current_user_can( $this->get_this_capability() ) ) {
+			wp_send_json_error( __( 'You are not allowed to do this.', 'iworks-license-gate' ) );
+		}
+		$data = ( new iworks_iworks_license_gate_rates() )->fetch_rates();
+		if ( ! is_array( $data ) || empty( $data['rates'] ) ) {
+			wp_send_json_error( __( 'Could not fetch exchange rates. Please try again later.', 'iworks-license-gate' ) );
+		}
+		wp_send_json_success(
+			array(
+				'date'    => $data['date'],
+				'fetched' => $data['fetched'],
+			)
+		);
 	}
 
 	/**

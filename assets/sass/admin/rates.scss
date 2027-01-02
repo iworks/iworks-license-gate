@@ -1,0 +1,155 @@
+/**
+ * Settings → Currencies tab: cross-rate matrix and the
+ * additional-currencies picker.
+ *
+ * @package iworks_license_gate
+ */
+
+// Options-table labels must not touch the page edge (the framework
+// table rows have no left padding by default).
+.iworks-options-row > th {
+	padding-left: 10px;
+}
+
+.iwl-rates-table {
+	// Header row: currency codes, slightly emphasized.
+	th {
+		white-space: nowrap;
+	}
+
+	td,
+	th {
+		padding: 10px 14px;
+	}
+
+	// Odd body rows get a light tint (1-based odd: PLN, CAD, …).
+	tbody tr:nth-child(odd) {
+		background: #f6f7f7;
+	}
+
+	// Numbers: right-aligned tabular figures so digits line up.
+	.iwl-rates-num {
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+
+	// Self-rates are the constant 1 — no decimals needed.
+	.iwl-rates-self {
+		color: #50575e;
+	}
+}
+
+// Additional currencies: one row per chosen currency.
+.iwl-extra-currencies-field {
+	max-width: 480px;
+}
+
+.iwl-extra-list {
+	margin: 0;
+
+	li {
+		align-items: center;
+		border-bottom: 1px solid #dcdcde;
+		display: flex;
+		gap: 8px;
+		padding: 6px 2px;
+
+		&:last-child {
+			border-bottom: 0;
+		}
+
+		&.iwl-cur-none {
+			color: #8c8f94;
+			font-style: italic;
+		}
+	}
+
+	.iwl-cur-code {
+		font-weight: 600;
+		min-width: 3.5em;
+	}
+
+	.iwl-cur-name {
+		color: #50575e;
+		flex: 1;
+	}
+
+	.iwl-cur-remove {
+		color: #b32d2e;
+		cursor: pointer;
+		line-height: 1;
+		padding: 2px;
+		text-decoration: none;
+
+		.dashicons {
+			vertical-align: middle;
+		}
+	}
+}
+
+// "Add currency" modal. The [hidden] guard must win over the flex
+// display, otherwise the modal would show on page load.
+.iwl-cur-modal {
+	align-items: center;
+	background: rgba(0, 0, 0, 0.35);
+	display: flex;
+	height: 100%;
+	inset: 0;
+	justify-content: center;
+	position: fixed;
+	width: 100%;
+	z-index: 100000;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.iwl-cur-modal-panel {
+	background: #fff;
+	border-radius: 8px;
+	box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+	max-width: 420px;
+	padding: 20px 24px 24px;
+	position: relative;
+	width: 90%;
+
+	h2 {
+		font-size: 1.2em;
+		margin-top: 0;
+		padding-right: 32px;
+	}
+
+	select {
+		max-width: 100%;
+		width: 100%;
+	}
+}
+
+.iwl-cur-modal .iwl-cur-modal-close {
+	color: #8c8f94;
+	cursor: pointer;
+	line-height: 1;
+	padding: 4px;
+	position: absolute;
+	right: 8px;
+	text-decoration: none;
+	top: 8px;
+
+	&:hover {
+		color: #d63638;
+	}
+}
+
+.iwl-cur-error {
+	color: #b32d2e;
+}
+
+.iwl-cur-modal .iwl-cur-modal-actions {
+	display: flex;
+	gap: 12px;
+	justify-content: space-between;
+	margin-bottom: 0;
+	margin-top: 1em;
+	padding-top: 1em;
+}

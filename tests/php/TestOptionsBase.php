@@ -63,6 +63,74 @@ class TestOptionsBase extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The settings page has an "Exchange rates" tab and the info
+	 * callback renders the stored rates with the fetch date; without
+	 * stored rates it renders the "no rates yet" notice.
+	 */
+	public function test_exchange_rates_tab() {
+		$this->options->init();
+		$group  = $this->options->get_group();
+		$labels = array();
+		foreach ( $group['options'] as $option ) {
+			if ( isset( $option['label'] ) ) {
+				$labels[] = $option['label'];
+			}
+		}
+		$this->assertContains( 'Currencies', $labels );
+
+		delete_option( 'iworks_license_gate_currency_rates' );
+		$html = iworks_iworks_license_gate_rates_info();
+		$this->assertStringContainsString( 'No rates stored yet', $html );
+
+		update_option(
+			'iworks_license_gate_currency_rates',
+			array(
+				'base'    => 'PLN',
+				'rates'   => array(
+					'EUR' => 0.22491,
+					'USD' => 0.23806,
+				),
+				'date'    => '2026-12-31',
+				'fetched' => '2027-01-02 09:15:00',
+			)
+		);
+		$html = iworks_iworks_license_gate_rates_info();
+		// With nothing added, only the base currency shows.
+		$this->assertStringContainsString( '<th class="iwl-rates-corner">Base \ Quote</th><th>PLN</th>', $html );
+		$this->assertStringContainsString( '<tr><th>PLN</th><td class="iwl-rates-num iwl-rates-self">1</td></tr>', $html );
+		$this->assertStringNotContainsString( '<th>EUR</th>', $html );
+		$this->assertStringContainsString( 'Fetched on', $html );
+		// Added currencies follow the base; EUR/USD are not shown unless added.
+		update_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'rates_extra_currencies', 'GBP,USD' );
+		update_option(
+			'iworks_license_gate_currency_rates',
+			array(
+				'base'    => 'PLN',
+				'rates'   => array(
+					'EUR' => 0.22491,
+					'USD' => 0.23806,
+					'GBP' => 0.19213,
+				),
+				'date'    => '2026-12-31',
+				'fetched' => '2027-01-02 09:15:00',
+			)
+		);
+		$html = iworks_iworks_license_gate_rates_info();
+		$this->assertStringContainsString( '<th>PLN</th><th>GBP</th><th>USD</th>', $html );
+		$this->assertStringNotContainsString( '<th>EUR</th>', $html );
+		$this->assertStringContainsString( '<tr><th>GBP</th><td class="iwl-rates-num">5.20481</td>', $html );
+		delete_option( 'iworks_license_gate_currency_rates' );
+		delete_option( IWORKS_IWORKS_LICENSE_GATE_PREFIX . 'rates_extra_currencies' );
+		// The settings field carries the sanitize callback.
+		foreach ( $group['options'] as $option ) {
+			if ( isset( $option['name'] ) && 'rates_extra_currencies' === $option['name'] ) {
+				$this->assertSame( 'iworks_iworks_license_gate_sanitize_currencies', $option['sanitize_callback'] );
+				$this->assertSame( 'GBP,CHF,EUR', iworks_iworks_license_gate_sanitize_currencies( 'gbp, chf, EUR, PL, GBP' ) );
+			}
+		}
+	}
+
+	/**
 	 * get_all_options() returns every configured option name with a
 	 * value after init().
 	 */

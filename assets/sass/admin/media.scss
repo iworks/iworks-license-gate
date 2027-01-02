@@ -1,7 +1,8 @@
 @use "mixin" as *;
 
 .iworks-field-image {
-	&-row {}
+	&-row {
+	}
 
 	img {
 		max-width: 150px;
@@ -70,10 +71,33 @@
 }
 
 .iwlg-price-row .iwlg-price-amount {
+	width: 5em;
 	text-align: right;
 }
 
 .iwlg-price-row .iwlg-price-currency {
 	width: 5em;
 	text-transform: uppercase;
+}
+
+.iwlg-price-row .iwlg-price-code {
+	background: none;
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 600;
+	margin: 0;
+	min-width: 3em;
+}
+
+.iwlg-price-row .iwlg-price-estimate {
+	color: #2271b1;
+	font-style: italic;
+	white-space: nowrap;
+}
+
+.iwlg-price-row.iwlg-price-stale {
+	.iwlg-price-amount {
+		background: #f6f7f7;
+		color: #8c8f94;
+	}
 }

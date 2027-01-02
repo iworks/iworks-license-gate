@@ -135,14 +135,17 @@ pro installs report too): a random install UUID (option
 `usage_install_id`, generated fresh, never derived), `product`
 (slug), `site_url` (the site's home URL — the only site-identifying
 field), `client_version`, `wp_version`, `php_version`, `multisite`,
-and publish-status counts per public non-core CPT (`post_types`,
-max 20 types). The client assembles the whole payload: host plugins
+and publish-status counts per public post type (`post_types`,
+built-ins included, max 20 types), plus the installed plugins
+(`plugins`, slug → {name, version, status} map:
+active/inactive/network-active/must-use, max 200 — product
+metadata only, no authors/descriptions/paths). The client assembles the whole payload: host plugins
 adjust it via `iworks/license-gate-client/usage_data`
 (`( array $payload, $slug )` — receives the full payload, may change
-`post_types` and add dimensions; anything outside the reserved keys
-becomes the `custom` dimension block, scalars only, max 10 × 64
-chars). The server only receives: it sanitizes and stores what the
-client sent, adds nothing.
+`post_types`/`plugins` and add dimensions; anything outside the
+reserved keys becomes the `custom` dimension block, scalars only,
+max 10 × 64 chars). The server only receives: it sanitizes and
+stores what the client sent, adds nothing.
 Fires lazily from the weekly cron check when ≥30 days since the last
 accepted ping (`usage_last_ping`). Free builds never contain the
 ping code at all (build-time exclusion).
@@ -171,7 +174,10 @@ ping code at all (build-time exclusion).
   metadata `license_product` or filter `iworks-license-gate/simpay/product_id`.
 - **Cron**: hourly/twicedaily/daily/weekly scheduled events firing
   `iworks-license-gate/cron/{interval}/run`; daily maintenance on priority 5
-  (expiry, reminders, changelog refresh).
+  (expiry, reminders, changelog refresh) plus the daily Frankfurter
+  currency-rates refresh (base PLN, EUR + USD, stored in the
+  `iworks_license_gate_currency_rates` option; rates class exposes
+  `get_rates()`).
 - **Portal shortcode**: `[license-gate-portal]` (WP login gate; nonce +
   ownership checks on all actions).
 - **Privacy**: exporter + eraser registered under `iworks-license-gate` —

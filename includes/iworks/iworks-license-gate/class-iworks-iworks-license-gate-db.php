@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 29;
+	const DB_VERSION = 31;
 
 	/**
 	 * Array of database table names without prefix.
@@ -62,6 +62,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 		'usage_installs'   => 'iworks_license_gate_usage_installs',
 		'usage_daily'      => 'iworks_license_gate_usage_daily',
 		'usage_post_types' => 'iworks_license_gate_usage_post_types',
+		'usage_plugins'    => 'iworks_license_gate_usage_plugins',
 	);
 
 	/**
@@ -1011,6 +1012,62 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				last_seen datetime NOT NULL,
 				PRIMARY KEY  (id),
 				UNIQUE KEY install_product (install_id, product_id),
+				KEY product_id (product_id),
+				KEY last_seen (last_seen)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+
+		/**
+		 * Version 30: installed-plugin snapshots. The client sends a
+		 * slug → status map with each ping (status is one of active,
+		 * inactive, network-active, must-use); one row per
+		 * (install, product, plugin), replaced on every ping. Slugs
+		 * and statuses only — no plugin names, versions beyond the
+		 * already-reported product versions, or file paths.
+		 */
+		$version_to_update = 30;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'usage_plugins' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				install_id varchar(64) NOT NULL,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				plugin_slug varchar(191) NOT NULL DEFAULT '',
+				status varchar(32) NOT NULL DEFAULT '',
+				last_seen datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY install_product_plugin (install_id, product_id, plugin_slug),
+				KEY product_id (product_id),
+				KEY last_seen (last_seen)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+
+		/**
+		 * Version 31: the installed-plugin snapshot gained the plugin
+		 * name and version columns (the client now reports them).
+		 * dbDelta adds the missing columns for installs that already
+		 * have the v30 table.
+		 */
+		$version_to_update = 31;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'usage_plugins' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				install_id varchar(64) NOT NULL,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				plugin_slug varchar(191) NOT NULL DEFAULT '',
+				name varchar(191) NOT NULL DEFAULT '',
+				version varchar(64) NOT NULL DEFAULT '',
+				status varchar(32) NOT NULL DEFAULT '',
+				last_seen datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY install_product_plugin (install_id, product_id, plugin_slug),
 				KEY product_id (product_id),
 				KEY last_seen (last_seen)
 			) {$charset_collate};";
