@@ -542,7 +542,7 @@ class iworks_iworks_license_gate_base {
 	 * @return string
 	 */
 	protected function get_portal_url(): string {
-		$portal_page_id = (int) $this->get_option_value( 'portal_page_id' );
+		$portal_page_id = $this->get_portal_page_id_translated();
 		if ( $portal_page_id > 0 && 'publish' === get_post_status( $portal_page_id ) ) {
 			$permalink = get_permalink( $portal_page_id );
 			if ( $permalink ) {
@@ -550,6 +550,42 @@ class iworks_iworks_license_gate_base {
 			}
 		}
 		return home_url( '/' );
+	}
+
+	/**
+	 * The portal page ID translated into the current language.
+	 *
+	 * With WPML or Polylang, the page selected in the settings exists
+	 * in the default language only; its translations have their own
+	 * post IDs. This resolves the stored ID to the translation of the
+	 * language currently being served (falling back to the original
+	 * when no translation exists or no multilingual plugin is active).
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return int Translated portal page ID (or the stored one).
+	 */
+	protected function get_portal_page_id_translated(): int {
+		$portal_page_id = intval( $this->get_option_value( 'portal_page_id' ) );
+		if ( $portal_page_id <= 0 ) {
+			return $portal_page_id;
+		}
+		/**
+		 * WPML: the wpml_object_id filter returns the translation for
+		 * the current language (with fallback to the default language).
+		 */
+		if ( has_filter( 'wpml_object_id' ) ) {
+			$translated = intval( apply_filters( 'wpml_object_id', $portal_page_id, 'page', true ) );
+			return $translated > 0 ? $translated : $portal_page_id;
+		}
+		/**
+		 * Polylang.
+		 */
+		if ( function_exists( 'pll_get_post' ) ) {
+			$translated = intval( pll_get_post( $portal_page_id ) );
+			return $translated > 0 ? $translated : $portal_page_id;
+		}
+		return $portal_page_id;
 	}
 
 	/**

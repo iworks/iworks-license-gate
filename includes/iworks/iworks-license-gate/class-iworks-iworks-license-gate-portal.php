@@ -330,7 +330,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 			return;
 		}
 		$target = $this->get_portal_permalink();
-		if ( ! $target || get_queried_object_id() === intval( $this->get_option_value( 'portal_page_id' ) ) ) {
+		if ( ! $target || get_queried_object_id() === $this->get_portal_page_id_translated() ) {
 			return;
 		}
 		wp_safe_redirect( add_query_arg( 'iwlg-section', 'subscriptions', $target ), 301 );
@@ -346,7 +346,7 @@ class iworks_iworks_license_gate_portal extends iworks_iworks_license_gate_base 
 	 * @return string
 	 */
 	public function maybe_render_portal( string $content ): string {
-		if ( ! is_singular( 'page' ) || ! is_main_query() || ! in_the_loop() || get_the_ID() !== intval( $this->get_option_value( 'portal_page_id' ) ) ) {
+		if ( ! is_singular( 'page' ) || ! is_main_query() || ! in_the_loop() || get_the_ID() !== $this->get_portal_page_id_translated() ) {
 			return $content;
 		}
 		/**
@@ -1805,7 +1805,7 @@ If this was not you, you can safely ignore this message. No changes were made to
 	 * @return string Permalink or empty string when not configured.
 	 */
 	private function get_portal_permalink(): string {
-		$portal_page_id = intval( $this->get_option_value( 'portal_page_id' ) );
+		$portal_page_id = $this->get_portal_page_id_translated();
 		if ( $portal_page_id > 0 && 'publish' === get_post_status( $portal_page_id ) ) {
 			$permalink = get_permalink( $portal_page_id );
 			if ( $permalink ) {

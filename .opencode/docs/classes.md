@@ -523,8 +523,13 @@ email was sent):
 
 Portal rendered **without a shortcode**: `the_content` filter injects it on
 the page selected in Settings → Pages (`portal_page_id`); legacy
-`[license-gate-portal]` strings in the page content are stripped. When the
-page is not set, a warning notice shows in the admin panel (skipped on the
+`[license-gate-portal]` strings in the page content are stripped. The page
+ID is resolved through `get_portal_page_id_translated()` (base class):
+under WPML (`wpml_object_id`) or Polylang (`pll_get_post`) it maps to the
+translation of the language being served, so translated "My Licenses"
+pages get the portal content, permalinks and legacy redirect too — with
+fallback to the stored ID when no translation or no multilingual plugin.
+When the page is not set, a warning notice shows in the admin panel (skipped on the
 plugin's own settings screen, which has an inline notice on the Pages tab):
 
 - Not logged in → `wp_login_form()` inside the portal wrapper (`.portal form[name=loginform]`
