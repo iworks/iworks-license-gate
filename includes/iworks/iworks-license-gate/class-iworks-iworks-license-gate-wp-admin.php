@@ -56,6 +56,14 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 	private $stats_license_data = array();
 
 	/**
+	 * Usage statistics (install base + content counters).
+	 *
+	 * @since 1.1.0
+	 * @var   array
+	 */
+	private $stats_usage_data = array();
+
+	/**
 	 * Single-product filter for the Statistics screen (0 = all).
 	 *
 	 * @var int
@@ -413,6 +421,17 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 		$this->stats_product_id   = $product_id;
 		$this->stats_data         = $this->get_licenses()->get_download_stats( $product_id );
 		$this->stats_license_data = $this->get_licenses()->get_license_stats( $product_id );
+		/**
+		 * Usage statistics (anonymous install pings). The usage class
+		 * is loaded on demand; the class self-instantiates its db
+		 * dependency.
+		 */
+		$filename = $this->includes_directory . '/class-iworks-iworks-license-gate-usage.php';
+		if ( is_file( $filename ) ) {
+			include_once $filename;
+			$usage                  = new iworks_iworks_license_gate_usage();
+			$this->stats_usage_data = $usage->get_usage_stats( $product_id );
+		}
 	}
 
 	/**
@@ -446,6 +465,22 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			'iwlg-stats-licenses',
 			__( 'Licenses', 'iworks-license-gate' ),
 			array( $this, 'render_stats_box_licenses' ),
+			$screen_id,
+			'normal',
+			'default'
+		);
+		add_meta_box(
+			'iwlg-stats-usage-installs',
+			__( 'Active installs', 'iworks-license-gate' ),
+			array( $this, 'render_stats_box_usage_installs' ),
+			$screen_id,
+			'normal',
+			'default'
+		);
+		add_meta_box(
+			'iwlg-stats-usage-content',
+			__( 'Content', 'iworks-license-gate' ),
+			array( $this, 'render_stats_box_usage_content' ),
 			$screen_id,
 			'normal',
 			'default'
@@ -493,6 +528,149 @@ class iworks_iworks_license_gate_wp_admin extends iworks_iworks_license_gate_bas
 			)
 		);
 		$this->render_license_product_table();
+	}
+
+	/**
+	 * Render the "Active installs" meta box: cards for active, new
+	 * and total installs, the per-product table and the version
+	 * distribution among active installs. Anonymous, aggregate-only
+	 * data reported by pro clients.
+	 *
+	 * @since 1.1.0
+	 * @return void
+	 */
+	public function render_stats_box_usage_installs() {
+		$installs = $this->stats_usage_data['installs'] ?? array();
+		if ( empty( $installs['products'] ) ) {
+			echo '<p>' . esc_html__( 'No data yet. Pro clients report usage monthly once the host plugin opts in.', 'iworks-license-gate' ) . '</p>';
+			return;
+		}
+		$this->render_stats_cards(
+			$installs['totals'],
+			array(
+				'prefix' => '',
+				'labels' => array(
+					'active' => __( 'Active (35 days)', 'iworks-license-gate' ),
+					'new'    => __( 'New (35 days)', 'iworks-license-gate' ),
+					'total'  => __( 'Total', 'iworks-license-gate' ),
+				),
+			)
+		);
+		?>
+		<table class="widefat striped iwlg-stats-product-table">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Active', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'New', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Total', 'iworks-license-gate' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $installs['products'] as $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( '' !== (string) $row['name'] ? $row['name'] : sprintf( /* translators: %d: product ID. */ __( 'Unknown product (ID %d)', 'iworks-license-gate' ), intval( $row['product_id'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['active'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['new'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['total'] ) ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		$this->render_usage_version_table();
+	}
+
+	/**
+	 * Render the version distribution table among active installs.
+	 *
+	 * @since 1.1.0
+	 * @return void
+	 */
+	private function render_usage_version_table() {
+		$versions = $this->stats_usage_data['versions'] ?? array();
+		if ( empty( $versions ) ) {
+			return;
+		}
+		?>
+		<h4><?php esc_html_e( 'Versions of active installs', 'iworks-license-gate' ); ?></h4>
+		<table class="widefat striped iwlg-stats-product-table">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Site', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Plugin', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'WordPress', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'PHP', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Multisite', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Installs', 'iworks-license-gate' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $versions as $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( '' !== (string) $row['name'] ? $row['name'] : sprintf( /* translators: %d: product ID. */ __( 'Unknown product (ID %d)', 'iworks-license-gate' ), intval( $row['product_id'] ) ) ); ?></td>
+						<td>
+							<?php if ( '' !== (string) $row['site_url'] ) : ?>
+								<a href="<?php echo esc_url( (string) $row['site_url'] ); ?>"><?php echo esc_html( wp_parse_url( (string) $row['site_url'], PHP_URL_HOST ) ); ?></a>
+							<?php endif; ?>
+						</td>
+						<td><?php echo esc_html( (string) $row['client_version'] ); ?></td>
+						<td><?php echo esc_html( (string) $row['wp_version'] ); ?></td>
+						<td><?php echo esc_html( (string) $row['php_version'] ); ?></td>
+						<td><?php echo esc_html( intval( $row['multisite'] ) ? __( 'Yes', 'iworks-license-gate' ) : __( 'No', 'iworks-license-gate' ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['installs'] ) ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Render the "Content" meta box: post-type × status counters
+	 * reported by active installs (average and maximum posts per
+	 * install). Counts only.
+	 *
+	 * @since 1.1.0
+	 * @return void
+	 */
+	public function render_stats_box_usage_content() {
+		$post_types = $this->stats_usage_data['post_types'] ?? array();
+		if ( empty( $post_types['products'] ) ) {
+			echo '<p>' . esc_html__( 'No data yet.', 'iworks-license-gate' ) . '</p>';
+			return;
+		}
+		$names = array();
+		foreach ( $this->stats_usage_data['installs']['products'] ?? array() as $row ) {
+			$names[ intval( $row['product_id'] ) ] = '' !== (string) $row['name'] ? $row['name'] : sprintf( /* translators: %d: product ID. */ __( 'Unknown product (ID %d)', 'iworks-license-gate' ), intval( $row['product_id'] ) );
+		}
+		?>
+		<table class="widefat striped iwlg-stats-product-table">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Product', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Post type', 'iworks-license-gate' ); ?></th>
+					<th><?php esc_html_e( 'Status', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Avg / install', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Max / install', 'iworks-license-gate' ); ?></th>
+					<th class="iwlg-stat-num"><?php esc_html_e( 'Installs', 'iworks-license-gate' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $post_types['products'] as $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( $names[ intval( $row['product_id'] ) ] ?? sprintf( /* translators: %d: product ID. */ __( 'Unknown product (ID %d)', 'iworks-license-gate' ), intval( $row['product_id'] ) ) ); ?></td>
+						<td><?php echo esc_html( (string) $row['post_type'] ); ?></td>
+						<td><?php echo esc_html( (string) $row['status'] ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( floatval( $row['avg_posts'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['max_posts'] ) ) ); ?></td>
+						<td class="iwlg-stat-num"><?php echo esc_html( number_format_i18n( intval( $row['installs'] ) ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
 	}
 
 	/**

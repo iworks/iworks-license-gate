@@ -125,12 +125,36 @@ legacy separate options (`iworks_license_gate_client_key_{slug}` /
 `…_status_{slug}`) are migrated on the fly; the old options are removed
 after the first write.
 
+The client also sends a **monthly anonymous usage ping** to
+`POST /usage` on the license server — **opt-in only**: disabled by
+default, the host plugin enables it via
+`iworks/license-gate-client/usage_send` (`( $enabled, $plugin_slug )`,
+must return exactly `true`). The payload (no personal data, no
+license key — the ping runs before the key early-return so keyless
+pro installs report too): a random install UUID (option
+`usage_install_id`, generated fresh, never derived), `product`
+(slug), `site_url` (the site's home URL — the only site-identifying
+field), `client_version`, `wp_version`, `php_version`, `multisite`,
+and publish-status counts per public non-core CPT (`post_types`,
+max 20 types). The client assembles the whole payload: host plugins
+adjust it via `iworks/license-gate-client/usage_data`
+(`( array $payload, $slug )` — receives the full payload, may change
+`post_types` and add dimensions; anything outside the reserved keys
+becomes the `custom` dimension block, scalars only, max 10 × 64
+chars). The server only receives: it sanitizes and stores what the
+client sent, adds nothing.
+Fires lazily from the weekly cron check when ≥30 days since the last
+accepted ping (`usage_last_ping`). Free builds never contain the
+ping code at all (build-time exclusion).
+
 ## External surfaces
 
 - **REST** (`iworks-license-gate/v1`): `POST /activate` (key, site_url),
   `POST /check` (token), `POST /deactivate` (token). Rate-limited
   (transient-based, 60/key/hour). Status codes: 403 invalid/expired, 404
-  unknown, 429 rate limit, 500 db failure.
+  unknown, 429 rate limit, 500 db failure. Plus the anonymous
+  `POST /usage` ping (see Client library storage) — validation is the
+  permission, 29-day throttle, no rate-limit transient.
 - **Update endpoint** (front controller on `template_redirect`): rewrite
   `update/<slug>/<key>/<site-url>` (flushed on activation) plus the
   query-string form. Products' ZIPs live outside the doc root at

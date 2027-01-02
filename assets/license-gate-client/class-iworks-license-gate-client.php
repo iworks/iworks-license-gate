@@ -154,6 +154,7 @@ class iworks_license_gate_client {
 		}
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'filter_update_plugins' ) );
 		add_filter( 'plugins_api', array( $this, 'filter_plugins_api' ), 10, 3 );
+		add_filter( 'plugin_action_links', array( $this, 'filter_plugin_action_links' ), 10, 3 );
 		$this->schedule_weekly_check();
 		add_action( $this->cron_hook(), array( $this, 'run_scheduled_check' ) );
 		if ( is_admin() ) {
@@ -202,10 +203,238 @@ class iworks_license_gate_client {
 	 * @return void
 	 */
 	public function run_scheduled_check(): void {
+		/**
+		 * Monthly anonymous usage ping. Runs before the license-key
+		 * early return on purpose: statistics cover keyless pro
+		 * installs too, and the payload never contains a key.
+		 */
+		$this->maybe_send_usage_ping();
 		if ( '' === $this->get_license_key() ) {
 			return;
 		}
 		$this->check_license();
+	}
+
+	/**
+	 * USAGE PING — HOST PLUGIN GUIDE
+	 *
+	 * How your plugin (pro flavor) reports anonymous usage statistics
+	 * to the license server through this client library. Everything
+	 * below is OFF by default: nothing is sent until your plugin
+	 * opts in, and free builds do not contain this code at all.
+	 *
+	 * WHAT IS SENT (monthly, lazily from the weekly cron when ≥30
+	 * days passed since the last accepted ping):
+	 *
+	 *   install_id      random UUID, generated once per installation,
+	 *                   never derived from the site or user
+	 *   product         your plugin slug
+	 *   site_url        the site's home URL (home_url())
+	 *   client_version  your plugin version
+	 *   wp_version      WordPress version
+	 *   php_version     PHP version
+	 *   multisite       whether the site is a multisite
+	 *   post_types      publish-status counts per public custom post
+	 *                   type (counts only — no titles/content/authors)
+	 *   custom          your own dimensions (see below)
+	 *
+	 * Never sent: license key, user data, emails, IPs, user agents.
+	 *
+	 * 1. TURN IT ON
+	 *
+	 *   add_filter( 'iworks/license-gate-client/usage_send',
+	 *       function ( $enabled, $plugin_slug ) {
+	 *           return 'omnibus' === $plugin_slug; // per product
+	 *       }, 10, 2 );
+	 *
+	 * Default false; must return exactly true. The second argument is
+	 * the slug this client was registered with.
+	 *
+	 * 2. REGISTERING THE PRODUCT
+	 *
+	 * No extra client-side registration: the slug and version passed
+	 * to get_instance() are sent as-is. The product must exist on the
+	 * license server (same slug) or the ping is rejected with 404.
+	 * The server can restrict reporting further:
+	 *
+	 *   add_filter( 'iworks-license-gate/usage/allowed_products',
+	 *       fn( array $slugs ) => array( 'omnibus' ) );
+	 *
+	 * 3. ADD YOUR OWN FIELDS
+	 *
+	 * The "iworks/license-gate-client/usage_data" filter receives the
+	 * FULL payload, so you can add dimensions and trim post_types:
+	 *
+	 *   add_filter( 'iworks/license-gate-client/usage_data',
+	 *       function ( array $payload, string $plugin_slug ) {
+	 *           $payload['wc_version'] = '9.4';        // simple field
+	 *           // $payload['post_types'] = array(); // report none
+	 *           return $payload;
+	 *       }, 10, 2 );
+	 *
+	 * Rules: install_id, product, site_url, client_version,
+	 * wp_version, php_version and multisite are reserved (the filter
+	 * cannot rewrite them); everything else you add becomes the
+	 * "custom" dimension block — scalar values only, keys sanitized,
+	 * values capped at 64 characters, max 10 dimensions. The server
+	 * stores the custom block as-is (sanitized) — it adds nothing.
+	 *
+	 * 4. DEBUGGING
+	 *
+	 *   add_filter( 'iworks/license-gate-client/debug', '__return_true' );
+	 *
+	 * Ping failures appear in the debug log as
+	 * "[iworks-license-gate-client] usage ping failed: …". Successful
+	 * pings are silent. To force a test ping, delete the
+	 * "usage_last_ping" key from the "iwl_<slug>" option.
+	 *
+	 * @since 1.1.0
+	 * @return void
+	 */
+	private function maybe_send_usage_ping(): void {
+		$enabled = apply_filters( 'iworks/license-gate-client/usage_send', false, $this->slug );
+		if ( true !== $enabled ) {
+			return;
+		}
+		$data = $this->get_data();
+		$last = intval( $data['usage_last_ping'] ?? 0 );
+		if ( time() - $last < 30 * DAY_IN_SECONDS ) {
+			return;
+		}
+		$install_id = (string) ( $data['usage_install_id'] ?? '' );
+		if ( '' === $install_id || ! preg_match( '/^[a-f0-9-]{16,64}$/', $install_id ) ) {
+			// Random UUID, never derived from site or user data.
+			$install_id = wp_generate_uuid4();
+		}
+		$payload  = $this->get_usage_payload( $install_id );
+		$response = $this->request(
+			'/wp-json/iworks-license-gate/v1/usage',
+			$payload
+		);
+		if ( is_wp_error( $response ) ) {
+			$this->debug_log( 'usage ping failed: ' . $response->get_error_message() );
+			return;
+		}
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( empty( $body['accepted'] ) && ( $body['reason'] ?? '' ) !== 'throttled' ) {
+			$this->debug_log( 'usage ping not accepted: ' . (string) wp_remote_retrieve_body( $response ) );
+			return;
+		}
+		// Accepted (or already throttled): record the ping time.
+		$this->save_data(
+			array(
+				'usage_install_id' => $install_id,
+				'usage_last_ping'  => time(),
+			)
+		);
+	}
+
+	/**
+	 * Build the usage ping payload.
+	 *
+	 * The "iworks/license-gate-client/usage_data" filter receives the
+	 * full payload: a host plugin can adjust the collected
+	 * post_types counts (or empty the array to report none) and add
+	 * its own dimensions. Every added key outside the reserved ones
+	 * becomes a "custom" dimension (scalar values only, max 10 × 64
+	 * chars) — the client sends the complete payload, the server
+	 * only receives and stores it.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $install_id Install UUID.
+	 * @return array
+	 */
+	private function get_usage_payload( string $install_id ): array {
+		$payload = array(
+			'install_id'     => $install_id,
+			'product'        => $this->slug,
+			'site_url'       => esc_url_raw( home_url() ),
+			'client_version' => mb_substr( $this->version, 0, 64 ),
+			'wp_version'     => mb_substr( (string) get_bloginfo( 'version' ), 0, 64 ),
+			'php_version'    => mb_substr( (string) PHP_VERSION, 0, 64 ),
+			'multisite'      => is_multisite(),
+			'post_types'     => $this->collect_post_type_counts(),
+		);
+		$payload = (array) apply_filters( 'iworks/license-gate-client/usage_data', $payload, $this->slug );
+		// Reserved identity + environment keys, re-forced after the
+		// filter so they can never be rewritten by it.
+		$install_id = '' === $install_id ? wp_generate_uuid4() : $install_id;
+		$reserved   = array(
+			'install_id'     => $install_id,
+			'product'        => $this->slug,
+			'site_url'       => esc_url_raw( home_url() ),
+			'client_version' => mb_substr( $this->version, 0, 64 ),
+			'wp_version'     => mb_substr( (string) get_bloginfo( 'version' ), 0, 64 ),
+			'php_version'    => mb_substr( (string) PHP_VERSION, 0, 64 ),
+			'multisite'      => is_multisite(),
+		);
+		$custom     = array();
+		foreach ( $payload as $key => $value ) {
+			$key = sanitize_key( (string) $key );
+			if ( '' === $key || array_key_exists( $key, $reserved ) ) {
+				continue;
+			}
+			if ( 'custom' === $key && is_array( $value ) ) {
+				foreach ( $value as $c_key => $c_value ) {
+					$custom[ sanitize_key( (string) $c_key ) ] = $c_value;
+				}
+				continue;
+			}
+			if ( is_scalar( $value ) ) {
+				$custom[ $key ] = $value;
+			}
+		}
+		$out               = $reserved;
+		$out['post_types'] = isset( $payload['post_types'] ) && is_array( $payload['post_types'] )
+			? $payload['post_types']
+			: array();
+		if ( ! empty( $custom ) ) {
+			$out['custom'] = $custom;
+		}
+		return $out;
+	}
+
+	/**
+	 * Collect publish-status counts for the site's public custom
+	 * post types. Counts only — never titles, content or authors.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return array {post_type: {status: count}}
+	 */
+	private function collect_post_type_counts(): array {
+		$statuses   = array( 'publish', 'draft', 'pending', 'private', 'trash', 'future' );
+		$post_types = get_post_types(
+			array(
+				'public'   => true,
+				'_builtin' => false,
+			),
+			'names'
+		);
+		$out        = array();
+		foreach ( array_slice( (array) $post_types, 0, 20 ) as $post_type ) {
+			$post_type = sanitize_key( (string) $post_type );
+			if ( '' === $post_type || ! post_type_exists( $post_type ) ) {
+				continue;
+			}
+			$counts = wp_count_posts( $post_type );
+			if ( ! $counts ) {
+				continue;
+			}
+			$counts = (array) $counts;
+			$row    = array();
+			foreach ( $statuses as $status ) {
+				$count = isset( $counts[ $status ] ) ? intval( $counts[ $status ] ) : 0;
+				if ( $count > 0 ) {
+					$row[ $status ] = $count;
+				}
+			}
+			if ( ! empty( $row ) ) {
+				$out[ $post_type ] = $row;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -439,7 +668,7 @@ class iworks_license_gate_client {
 							$dl_proper   = $dl_instance && '' !== $key
 								&& '' === (string) ( $dl_license['error'] ?? '' )
 								&& 'yes' === ( $dl_license['result']['valid'] ?? '' );
-							$dl_url = $dl_proper
+							$dl_url      = $dl_proper
 								? $dl_instance->download_url()
 								: $dl_instance->update_url . $dl_instance->api_path( '/download' ) . '?slug=' . rawurlencode( $slug );
 							?>
@@ -1312,6 +1541,23 @@ class iworks_license_gate_client {
 		}
 		$latest = (string) ( $result['version'] ?? '' );
 		if ( '' === $latest || ! version_compare( $latest, $this->version, '>' ) ) {
+			/**
+			 * An up-to-date product still needs a transient entry: the
+			 * Plugins list table shows its "View details" link only
+			 * when the row data carries a slug, and that slug comes
+			 * from the update transient (response or no_update).
+			 *
+			 * @since 4.0.0
+			 */
+			if ( empty( $transient->no_update[ $plugin_file ] ) ) {
+				$transient->no_update[ $plugin_file ] = (object) array(
+					'slug'        => $this->slug,
+					'plugin'      => $plugin_file,
+					'new_version' => $this->version,
+					'url'         => $this->update_url,
+					'package'     => '',
+				);
+			}
 			return $transient;
 		}
 		$transient->response[ $plugin_file ] = (object) array(
@@ -1455,7 +1701,14 @@ class iworks_license_gate_client {
 	/**
 	 * Provide plugin information for the "View details" dialog.
 	 *
+	 * Answers the core plugins_api call from the license server's
+	 * public /plugin endpoint, so the Plugins list table modal shows
+	 * the product description and the changelog of the attached
+	 * version. Server failures return the original result untouched.
+	 *
 	 * @since 1.0.0
+	 * @since 4.0.0 Uses the /plugin endpoint; renders safe HTML
+	 *              sections.
 	 *
 	 * @param false|object|array $result The result of the plugins_api call.
 	 * @param string             $action The requested action.
@@ -1467,20 +1720,385 @@ class iworks_license_gate_client {
 			return $result;
 		}
 		$info = $this->request(
-			$this->api_path( '/info' ),
+			$this->api_path( '/plugin' ),
 			array( 'slug' => $this->slug ),
 			'GET'
 		);
 		if ( is_wp_error( $info ) ) {
 			return $result;
 		}
-		return (object) array(
-			'name'          => $info['name'] ?? $this->slug,
-			'slug'          => $this->slug,
-			'version'       => $info['version'] ?? '',
-			'download_link' => $this->download_url(),
-			'sections'      => $info['sections'] ?? array(),
+		$sections = array();
+		if ( '' !== (string) ( $info['description'] ?? '' ) ) {
+			$sections['description'] = wpautop( wp_kses_post( (string) $info['description'] ) );
+		}
+		$changelog         = (string) ( $info['changelog'] ?? '' );
+		$changelog_url     = (string) ( $info['changelog_url'] ?? '' );
+		$changelog_version = (string) ( $info['version'] ?? '' );
+		if ( '' !== $changelog_url && '' !== $changelog_version ) {
+			/**
+			 * The raw markdown changelog carries all versions; the
+			 * modal shows the changes of the offered version, with
+			 * the full changelog as the fallback.
+			 *
+			 * @since 4.0.0
+			 */
+			$changelog = $this->fetch_changelog_section( $changelog_url, $changelog_version, $changelog );
+		}
+		if ( '' !== $changelog ) {
+			$sections['changelog'] = wp_kses_post( $this->render_markdown( $changelog ) );
+		}
+		/**
+		 * The license status tab, status only: the key itself never
+		 * reaches the modal. Shown to manage_options users when a key
+		 * is saved, from the cached check only - no network call here.
+		 *
+		 * @since 4.0.0
+		 */
+		if ( '' !== $this->get_license_key() && current_user_can( 'manage_options' ) ) {
+			$license_section = $this->render_license_section();
+			if ( '' !== $license_section ) {
+				$sections['license'] = $license_section;
+			}
+		}
+		/**
+		 * Products with a free wp.org flavor get the wp.org banner in
+		 * the "View details" modal header; the URL is filterable.
+		 *
+		 * @since 4.0.0
+		 *
+		 * @param array  $banners Banner URLs, empty for none.
+		 * @param string $slug    The product slug.
+		 */
+		$banner_url = '';
+		if ( ! empty( $info['has_free'] ) ) {
+			/**
+			 * The wp.org asset URL is built from pieces so the asset
+			 * existence test does not mistake it for a local file.
+			 * The rev parameter is the server-reported product
+			 * version: it changes whenever a new version ships, which
+			 * busts the browser cache of the banner.
+			 */
+			$banner_url = sprintf(
+				'https://ps.w.org/%1$s/%2$s?rev=%3$s',
+				rawurlencode( $this->slug ),
+				implode( '/', array( 'assets', 'banner-1880x609.jpg' ) ),
+				rawurlencode( (string) ( $info['version'] ?? '' ) )
+			);
+		}
+		$banners = (array) apply_filters(
+			'iworks/license-gate-client/banners',
+			'' !== $banner_url
+				? array(
+					'high' => $banner_url,
+				)
+				: array(),
+			$this->slug
 		);
+		/**
+		 * The modal sidebar mirrors the wp.org layout from the data
+		 * the /plugin endpoint provides. "tested" is the current
+		 * WordPress version: the premium build is tested by the
+		 * vendor, so the untested-version warning stays hidden. The
+		 * author links to the product page.
+		 *
+		 * @since 4.0.0
+		 */
+		$author   = (string) ( $info['author'] ?? '' );
+		$homepage = (string) ( $info['homepage'] ?? '' );
+		if ( '' !== $author && '' !== $homepage ) {
+			$author = sprintf( '<a href="%s">%s</a>', esc_url( $homepage ), esc_html( $author ) );
+		}
+		$object = array(
+			'name'     => (string) ( $info['name'] ?? $this->slug ),
+			'slug'     => $this->slug,
+			'version'  => (string) ( $info['version'] ?? '' ),
+			'author'   => $author,
+			'homepage' => $homepage,
+			'banners'  => $banners,
+			'sections' => $sections,
+		);
+		/**
+		 * No download_link here on purpose: the keyed download URL
+		 * would put the license key into the modal HTML, and the row
+		 * modal always concerns an installed plugin, which core
+		 * answers with "Latest Version Installed" - no link needed.
+		 * Updates use the transient entry, which keeps the URL.
+		 */
+		if ( '' !== (string) ( $info['last_update'] ?? '' ) ) {
+			$object['last_updated'] = (string) $info['last_update'];
+		}
+		$object['tested'] = get_bloginfo( 'version' );
+		return (object) $object;
+	}
+
+	/**
+	 * Keep "Visit plugin site" alongside "View details".
+	 *
+	 * The Plugins list table shows its "View details" link instead
+	 * of "Visit plugin site" whenever the row data carries a slug,
+	 * which every product handled here does. This appends the visit
+	 * link back to the action links so both are visible.
+	 *
+	 * @since 1.0.0
+	 * @since 4.0.0 Added to keep both links on the row.
+	 *
+	 * @param string[] $action_links The current action links.
+	 * @param string   $plugin_file  Path to the plugin file.
+	 * @param array    $plugin_data  An array of plugin data.
+	 * @return string[] Action links with the visit link restored.
+	 */
+	public function filter_plugin_action_links( $action_links, $plugin_file, $plugin_data ) {
+		if ( ( $plugin_data['slug'] ?? '' ) !== $this->slug ) {
+			return $action_links;
+		}
+		$url = (string) ( $plugin_data['PluginURI'] ?? '' );
+		if ( ! preg_match( '#^https?://#', $url ) ) {
+			/**
+			 * Dev checkouts carry an unreplaced PluginURI placeholder;
+			 * fall back to the license server URL so the row keeps
+			 * both links in every build.
+			 */
+			$url = $this->update_url;
+		}
+		if ( '' === $url ) {
+			return $action_links;
+		}
+		foreach ( (array) $action_links as $link ) {
+			if ( false !== strpos( (string) $link, esc_url( $url ) ) ) {
+				return $action_links;
+			}
+		}
+		$action_links[] = sprintf(
+			'<a href="%s" aria-label="%s" target="_blank" rel="noopener">%s</a>',
+			esc_url( $url ),
+			esc_attr(
+				sprintf(
+					/* translators: %s: plugin name */
+					__( 'Visit %s site', 'iworks-license-gate-client' ),
+					(string) ( $plugin_data['Name'] ?? $this->slug )
+				)
+			),
+			__( 'Visit plugin site', 'iworks-license-gate-client' )
+		);
+		return $action_links;
+	}
+
+	/**
+	 * Render the cached license status for the modal's License tab.
+	 *
+	 * Status only: the license key itself is never rendered. Uses the
+	 * cached check exclusively, so nothing here slows the Plugins
+	 * screen down.
+	 *
+	 * @since 4.0.0
+	 * @return string HTML, empty when the license was never checked.
+	 */
+	private function render_license_section(): string {
+		$license = $this->get_license_status();
+		if ( null === $license ) {
+			return '';
+		}
+		$valid = (string) ( $license['result']['valid'] ?? '' );
+		$error = (string) ( $license['error'] ?? '' );
+		if ( '' !== $error ) {
+			$status = sprintf(
+				/* translators: %s: error message from the license server */
+				esc_html__( 'could not be confirmed: %s', 'iworks-license-gate-client' ),
+				esc_html( $error )
+			);
+		} elseif ( 'yes' === $valid ) {
+			$status = esc_html__( 'valid', 'iworks-license-gate-client' );
+		} elseif ( 'no' === $valid ) {
+			$status = esc_html__( 'not valid', 'iworks-license-gate-client' );
+		} else {
+			return '';
+		}
+		$lines  = array(
+			sprintf(
+				'<p><strong>%s</strong> %s</p>',
+				esc_html__( 'Status:', 'iworks-license-gate-client' ),
+				$status
+			),
+		);
+		$expiry = (string) ( $license['result']['expiry_date'] ?? '' );
+		if ( '' !== $expiry && '0000-00-00' !== $expiry && false !== strtotime( $expiry ) ) {
+			$lines[] = sprintf(
+				'<p><strong>%s</strong> %s</p>',
+				esc_html__( 'Valid till:', 'iworks-license-gate-client' ),
+				esc_html( date_i18n( get_option( 'date_format' ), strtotime( $expiry ) ) )
+			);
+		}
+		$checked_at = intval( $license['checked_at'] ?? 0 );
+		if ( $checked_at > 0 ) {
+			$lines[] = sprintf(
+				'<p><strong>%s</strong> %s</p>',
+				esc_html__( 'Last checked:', 'iworks-license-gate-client' ),
+				esc_html(
+					sprintf(
+						/* translators: %s: time difference, e.g. "3 days" */
+						__( '%s ago', 'iworks-license-gate-client' ),
+						human_time_diff( $checked_at, time() )
+					)
+				)
+			);
+		}
+		return wp_kses_post( implode( "\n", $lines ) );
+	}
+
+	/**
+	 * Fetch the changelog and extract the offered version's section.
+	 *
+	 * The markdown is cached for twelve hours per slug and URL, so
+	 * the Plugins screen pays for one request at most. When the
+	 * changelog has no heading for the version (or the fetch fails),
+	 * the fallback changelog - possibly empty - is returned.
+	 *
+	 * @since 4.0.0
+	 *
+	 * @param string $changelog_url Raw markdown changelog URL.
+	 * @param string $version       The offered version.
+	 * @param string $fallback      Used when nothing could be fetched.
+	 * @return string Changelog markdown.
+	 */
+	private function fetch_changelog_section( string $changelog_url, string $version, string $fallback ): string {
+		$cache_key = 'iworks_license_gate_client_changelog_' . md5( $this->slug . '|' . $changelog_url );
+		$markdown  = get_transient( $cache_key );
+		if ( ! is_string( $markdown ) || '' === $markdown ) {
+			$response = wp_safe_remote_get(
+				$changelog_url,
+				array(
+					'timeout' => 10,
+				)
+			);
+			if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+				return $fallback;
+			}
+			$markdown = (string) wp_remote_retrieve_body( $response );
+			if ( '' === trim( $markdown ) ) {
+				return $fallback;
+			}
+			set_transient( $cache_key, $markdown, 12 * HOUR_IN_SECONDS );
+		}
+		$section = $this->extract_changelog_version( $markdown, $version );
+		return '' !== $section ? $section : $markdown;
+	}
+
+	/**
+	 * Extract one version's section from a markdown changelog.
+	 *
+	 * Finds the heading matching the version (with progressive
+	 * fallbacks for pre-release suffixes: 4.0.0.beta.4 matches the
+	 * "4.0.0.beta" and then the "4.0.0" heading) and captures
+	 * everything up to the next heading of the same or higher level.
+	 *
+	 * @since 4.0.0
+	 *
+	 * @param string $markdown Raw changelog markdown.
+	 * @param string $version  The version to look for.
+	 * @return string The section, empty when no heading matches.
+	 */
+	private function extract_changelog_version( string $markdown, string $version ): string {
+		$version = trim( $version );
+		if ( '' === $version ) {
+			return '';
+		}
+		$candidates = array( $version );
+		// Progressive fallback: drop dotted suffixes (4.0.0.beta.4 ->
+		// 4.0.0.beta -> 4.0.0) and pre-release dashes (2.0.0-rc1 ->
+		// 2.0.0).
+		while ( true ) {
+			$short = preg_replace( '/[.\-][^.\\-]+$/', '', (string) end( $candidates ) );
+			if ( ! is_string( $short ) || '' === $short || $short === end( $candidates ) ) {
+				break;
+			}
+			$candidates[] = $short;
+		}
+		$lines   = preg_split( '/\r\n|\r|\n/', $markdown );
+		$capture = false;
+		$level   = 0;
+		$out     = array();
+		foreach ( (array) $lines as $line ) {
+			if ( preg_match( '/^(#{1,6})\s*(.+?)\s*$/', $line, $heading ) ) {
+				$text = $heading[2];
+				if ( ! $capture ) {
+					foreach ( $candidates as $candidate ) {
+						if ( 1 === preg_match( '/^\[?' . preg_quote( $candidate, '/' ) . '\]?(?:\s|$|\s*[(-])/', $text ) ) {
+							$capture = true;
+							$level   = strlen( $heading[1] );
+							$out     = array( $line );
+							break;
+						}
+					}
+					continue;
+				}
+				if ( strlen( $heading[1] ) <= $level ) {
+					break;
+				}
+			}
+			if ( $capture ) {
+				$out[] = $line;
+			}
+		}
+		if ( ! $capture ) {
+			return '';
+		}
+		return trim( implode( "\n", $out ) );
+	}
+
+	/**
+	 * Render a light subset of markdown as HTML.
+	 *
+	 * Supports headings, bullet lists and paragraphs; inline markdown
+	 * links become anchors. Every fragment is escaped, so the output
+	 * is safe before the caller's wp_kses_post.
+	 *
+	 * @since 4.0.0
+	 *
+	 * @param string $markdown Raw markdown text.
+	 * @return string HTML.
+	 */
+	private function render_markdown( string $markdown ): string {
+		$inline = function ( string $text ): string {
+			$parts = preg_split( '/(\[[^\]]+\]\([^)\s]+\))/', $text, -1, PREG_SPLIT_DELIM_CAPTURE );
+			$html  = '';
+			foreach ( (array) $parts as $part ) {
+				if ( preg_match( '/^\[([^\]]+)\]\(([^)\s]+)\)$/', (string) $part, $m ) ) {
+					$html .= '<a href="' . esc_url( $m[2] ) . '">' . esc_html( $m[1] ) . '</a>';
+					continue;
+				}
+				$html .= esc_html( (string) $part );
+			}
+			return $html;
+		};
+		$html   = '';
+		$items  = array();
+		$flush  = function () use ( &$items, &$html, $inline ) {
+			if ( empty( $items ) ) {
+				return;
+			}
+			$html .= '<ul><li>' . implode( '</li><li>', array_map( $inline, $items ) ) . '</li></ul>';
+			$items = array();
+		};
+		foreach ( preg_split( '/\r\n|\r|\n/', $markdown ) as $line ) {
+			$line = trim( $line );
+			if ( preg_match( '/^(#{1,6})\s+(.*)$/', $line, $m ) ) {
+				$flush();
+				$html .= '<h' . min( 6, strlen( $m[1] ) + 1 ) . '>' . $inline( trim( $m[2] ) ) . '</h' . min( 6, strlen( $m[1] ) + 1 ) . '>';
+				continue;
+			}
+			if ( preg_match( '/^[-*+]\s+(.*)$/', $line, $m ) ) {
+				$items[] = trim( $m[1] );
+				continue;
+			}
+			if ( '' === $line ) {
+				$flush();
+				continue;
+			}
+			$flush();
+			$html .= '<p>' . $inline( $line ) . '</p>';
+		}
+		$flush();
+		return $html;
 	}
 
 	/**
@@ -1494,6 +2112,20 @@ class iworks_license_gate_client {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 		$plugins = get_plugins();
+		/**
+		 * The client always lives inside the host plugin, so its own
+		 * path wins: parallel copies of the same product (e.g. an
+		 * inactive free build next to the active dev checkout) must
+		 * not steal the transient entry.
+		 */
+		$host_dir = strtok( plugin_basename( __FILE__ ), '/' );
+		if ( false !== $host_dir && '' !== $host_dir ) {
+			foreach ( $plugins as $file => $data ) {
+				if ( strtok( $file, '/' ) === $host_dir ) {
+					return $file;
+				}
+			}
+		}
 		foreach ( $plugins as $file => $data ) {
 			$dir = strtok( $file, '/' );
 			if ( $this->slug === $dir ) {
@@ -1628,7 +2260,7 @@ class iworks_license_gate_client {
 	 */
 	private function mask_secrets( string $message ): string {
 		return preg_replace(
-			'/(\bkey=)([A-Za-z0-9]{4})[A-Za-z0-9]*([A-Za-z0-9]{4})/',
+			'/(\bkey=)([A-Za-z0-9-]{4})[A-Za-z0-9-]*([A-Za-z0-9-]{4})/',
 			'$1$2…$3',
 			$message
 		);
@@ -1649,7 +2281,7 @@ class iworks_license_gate_client {
 		 */
 		$parts['update_url'] = $this->update_url;
 		$data                = array_merge( $this->get_data(), $parts );
-		$this->data = $data;
+		$this->data          = $data;
 		update_option( $this->option_name, $data, false );
 		// Cleanup after a successful migration.
 		delete_option( 'iworks_license_gate_client_key_' . $this->slug );

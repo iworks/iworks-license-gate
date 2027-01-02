@@ -43,7 +43,7 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 27;
+	const DB_VERSION = 29;
 
 	/**
 	 * Array of database table names without prefix.
@@ -59,6 +59,9 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 		'sites'            => 'iworks_license_gate_sites',
 		'license_sites'    => 'iworks_license_gate_license_sites',
 		'download_log'     => 'iworks_license_gate_download_log',
+		'usage_installs'   => 'iworks_license_gate_usage_installs',
+		'usage_daily'      => 'iworks_license_gate_usage_daily',
+		'usage_post_types' => 'iworks_license_gate_usage_post_types',
 	);
 
 	/**
@@ -912,6 +915,106 @@ class iworks_iworks_license_gate_db extends iworks_iworks_license_gate_base {
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN prices longtext NULL" );
 			}
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 28: anonymous usage statistics. Install state keyed
+		 * by a random client-generated UUID. Stored: plugin/site URL,
+		 * versions and counts only — no license key, no user
+		 * identity, no emails, IPs or user agents.
+		 */
+		$version_to_update = 28;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			/**
+			 * Usage installs: latest reported state per install ×
+			 * product.
+			 */
+			$sql = 'CREATE TABLE ' . $this->get_table( 'usage_installs' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				install_id varchar(64) NOT NULL,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				site_url varchar(190) NOT NULL DEFAULT '',
+				client_version varchar(64) NOT NULL DEFAULT '',
+				wp_version varchar(64) NOT NULL DEFAULT '',
+				php_version varchar(64) NOT NULL DEFAULT '',
+				multisite tinyint(1) NOT NULL DEFAULT 0,
+				custom longtext NULL,
+				first_seen datetime NOT NULL,
+				last_seen datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY install_product (install_id, product_id),
+				KEY product_id (product_id),
+				KEY last_seen (last_seen)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			/**
+			 * Usage daily: aggregate rollup by day × product ×
+			 * versions × multisite, pruned after one year.
+			 */
+			$sql = 'CREATE TABLE ' . $this->get_table( 'usage_daily' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				day date NOT NULL,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				client_version varchar(64) NOT NULL DEFAULT '',
+				wp_version varchar(64) NOT NULL DEFAULT '',
+				php_version varchar(64) NOT NULL DEFAULT '',
+				multisite tinyint(1) NOT NULL DEFAULT 0,
+				installs int(11) NOT NULL DEFAULT 0,
+				PRIMARY KEY  (id),
+				UNIQUE KEY day_product_versions (day, product_id, client_version, wp_version, php_version, multisite),
+				KEY product_id (product_id)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			/**
+			 * Usage post types: publish-status counters per install ×
+			 * product × post type × status. Counts only — never
+			 * content, titles or authors.
+			 */
+			$sql = 'CREATE TABLE ' . $this->get_table( 'usage_post_types' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				install_id varchar(64) NOT NULL,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				post_type varchar(64) NOT NULL DEFAULT '',
+				status varchar(20) NOT NULL DEFAULT 'publish',
+				posts int(11) NOT NULL DEFAULT 0,
+				last_seen datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY install_type_status (install_id, product_id, post_type, status),
+				KEY product_id (product_id)
+			) {$charset_collate};";
+			dbDelta( $sql );
+			update_option( $this->_db_version, $version_to_update );
+		}
+		/**
+		 * Version 29: usage installs gained the site URL column (the
+		 * client sends its home URL with the ping). dbDelta adds the
+		 * missing column for installs that already have the v28
+		 * tables; fresh installs got it in v28 directly.
+		 */
+		$version_to_update = 29;
+		if ( $db_version < $version_to_update ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+			$charset_collate = $wpdb->get_charset_collate();
+			$sql             = 'CREATE TABLE ' . $this->get_table( 'usage_installs' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				install_id varchar(64) NOT NULL,
+				product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				site_url varchar(190) NOT NULL DEFAULT '',
+				client_version varchar(64) NOT NULL DEFAULT '',
+				wp_version varchar(64) NOT NULL DEFAULT '',
+				php_version varchar(64) NOT NULL DEFAULT '',
+				multisite tinyint(1) NOT NULL DEFAULT 0,
+				custom longtext NULL,
+				first_seen datetime NOT NULL,
+				last_seen datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY install_product (install_id, product_id),
+				KEY product_id (product_id),
+				KEY last_seen (last_seen)
+			) {$charset_collate};";
+			dbDelta( $sql );
 			update_option( $this->_db_version, $version_to_update );
 		}
 	}

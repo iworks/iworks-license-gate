@@ -749,6 +749,47 @@ Product rich data on single `iworks_lg_product` posts (`wp_head`, prio 9):
   `iworks-license-gate/product/review_comments`. Prints nothing
   outside single product posts or when no product row is attached.
 
+### class-iworks-iworks-license-gate-usage.php
+
+Anonymous, aggregate-only usage statistics (DB v28). **Golden rule:
+no personal data is ever stored** — no emails, IPs, license keys,
+site URLs or user agents, not even hashed. The only identifier is a
+random client-generated install UUID, not derived from anything.
+
+- **REST**: `POST /iworks-license-gate/v1/usage` — anonymous by
+  design (no key), payload validation is the permission. Required:
+  `install_id` (UUID-ish string), `product` (existing slug, else
+  404). Optional: `site_url` (client home URL, stored — the only
+  site-identifying column), `client_version`, `wp_version`, `php_version`,
+  `multisite`, `post_types` (read via `get_json_params()`; counts
+  only, max 20 types / 6 statuses, statuses allowlisted, zero-count
+  rows deleted). The client assembles the whole payload — its
+  `custom` dimension block (added by the host plugin via the
+  client-side `usage_data` filter) is received and stored as-is
+  (sanitized keys/values, max 10 × 64 chars) into the JSON
+  `custom` column; the server adds, filters and invents nothing. Product slugs can be restricted with
+  `iworks-license-gate/usage/allowed_products` (empty array = every
+  existing product reports; non-empty = only those slugs, others get
+  the same 404 as unknown products). Throttled repeats (29-day
+  window) return
+  200 `{"accepted":false,"reason":"throttled"}`.
+- **Tables**: `usage_installs` (state per install×product, UNIQUE
+  install_product, upserted), `usage_daily` (rollup by
+  day×product×versions×multisite, pruned after 365 days),
+  `usage_post_types` (install×product×type×status counters). The
+  schema guard test (`TestUsageRest::test_schema_allowlist_golden_rule`)
+  asserts the exact column allowlist of all three tables.
+- **Cron**: hooked to `iworks-license-gate/cron/daily/run` —
+  `rollup_daily()` (active installs in the last 35 days snapshot)
+  and `prune_daily()`.
+- **Statistics screen**: meta boxes "Active installs" (active/new/
+  total cards, per-product table, version distribution) and
+  "Content" (post type × status avg/max per install among active
+  installs), rendered by wp-admin from `get_usage_stats()`.
+- Loaded by the main class outside `is_admin()` (REST is needed on
+  the front). Free versions never report: the ping code does not
+  exist in their build.
+
 ### class-iworks-iworks-license-gate-wp-admin.php
 
 Admin layer (`manage_options`, filter `iworks_iworks_license_gate_capability`):

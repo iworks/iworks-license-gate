@@ -103,6 +103,15 @@ class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
 			new iworks_iworks_license_gate_db();
 		}
 		/**
+		 * load usage statistics class (REST endpoint + daily cron
+		 * jobs are needed on the front too, not only in admin).
+		 */
+		$filename = $this->includes_directory . '/class-iworks-iworks-license-gate-usage.php';
+		if ( is_file( $filename ) ) {
+			include_once $filename;
+			new iworks_iworks_license_gate_usage();
+		}
+		/**
 		 * product description post type (front + admin).
 		 */
 		add_action( 'init', array( $this, 'register_post_types' ) );
