@@ -22,6 +22,31 @@ require_once __DIR__ . '/class-iworks-iworks-license-gate-base.php';
  *
  * This class initializes the plugin and loads all necessary components.
  *
+ * USAGE PING — HOW TO USE (summary; full guide in the client file,
+ * assets/license-gate-client/class-iworks-license-gate-client.php,
+ * "USAGE PING — HOST PLUGIN GUIDE" docblock):
+ *
+ *   ┌────────────────────┬────────────────────────────────────────────────────────────┐
+ *   │ What               │ How                                                        │
+ *   ├────────────────────┼────────────────────────────────────────────────────────────┤
+ *   │ Turn sending on    │ add_filter( 'iworks/license-gate-client/usage_send',       │
+ *   │                    │   fn( $enabled, $slug ) => 'omnibus' === $slug, 10, 2 );   │
+ *   │                    │ default off; must return exactly true                      │
+ *   │ Register product   │ slug/version from get_instance(); product must exist on    │
+ *   │                    │ the server (404 otherwise); server may restrict slugs via  │
+ *   │                    │ 'iworks-license-gate/usage/allowed_products'               │
+ *   │ Add own fields     │ 'iworks/license-gate-client/usage_data' filter receives    │
+ *   │                    │ the full payload; extra scalar keys become the "custom"    │
+ *   │                    │ block (max 10 x 64 chars); reserved keys cannot be changed │
+ *   │ Trim/disable CPTs  │ change or empty $payload['post_types'] in usage_data       │
+ *   │ Cadence            │ monthly, lazily from the client's weekly cron (>=30 days)  │
+ *   │ Privacy            │ install UUID + site URL + versions + counts only; never a  │
+ *   │                    │ license key, user data, emails, IPs or user agents         │
+ *   │ Debug              │ 'iworks/license-gate-client/debug' filter; failures logged │
+ *   │                    │ as "usage ping failed: …"; delete "usage_last_ping" from   │
+ *   │                    │ the iwl_<slug> option to force a test ping                 │
+ *   └────────────────────┴────────────────────────────────────────────────────────────┘
+ *
  * @since 1.0.0
  */
 class iworks_iworks_license_gate extends iworks_iworks_license_gate_base {
